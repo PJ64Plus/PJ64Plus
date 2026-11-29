@@ -43,35 +43,35 @@ const UINT_PTR XINPUT_TIMER_ID = 1;
 
 COLORREF ShellColor_Background(void)
 {
-    return RGB(0x11, 0x12, 0x14);
+    return RGB(0x0B, 0x0F, 0x13);
 }
 COLORREF ShellColor_Surface(void)
 {
-    return RGB(0x17, 0x19, 0x1D);
+    return RGB(0x15, 0x1D, 0x23);
 }
 COLORREF ShellColor_Well(void)
 {
-    return RGB(0x13, 0x15, 0x18);
+    return RGB(0x10, 0x16, 0x1B);
 }
 COLORREF ShellColor_Border(void)
 {
-    return RGB(0x26, 0x2A, 0x32);
+    return RGB(0x2D, 0x34, 0x38);
 }
 COLORREF ShellColor_Accent(void)
 {
-    return RGB(0xD9, 0x77, 0x06);
+    return RGB(0x35, 0xBD, 0xA9);
 }
 COLORREF ShellColor_AccentTint(void)
 {
-    return RGB(0x23, 0x1B, 0x11);
+    return RGB(0x12, 0x31, 0x2D);
 }
 COLORREF ShellColor_Text(void)
 {
-    return RGB(0xEC, 0xEE, 0xF2);
+    return RGB(0xDC, 0xE4, 0xE6);
 }
 COLORREF ShellColor_Muted(void)
 {
-    return RGB(0x9B, 0xA3, 0xB0);
+    return RGB(0x8C, 0x99, 0x9E);
 }
 
 float ShellScale(void)

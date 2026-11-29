@@ -16,13 +16,13 @@ void EnterLogOptions(HWND hwndOwner);
 
 namespace
 {
-const COLORREF ThemeBackground = RGB(0x11, 0x12, 0x14);
-const COLORREF ThemeSurface = RGB(0x17, 0x19, 0x1D);
-const COLORREF ThemeBorder = RGB(0x26, 0x2A, 0x32);
-const COLORREF ThemeAccent = RGB(0xD9, 0x77, 0x06);
-const COLORREF ThemeAccentTint = RGB(0x23, 0x1B, 0x11);
-const COLORREF ThemeText = RGB(0xEC, 0xEE, 0xF2);
-const COLORREF ThemeMuted = RGB(0x9B, 0xA3, 0xB0);
+const COLORREF ThemeBackground = RGB(0x0B, 0x0F, 0x13);
+const COLORREF ThemeSurface = RGB(0x15, 0x1D, 0x23);
+const COLORREF ThemeBorder = RGB(0x2D, 0x34, 0x38);
+const COLORREF ThemeAccent = RGB(0x35, 0xBD, 0xA9);
+const COLORREF ThemeAccentTint = RGB(0x12, 0x31, 0x2D);
+const COLORREF ThemeText = RGB(0xDC, 0xE4, 0xE6);
+const COLORREF ThemeMuted = RGB(0x8C, 0x99, 0x9E);
 const wchar_t MenuSeparatorMarker = (wchar_t)0xE000;
 
 typedef HRESULT(WINAPI * DWM_SET_WINDOW_ATTRIBUTE)(HWND, DWORD, const void *, DWORD);
@@ -211,7 +211,7 @@ CMainGui::CMainGui(bool bMainWindow, const char * WindowTitle) :
     m_ResetPlugins(false),
     m_ResetInfo(nullptr),
     m_Shell64(nullptr),
-    m_MenuBrush(CreateSolidBrush(RGB(0x17, 0x19, 0x1D)))
+    m_MenuBrush(CreateSolidBrush(ThemeSurface))
 {
     m_Menu = nullptr;
 

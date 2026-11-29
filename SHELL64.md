@@ -33,7 +33,8 @@ de classic-weergave en alle schakelaars zijn verwijderd.
 ## Theme
 
 De shell, menubalk en Windows-titelbalk gebruiken dezelfde donkere kleuren met
-amber accenten. De kleuren komen overeen met het donkere thema van de Victory-launcher.
+een teal accent: donker blauwgrijs (`#151D23`), een diepere achtergrond
+(`#0B0F13`) en `#35BDA9` voor actieve elementen.
 
 ## Covers
 
