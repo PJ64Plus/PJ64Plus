@@ -103,18 +103,20 @@ bool ApplyDwmTheme(HWND hWnd)
     }
 
     BOOL DarkMode = TRUE;
+    // All three attributes must succeed. If only dark mode is applied, DWM still
+    // draws light caption buttons/edges and the GDI frame fallback is required.
     bool Applied = SUCCEEDED(SetAttribute(hWnd, 20, &DarkMode, sizeof(DarkMode))); // DWMWA_USE_IMMERSIVE_DARK_MODE
 
     // DWMWA_CAPTION_COLOR / DWMWA_TEXT_COLOR are available on newer Windows builds.
     COLORREF CaptionColor = ThemeSurface;
-    if (SUCCEEDED(SetAttribute(hWnd, 35, &CaptionColor, sizeof(CaptionColor))))
+    if (SUCCEEDED(SetAttribute(hWnd, 35, &CaptionColor, sizeof(CaptionColor))) == FALSE)
     {
-        Applied = true;
+        Applied = false;
     }
     COLORREF TextColor = ThemeText;
-    if (SUCCEEDED(SetAttribute(hWnd, 36, &TextColor, sizeof(TextColor))))
+    if (SUCCEEDED(SetAttribute(hWnd, 36, &TextColor, sizeof(TextColor))) == FALSE)
     {
-        Applied = true;
+        Applied = false;
     }
 
     FreeLibrary(DwmApi);
@@ -143,12 +145,30 @@ void PaintWindowFrame(HWND hWnd)
     FillRect(hdc, &RECT{Width - FrameX, 0, Width, Height}, Background);
     FillRect(hdc, &RECT{0, Height - FrameY, Width, Height}, Background);
 
-    // Do not paint over the menu bar; its items are owner drawn.
-    int CaptionRight = Width - FrameX - GetSystemMetrics(SM_CXSIZE) * 3 - 4;
-    FillRect(hdc, &RECT{FrameX, FrameY, CaptionRight, FrameY + CaptionHeight}, Background);
+    // Do not paint over the menu bar; its items are owner drawn. The caption
+    // button area is included: DefWindowProc draws light system buttons there,
+    // so cover them and draw themed glyphs afterwards.
+    int ButtonWidth = GetSystemMetrics(SM_CXSIZE);
+    int CaptionRight = Width - FrameX - ButtonWidth * 3 - 4;
+    int CaptionEnd = Width - FrameX;
+    FillRect(hdc, &RECT{FrameX, FrameY, CaptionEnd, FrameY + CaptionHeight}, Background);
 
     HBRUSH Accent = CreateSolidBrush(ThemeAccent);
-    FillRect(hdc, &RECT{FrameX, FrameY + CaptionHeight - 2, CaptionRight, FrameY + CaptionHeight}, Accent);
+    FillRect(hdc, &RECT{FrameX, FrameY + CaptionHeight - 2, CaptionEnd, FrameY + CaptionHeight}, Accent);
+
+    HFONT ButtonFont = CreateThemeFont(11, FW_NORMAL);
+    HFONT OldButtonFont = (HFONT)SelectObject(hdc, ButtonFont);
+    SetBkMode(hdc, TRANSPARENT);
+    SetTextColor(hdc, ThemeMuted);
+    const wchar_t * Glyphs[] = {L"\x2013", L"\x25A1", L"\x00D7"};
+    for (int Button = 0; Button < 3; Button++)
+    {
+        RECT ButtonRect = {CaptionEnd - ButtonWidth * (3 - Button), FrameY,
+                           CaptionEnd - ButtonWidth * (2 - Button), FrameY + CaptionHeight - 2};
+        DrawTextW(hdc, Glyphs[Button], -1, &ButtonRect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    }
+    SelectObject(hdc, OldButtonFont);
+    DeleteObject(ButtonFont);
 
     wchar_t Title[512];
     int TitleLength = GetWindowTextW(hWnd, Title, sizeof(Title) / sizeof(Title[0]));
@@ -807,7 +827,10 @@ bool CMainGui::DrawMenuItem(const DRAWITEMSTRUCT * DrawItem)
 
     if (Selected)
     {
-        DrawEdge(hdc, &Rect, EDGE_ETCHED, BF_RECT);
+        // DrawEdge uses the system 3D highlight color (white) in light themes.
+        HBRUSH Border = CreateSolidBrush(ThemeAccent);
+        FrameRect(hdc, &Rect, Border);
+        DeleteObject(Border);
     }
 
     HFONT Font = CreateThemeFont(13, FW_NORMAL);
@@ -1023,6 +1046,21 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
         return DefWindowProc(hWnd, uMsg, wParam, lParam);
     }
     break;
+    case WM_ERASEBKGND:
+    {
+        // Never let the stock window background (white in light themes) show
+        // through gaps around the shell, menu and status bar.
+        HDC EraseDC = (HDC)wParam;
+        if (EraseDC != nullptr)
+        {
+            RECT ClientRect;
+            GetClientRect(hWnd, &ClientRect);
+            HBRUSH Background = CreateSolidBrush(ThemeBackground);
+            FillRect(EraseDC, &ClientRect, Background);
+            DeleteObject(Background);
+        }
+        return 1;
+    }
     case WM_PAINT:
     {
         //			CMainGui * _this = (CMainGui *)GetProp(hWnd,"Class");
