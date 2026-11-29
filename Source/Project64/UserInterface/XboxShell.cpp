@@ -937,8 +937,21 @@ void CXboxShell::DrawTiles(HDC hdc, const RECT & rc)
 
             HDC MemDC = CreateCompatibleDC(hdc);
             HGDIOBJ OldBitmap = SelectObject(MemDC, CoverBitmap);
+
+            // Downscaling 600-800px artwork into a small tile needs halftone
+            // filtering; the default BLACKONWHITE mode makes covers look
+            // noisy and harsh.
+            int OldStretchMode = GetStretchBltMode(hdc);
+            POINT OldBrushOrg;
+            GetBrushOrgEx(hdc, &OldBrushOrg);
+            SetStretchBltMode(hdc, HALFTONE);
+            SetBrushOrgEx(hdc, 0, 0, nullptr);
+
             StretchBlt(hdc, Fitted.left, Fitted.top, Fitted.right - Fitted.left, Fitted.bottom - Fitted.top,
                        MemDC, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY);
+
+            SetStretchBltMode(hdc, OldStretchMode);
+            SetBrushOrgEx(hdc, OldBrushOrg.x, OldBrushOrg.y, nullptr);
             SelectObject(MemDC, OldBitmap);
             DeleteDC(MemDC);
         }
@@ -1507,6 +1520,12 @@ HBITMAP CXboxShell::LoadCover(const CRomList::ROM_INFO * Info)
     {
         const uint8_t * Src = &Rgba[i * 4];
         uint8_t Alpha = Src[3];
+        // Transparent pixels often carry arbitrary green RGB values; discard
+        // very low alpha so it cannot bleed into the edges as a green halo.
+        if (Alpha < 24)
+        {
+            Alpha = 0;
+        }
         Dst[i * 4 + 0] = (uint8_t)((Src[2] * Alpha + BackB * (255 - Alpha)) / 255);
         Dst[i * 4 + 1] = (uint8_t)((Src[1] * Alpha + BackG * (255 - Alpha)) / 255);
         Dst[i * 4 + 2] = (uint8_t)((Src[0] * Alpha + BackR * (255 - Alpha)) / 255);
