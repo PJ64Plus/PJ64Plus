@@ -26,6 +26,16 @@ const COLORREF ThemeText = RGB(0xDC, 0xE4, 0xE6);
 const COLORREF ThemeMuted = RGB(0x8C, 0x99, 0x9E);
 const wchar_t MenuSeparatorMarker = (wchar_t)0xE000;
 
+bool IsDiskRomPath(const std::string & Path)
+{
+    if (Path.length() < 4 || Path[Path.length() - 4] != '.')
+    {
+        return false;
+    }
+    const std::string Extension = Path.substr(Path.length() - 3);
+    return _stricmp(Extension.c_str(), "ndd") == 0 || _stricmp(Extension.c_str(), "d64") == 0;
+}
+
 typedef HRESULT(WINAPI * DWM_SET_WINDOW_ATTRIBUTE)(HWND, DWORD, const void *, DWORD);
 
 struct THEME_FONT_CHECK
@@ -1348,8 +1358,122 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
 
         switch (LOWORD(wParam))
         {
+        case ID_POPUPMENU_PLAYGAME:
+        {
+            const std::string Rom = _this->m_Shell64 != nullptr ? _this->m_Shell64->SelectedRomPath() : std::string();
+            if (Rom.empty() || g_BaseSystem == nullptr)
+            {
+                break;
+            }
+            if (IsDiskRomPath(Rom))
+            {
+                g_BaseSystem->RunDiskImage(Rom.c_str());
+            }
+            else
+            {
+                g_BaseSystem->RunFileImage(Rom.c_str());
+            }
+        }
+        break;
+        case ID_POPUPMENU_PLAYGAMEWITHDISK:
+        {
+            const std::string Rom = _this->m_Shell64 != nullptr ? _this->m_Shell64->SelectedRomPath() : std::string();
+            if (Rom.empty() || g_BaseSystem == nullptr)
+            {
+                break;
+            }
+            CPath FileName;
+            const char * Filter = "N64DD Disk Image (*.ndd, *.d64)\0*.ndd;*.d64\0All files (*.*)\0*.*\0";
+            if (FileName.SelectFile(hWnd, g_Settings->LoadStringVal(RomList_GameDir).c_str(), Filter, true))
+            {
+                g_BaseSystem->RunDiskComboImage(Rom.c_str(), FileName);
+            }
+        }
+        break;
         case ID_POPUPMENU_ROMDIRECTORY: _this->SelectRomDir(); break;
         case ID_POPUPMENU_REFRESHROMLIST: _this->RefreshRomList(); break;
+        case ID_POPUPMENU_ROMINFORMATION:
+        {
+            const std::string Rom = _this->m_Shell64 != nullptr ? _this->m_Shell64->SelectedRomPath() : std::string();
+            if (!Rom.empty())
+            {
+                RomInformation Info(Rom.c_str());
+                Info.DisplayInformation(hWnd);
+            }
+        }
+        break;
+        case ID_POPUPMENU_EDITSETTINGS:
+        case ID_POPUPMENU_EDITCHEATS:
+        case ID_POPUPMENU_CHOOSEENHANCEMENT:
+        {
+            const std::string Rom = _this->m_Shell64 != nullptr ? _this->m_Shell64->SelectedRomPath() : std::string();
+            if (Rom.empty())
+            {
+                break;
+            }
+
+            if (!IsDiskRomPath(Rom))
+            {
+                CN64Rom N64Rom;
+                if (!N64Rom.LoadN64Image(Rom.c_str(), true))
+                {
+                    break;
+                }
+                N64Rom.SaveRomSettingID(true);
+
+                if (LOWORD(wParam) == ID_POPUPMENU_EDITSETTINGS)
+                {
+                    CSettingConfig SettingConfig(true);
+                    SettingConfig.Display(hWnd);
+                }
+                else if (LOWORD(wParam) == ID_POPUPMENU_EDITCHEATS)
+                {
+                    g_Enhancements->ResetActive(nullptr);
+                    g_Enhancements->LoadActive(nullptr, nullptr);
+                    _this->m_CheatsUI.Display(hWnd, true);
+                }
+                else if (LOWORD(wParam) == ID_POPUPMENU_CHOOSEENHANCEMENT)
+                {
+                    g_Enhancements->LoadActive(nullptr, nullptr);
+                    _this->m_EnhancementUI.Display(hWnd, true);
+                }
+
+                if (g_Rom)
+                {
+                    g_Rom->SaveRomSettingID(false);
+                }
+                else
+                {
+                    N64Rom.ClearRomSettingID();
+                }
+            }
+            else
+            {
+                CN64Disk Disk;
+                Disk.LoadDiskImage(Rom.c_str());
+                Disk.SaveDiskSettingID(true);
+
+                if (LOWORD(wParam) == ID_POPUPMENU_EDITSETTINGS)
+                {
+                    CSettingConfig SettingConfig(true);
+                    SettingConfig.Display(hWnd);
+                }
+                else if (LOWORD(wParam) == ID_POPUPMENU_EDITCHEATS)
+                {
+                    CCheatsUI().Display(hWnd, true);
+                }
+
+                if (g_Disk)
+                {
+                    g_Disk->SaveDiskSettingID(false);
+                }
+                else
+                {
+                    Disk.ClearDiskSettingID();
+                }
+            }
+        }
+        break;
         default:
             if (_this->m_Menu)
             {
@@ -1358,6 +1482,29 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
                     if (g_Plugins->RSP())
                     {
                         g_Plugins->RSP()->ProcessMenuItem(LOWORD(wParam));
+                    }
+                }
+                else if (LOWORD(wParam) > 5200 && LOWORD(wParam) <= 5300)
+                {
+                    if (g_Plugins->Gfx() && g_Plugins->Gfx()->OnRomBrowserMenuItem != nullptr)
+                    {
+                        const std::string Rom = _this->m_Shell64 != nullptr ? _this->m_Shell64->SelectedRomPath() : std::string();
+                        CN64Rom N64Rom;
+                        if (Rom.empty() || !N64Rom.LoadN64Image(Rom.c_str(), true))
+                        {
+                            break;
+                        }
+                        N64Rom.SaveRomSettingID(true);
+                        g_Notify->DisplayMessage(0, EMPTY_STRING);
+                        g_Plugins->Gfx()->OnRomBrowserMenuItem(LOWORD(wParam), hWnd, N64Rom.GetRomAddress());
+                        if (g_Rom)
+                        {
+                            g_Rom->SaveRomSettingID(false);
+                        }
+                        else
+                        {
+                            g_Settings->SaveString(Game_IniKey, "");
+                        }
                     }
                 }
                 else if (_this->m_Menu->ProcessMessage(hWnd, HIWORD(wParam), LOWORD(wParam)))

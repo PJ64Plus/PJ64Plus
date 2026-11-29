@@ -28,6 +28,7 @@ public:
     }
     void Refresh(void);
     void Resize(int Width, int Height);
+    std::string SelectedRomPath(void) const;
     HWND Handle(void) const
     {
         return m_hWnd;
@@ -101,6 +102,7 @@ private:
     void OnChar(WPARAM wParam);
     void OnMouseMove(int X, int Y);
     void OnMouseDown(int X, int Y, bool DoubleClick);
+    void OnRightClick(int X, int Y);
     void OnMouseUp(void);
     void OnMouseWheel(int Delta);
     void OnTimer(void);

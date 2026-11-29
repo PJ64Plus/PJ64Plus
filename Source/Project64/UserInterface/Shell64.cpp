@@ -6,16 +6,19 @@
 #include "MainWindow.h"
 #include "RomBrowser.h"
 #include "Shell64.h"
+#include "ThemeColors.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
+#include <deque>
 #include <fstream>
 
 namespace
 {
 const wchar_t SHELL_CLASS_NAME[] = L"Project64Shell64";
+const wchar_t ShellMenuSeparatorMarker = (wchar_t)0xE000;
 
 const DWORD XINPUT_GAMEPAD_DPAD_UP = 0x0001;
 const DWORD XINPUT_GAMEPAD_DPAD_DOWN = 0x0002;
@@ -57,6 +60,62 @@ void DrawShellIcon(HDC hdc, int X, int Y, HICON Icon, int Size)
     {
         ::DrawIconEx(hdc, X, Y, Icon, Size, Size, 0, nullptr, DI_NORMAL);
     }
+}
+
+void ThemePopupMenuItems(HMENU Menu, std::deque<std::wstring> & Labels)
+{
+    if (Menu == nullptr)
+    {
+        return;
+    }
+
+    int Count = ::GetMenuItemCount(Menu);
+    for (int Position = 0; Position < Count; Position++)
+    {
+        MENUITEMINFOW Info;
+        memset(&Info, 0, sizeof(Info));
+        Info.cbSize = sizeof(Info);
+        Info.fMask = MIIM_FTYPE | MIIM_SUBMENU;
+        if (!::GetMenuItemInfoW(Menu, Position, TRUE, &Info))
+        {
+            continue;
+        }
+
+        std::wstring Label;
+        if ((Info.fType & MFT_SEPARATOR) != 0)
+        {
+            Label.assign(1, ShellMenuSeparatorMarker);
+        }
+        else
+        {
+            wchar_t Text[512];
+            memset(Text, 0, sizeof(Text));
+            ::GetMenuStringW(Menu, Position, Text, (int)_countof(Text), MF_BYPOSITION);
+            Label = Text;
+        }
+
+        Labels.push_back(Label);
+        ULONG_PTR ItemData = (ULONG_PTR)Labels.back().c_str();
+        if (Info.hSubMenu != nullptr)
+        {
+            ThemePopupMenuItems(Info.hSubMenu, Labels);
+        }
+
+        Info.fMask = MIIM_FTYPE | MIIM_DATA;
+        Info.fType |= MFT_OWNERDRAW;
+        Info.dwItemData = ItemData;
+        ::SetMenuItemInfoW(Menu, Position, TRUE, &Info);
+    }
+}
+
+bool IsDiskRomPath(const std::string & Path)
+{
+    if (Path.length() < 4 || Path[Path.length() - 4] != '.')
+    {
+        return false;
+    }
+    const std::string Extension = Path.substr(Path.length() - 3);
+    return _stricmp(Extension.c_str(), "ndd") == 0 || _stricmp(Extension.c_str(), "d64") == 0;
 }
 
 COLORREF ShellColor_Background(void)
@@ -1310,12 +1369,12 @@ void CShell64::DrawSidebar(HDC hdc, const RECT & rc)
 
         const int IconSize = Scaled(18, Scale);
         CIcon Icon = LoadShellIcon(Icons[i][Active || m_HoverSidebar == i ? 1 : 0], IconSize);
-        DrawShellIcon(hdc, Item.left + Scaled(2, Scale), Item.top + (Item.bottom - Item.top - IconSize) / 2, Icon, IconSize);
+        DrawShellIcon(hdc, Item.left + Scaled(7, Scale), Item.top + (Item.bottom - Item.top - IconSize) / 2, Icon, IconSize);
 
         HGDIOBJ OldFont = SelectObject(hdc, m_UiFont);
         SetTextColor(hdc, Active || m_HoverSidebar == i ? ShellColor_Text() : ShellColor_Muted());
         RECT Text = Item;
-        Text.left += Scaled(28, Scale);
+        Text.left += Scaled(33, Scale);
         DrawTextW(hdc, Items[i], (int)wcslen(Items[i]), &Text, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
         SelectObject(hdc, OldFont);
     }
@@ -1813,6 +1872,16 @@ void CShell64::MoveCursor(int Delta)
     SelectCursor(m_Cursor + Delta);
 }
 
+std::string CShell64::SelectedRomPath(void) const
+{
+    if (m_Cursor < 0 || m_Cursor >= (int)m_VisibleRoms.size())
+    {
+        return std::string();
+    }
+    const CRomList::ROM_INFO * Info = m_RomBrowser.RomInfo(m_VisibleRoms[m_Cursor]);
+    return Info != nullptr ? std::string(Info->szFullFileName) : std::string();
+}
+
 void CShell64::LaunchSelected(void)
 {
     SetSearchFocus(false);
@@ -2052,6 +2121,90 @@ void CShell64::OnMouseDown(int X, int Y, bool DoubleClick)
         }
         return;
     }
+}
+
+void CShell64::OnRightClick(int X, int Y)
+{
+    RECT Client = {0, 0, m_ClientWidth, m_ClientHeight};
+    int Item = -1;
+    if (HitTest(X, Y, Client) == Hit_Item)
+    {
+        Item = m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y);
+        if (Item >= 0)
+        {
+            SetSearchFocus(false);
+            SelectCursor(Item);
+        }
+    }
+
+    HMENU Menu = ::LoadMenu(::GetModuleHandle(nullptr), MAKEINTRESOURCE(IDR_POPUP));
+    if (Menu == nullptr)
+    {
+        return;
+    }
+    HMENU Popup = ::GetSubMenu(Menu, 0);
+    if (Popup == nullptr)
+    {
+        ::DestroyMenu(Menu);
+        return;
+    }
+
+    if (Item < 0)
+    {
+        // Without a ROM only the two global entries remain.
+        const int GlobalOnly[] = {11, 10, 9, 8, 7, 6, 5, 2, 1, 0};
+        for (size_t i = 0; i < _countof(GlobalOnly); i++)
+        {
+            ::DeleteMenu(Popup, GlobalOnly[i], MF_BYPOSITION);
+        }
+    }
+    else
+    {
+        const bool inBasicMode = g_Settings->LoadBool(UserInterface_BasicMode) != 0;
+        const bool CheatsRemembered = !inBasicMode && g_Settings->LoadBool(Setting_RememberCheats) != 0;
+        const bool Enhancement = !inBasicMode && g_Settings->LoadBool(Setting_Enhancement) != 0;
+
+        if (!Enhancement)
+        {
+            ::DeleteMenu(Popup, 11, MF_BYPOSITION);
+        }
+        if (!CheatsRemembered)
+        {
+            ::DeleteMenu(Popup, 10, MF_BYPOSITION);
+        }
+        if (inBasicMode)
+        {
+            ::DeleteMenu(Popup, 9, MF_BYPOSITION);
+        }
+        if (inBasicMode && !CheatsRemembered)
+        {
+            ::DeleteMenu(Popup, 8, MF_BYPOSITION);
+        }
+
+        ::DeleteMenu(Popup, 7, MF_BYPOSITION);
+        if (!inBasicMode && g_Plugins != nullptr && g_Plugins->Gfx() != nullptr && g_Plugins->Gfx()->GetRomBrowserMenu != nullptr)
+        {
+            HMENU GfxMenu = (HMENU)g_Plugins->Gfx()->GetRomBrowserMenu();
+            if (GfxMenu != nullptr)
+            {
+                ::InsertMenu(Popup, 7, MF_POPUP | MF_BYPOSITION, (UINT_PTR)GfxMenu, wGS(POPUP_GFX_PLUGIN).c_str());
+            }
+        }
+
+        if (IsDiskRomPath(SelectedRomPath()))
+        {
+            ::DeleteMenu(Popup, 1, MF_BYPOSITION);
+        }
+    }
+
+    std::deque<std::wstring> MenuLabels;
+    ThemePopupMenuItems(Menu, MenuLabels);
+    Shell64Theme::ThemePopupMenu(Menu);
+
+    POINT Screen = {X, Y};
+    ::ClientToScreen(m_hWnd, &Screen);
+    ::TrackPopupMenu(Popup, TPM_RIGHTBUTTON | TPM_LEFTALIGN, Screen.x, Screen.y, 0, m_Parent, nullptr);
+    ::DestroyMenu(Menu);
 }
 
 void CShell64::OnMouseUp(void)
@@ -2425,6 +2578,12 @@ LRESULT CALLBACK CShell64::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
         if (Shell != nullptr)
         {
             Shell->OnMouseUp();
+        }
+        return 0;
+    case WM_RBUTTONUP:
+        if (Shell != nullptr)
+        {
+            Shell->OnRightClick(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
         }
         return 0;
     case WM_CAPTURECHANGED:
