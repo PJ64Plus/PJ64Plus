@@ -59,7 +59,6 @@
 # 180 # "& Trợ giúp"
 # 182 # "& Giới thiệu về Project64"
 # 184 # "& Trang web"
-# 185 # "& Hỗ trợ Project64"
 # 186 # "& Bất hòa"
 
 // Current save slot menu
@@ -439,24 +438,6 @@
 # 1103 # "Trình đơn Hệ thống"
 # 1104 # "Tùy chọn"
 # 1105 # "Lưu Slots"
-
-/ *** Support window *** /
-
-# 1200 # "Hỗ trợ Project64"
-# 1201 # "Project64 là trình giả lập Nintendo 64 mã nguồn mở và miễn phí. \ N \ n Nó cho phép bạn chơi phần mềm N64 thực theo cách giống như trên bảng điều khiển gốc. \ N \ n Tôi xin lỗi về sự bất tiện của lời nhắc này, nhưng bạn đang được yêu cầu đợi vài giây để tận hưởng thành quả của hàng trăm giờ làm việc. \ n \ nNếu bạn có thể và muốn hỗ trợ Project64 hoặc bạn đã nhận được một số giá trị từ nó thì vui lòng hỗ trợ Project64 như một lời cảm ơn hoặc bạn muốn xóa lời nhắc này. \ n \ nNếu bạn đã hỗ trợ Project64: "
-# 1202 # "Nhập / Yêu cầu Mã Hỗ trợ"
-# 1203 # "Hỗ trợ Project64"
-# 1204 # "Tiếp tục"
-# 1205 # "Vui lòng nhập mã hỗ trợ"
-# 1206 # "Không xác thực được mã \ n \ nĐảm bảo rằng mã trong email khớp với thiết bị của bạn"
-# 1207 # "Cảm ơn"
-# 1208 # "Vui lòng nhập mã hỗ trợ của bạn"
-# 1209 # "Vui lòng nhập mã bạn nhận được trong email. \ N \ nEmail sẽ được gửi đến địa chỉ email được sử dụng để hỗ trợ Project64. \ N \ nXin lưu ý rằng mã sẽ chỉ hoạt động cho một thiết bị duy nhất. ID của thiết bị này Là:"
-# 1210 # "Được"
-# 1211 # "Hủy"
-# 1212 # "Mã Yêu cầu"
-# 1213 # "Mã đã được gửi đến email của bạn"
-# 1214 # "Không gửi được mã, vui lòng đảm bảo rằng đó là email mà bạn đã hỗ trợ"
 
 / *** Enhancements *** /
 

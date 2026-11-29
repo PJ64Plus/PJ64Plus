@@ -456,22 +456,6 @@
 #1105#  "Slot di salvataggio"
 
 /*********************************************************************************
-* Support Window                                                                 *
-*********************************************************************************/
-#1200#  "Supporto del Project64"
-#1201#  "Project64 è un software creato per emulare il sistema Nintendo64 su un PC basato su Microsoft Windows. Questo ti consentirà di giocare ai giochi N64 come faresti su una vera console.\n\nSe ti piace il Project64, supportalo con ringraziamenti o suggerimenti per migliorarlo.\n\nSe hai supportato Project64:"
-#1202#  "Inserire un Codice di Notifica"
-#1203#  "Supporta il Project64"
-#1204#  "Continua"
-#1205#  "Prego, inserire Codice di Supporto"
-#1206#  "Codice di Supporto errato"
-#1207#  "Ringraziamenti"
-#1208#  "Inserire un Codice"
-#1209#  "Prego, inserire il codice che ti è stato inviato via email"
-#1210#  "OK"
-#1211#  "Annulla"
-
-/*********************************************************************************
 * Messages                                                                       *
 *********************************************************************************/
 #2000#  "*** CPU IN PAUSA ***"

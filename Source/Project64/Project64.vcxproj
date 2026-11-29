@@ -126,7 +126,6 @@
     <ClCompile Include="UserInterface\MenuItem.cpp" />
     <ClCompile Include="UserInterface\MenuShortCuts.cpp" />
     <ClCompile Include="UserInterface\Notification.cpp" />
-    <ClCompile Include="UserInterface\ProjectSupport.cpp" />
     <ClCompile Include="UserInterface\RomBrowser.cpp" />
     <ClCompile Include="UserInterface\RomInformation.cpp" />
     <ClCompile Include="UserInterface\SettingsConfig.cpp" />
@@ -144,8 +143,6 @@
     <ClCompile Include="UserInterface\Settings\SettingsPage-Options.cpp" />
     <ClCompile Include="UserInterface\Settings\SettingsPage-Plugin.cpp" />
     <ClCompile Include="UserInterface\Settings\SettingsPage.cpp" />
-    <ClCompile Include="UserInterface\SupportEnterCode.cpp" />
-    <ClCompile Include="UserInterface\SupportWindow.cpp" />
     <ClCompile Include="UserInterface\WelcomeScreen.cpp" />
     <ClCompile Include="UserInterface\WTLControls\EditNumber32.cpp" />
     <ClCompile Include="UserInterface\WTLControls\GetCWindowText.cpp" />
@@ -209,7 +206,6 @@
     <ClInclude Include="UserInterface\MenuItem.h" />
     <ClInclude Include="UserInterface\MenuShortCuts.h" />
     <ClInclude Include="UserInterface\Notification.h" />
-    <ClInclude Include="UserInterface\ProjectSupport.h" />
     <ClInclude Include="UserInterface\resource.h" />
     <ClInclude Include="UserInterface\RomBrowser.h" />
     <ClInclude Include="UserInterface\RomInformation.h" />
@@ -228,8 +224,6 @@
     <ClInclude Include="UserInterface\Settings\SettingsPage-Options.h" />
     <ClInclude Include="UserInterface\Settings\SettingsPage-Plugin.h" />
     <ClInclude Include="UserInterface\Settings\SettingsPage.h" />
-    <ClInclude Include="UserInterface\SupportEnterCode.h" />
-    <ClInclude Include="UserInterface\SupportWindow.h" />
     <ClInclude Include="UserInterface\WelcomeScreen.h" />
     <ClInclude Include="UserInterface\WTLControls\DisplayMode.h" />
     <ClInclude Include="UserInterface\WTLControls\EditConInput.h" />

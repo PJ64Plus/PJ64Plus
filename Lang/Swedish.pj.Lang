@@ -77,7 +77,6 @@
 #180#  "&Hjälp"
 #182#  "&Om Project64"
 #184#  "&Webbsida"
-#185#  "&Stöd Project64"
 #186#  "&Discord"
 
 //Current Save Slot menu
@@ -457,24 +456,6 @@
 #1103#  "Systemmeny"
 #1104#  "Alternativ"
 #1105#  "Sparningsplatser"
-
-/*** Support window ***/
-
-#1200#  "Stöd Project64"
-#1201#  "Project64 är en fri Nintendo 64-emulator byggd på öppen källkod.\n\nDen låter dig spela riktiga N64-program på samma sätt som det skulle vara i den ursprunliga konsollen.\n\nJag är ledsen för att visa denna ruta men behöver be dig vänta några sekunder för att njuta av resultatet av hundratals timmars arbete.\n\nOm du kan och vill ge ditt stöd till Project64 eller att du har fått nytta av det så ge gärna ditt stöd till Project64 antingen som ett tack eller din önskan att ta bort denna ruta.\n\nOm du har gett ditt stöd till Project64:"
-#1202#  "Ange/begärd notifieringskod"
-#1203#  "Stöd Project64"
-#1204#  "Fortsätt"
-#1205#  "Ange supportkoden"
-#1206#  "Misslyckades med att validera koden\n\nFörsäkra dig om att koden i e-postmeddelandet matchar baserat på din maskin"
-#1207#  "Tack"
-#1208#  "Ange din supportkod"
-#1209#  "Ange koden som du fick i din e-post.\n\nE-postmeddelandet kommer att skickas till e-postadress som du använde för Project64.\n\nNotera att koden endast fungerar för en unik maskin. ID för denna dator är:"
-#1210#  "OK"
-#1211#  "Avbryt"
-#1212#  "Begär kod"
-#1213#  "Koden har skickats till dig via e-post"
-#1214#  "Misslyckades med att skicka koden. Försäkra dig om att din e-post är korrekt"
 
 /*** Enhancements ***/
 

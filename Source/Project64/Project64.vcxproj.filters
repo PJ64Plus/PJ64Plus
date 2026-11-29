@@ -219,12 +219,6 @@
     <ClCompile Include="UserInterface\Debugger\DebugMMU.cpp">
       <Filter>Source Files\User Interface Source\Debugger Source</Filter>
     </ClCompile>
-    <ClCompile Include="UserInterface\SupportEnterCode.cpp">
-      <Filter>Source Files\User Interface Source</Filter>
-    </ClCompile>
-    <ClCompile Include="UserInterface\SupportWindow.cpp">
-      <Filter>Source Files\User Interface Source</Filter>
-    </ClCompile>
     <ClCompile Include="UserInterface\WelcomeScreen.cpp">
       <Filter>Source Files\User Interface Source</Filter>
     </ClCompile>
@@ -233,9 +227,6 @@
     </ClCompile>
     <ClCompile Include="UserInterface\WTLControls\GetCWindowText.cpp">
       <Filter>Source Files\User Interface Source\WTL Controls Source</Filter>
-    </ClCompile>
-    <ClCompile Include="UserInterface\ProjectSupport.cpp">
-      <Filter>Source Files\User Interface Source</Filter>
     </ClCompile>
     <ClCompile Include="UserInterface\About.cpp">
       <Filter>Source Files\User Interface Source</Filter>
@@ -428,12 +419,6 @@
     <ClInclude Include="Settings\UISettings.h">
       <Filter>Header Files\Settings</Filter>
     </ClInclude>
-    <ClInclude Include="UserInterface\SupportEnterCode.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="UserInterface\SupportWindow.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="UserInterface\WTLControls\TooltipDialog.h">
       <Filter>Header Files\User Interface Headers\WTL Controls Headers</Filter>
     </ClInclude>
@@ -550,9 +535,6 @@
     </ClInclude>
     <ClInclude Include="UserInterface\WTLControls\wtl-BitmapPicture.h">
       <Filter>Header Files\User Interface Headers\WTL Controls Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="UserInterface\ProjectSupport.h">
-      <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="UserInterface\About.h">
       <Filter>Header Files\User Interface Headers</Filter>

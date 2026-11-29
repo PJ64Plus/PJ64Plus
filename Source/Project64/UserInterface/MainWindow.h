@@ -5,7 +5,6 @@
 #include <Project64/UserInterface/CheatUI.h>
 #include <Project64/UserInterface/Debugger/debugger.h>
 #include <Project64/UserInterface/EnhancementUI.h>
-#include <Project64/UserInterface/ProjectSupport.h>
 #include <Project64/UserInterface/RomBrowser.h>
 
 class CGfxPlugin;      // Plugin that controls the rendering
@@ -97,11 +96,6 @@ public:
     void * GetStatusBar(void) const;
     void * GetModuleInstance(void) const;
 
-    inline CProjectSupport & Support(void)
-    {
-        return m_Support;
-    }
-
 private:
     CMainGui(void);
     CMainGui(const CMainGui &);
@@ -138,7 +132,6 @@ private:
     DWORD m_ThreadId;
     CCheatsUI m_CheatsUI;
     CEnhancementUI m_EnhancementUI;
-    CProjectSupport m_Support;
 
     const bool m_bMainWindow;
     bool m_Created;

@@ -59,7 +59,6 @@
 #180#  "&Ajuda"
 #182#  "&Acerca do Project 64"
 #184#  "&Página da Web"
-#185#  "&Apoiar o Project64"
 #186#  "&Discord"
 
 // Current save slot menu
@@ -442,24 +441,6 @@
 #1103#  "Menu do sistema"
 #1104#  "Opções"
 #1105#  "Compartimento da gravação"
-
-/*** Support window ***/
-
-#1200#  "Apoiar o Project64"
-#1201#  "O Project64 é um emulador de Nintendo 64 gratuito e de código aberto.\n\nEste permite-lhe reproduzir o software N64 da mesma forma que o seria na consola original.\n\nLamento o incómodo deste aviso mas pede-se-lhe que aguarde alguns segundos para poder desfrutar do resultado de centenas de horas de trabalho.\n\nSe pode e gostaria de apoiar o Project64 ou se obteve algum valor com ele, apoie o Project64 como um agradecimento ou como o seu desejo de remover este aviso.\n\nSe apoiou o Project64:"
-#1202#  "Inserir/Requisitar o código de notificação"
-#1203#  "Apoiar o Project64"
-#1204#  "Continuar"
-#1205#  "Insira o código de apoio"
-#1206#  "Falha ao validar o código\n\nCertifique-se de que o código no e-mail corresponde com base no seu dispositivo"
-#1207#  "Obrigado"
-#1208#  "Insira o código de apoio"
-#1209#  "Insira o código recebido por e-mail.\n\nEste e-mail será enviado para o endereço de e-mail usado para apoiar o Project64.\n\nNote que o código só funcionará para um único dispositivo. A identificação deste dispositivo é:"
-#1210#  "Aceitar"
-#1211#  "Cancelar"
-#1212#  "Solicitar código"
-#1213#  "O código foi enviado para o seu e-mail"
-#1214#  "Falha ao enviar o código. Certifique-se de que o e-mail está correcto"
 
 /*** Enhancements ***/
 

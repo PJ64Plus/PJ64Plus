@@ -454,22 +454,6 @@
 # 1105 # "Spremi slotove"
 
 / *************************************************** ********************************
-* Prozor za podršku *
-**************************************************** ******************************* /
-# 1200 # "Projekt podrške64"
-# 1201 # "Project64 je softverski paket dizajniran za oponašanje sistema Nintendo64 video igara na računaru sa sistemom Microsoft Windows. To vam omogućuje reprodukciju pravog N64 softvera na gotovo isti način kao što je to slučaj s originalnim hardverskim sistemom. \ N \ nAko vam se sviđa Project64 i izvukli ste neke vrijednosti iz toga, molimo vas da podržite project64 ili kao zahvalnost ili vašu želju da se stalno poboljšava. \ n \ nAko ste podržali project64:"
-# 1202 # "Unesite kôd obavijesti"
-# 1203 # "Projekt podrške64"
-# 1204 # "Nastavi"
-# 1205 # "Unesite kod za podršku"
-# 1206 # "Netačan kod podrške"
-# 1207 # "Hvala"
-# 1208 # "Unesite kod"
-# 1209 # "Unesite kod u e-poštu"
-# 1210 # "OK"
-# 1211 # "Otkaži"
-
-/ *************************************************** ********************************
 * Poruke *
 **************************************************** ******************************* /
 # 2000 # "*** CPU PAUZIRAN ***"

@@ -35,8 +35,6 @@
 #define IDD_Settings_General            144
 #define IDD_Settings_Accelerator        145
 #define IDD_Settings_Config             149
-#define IDD_Support_Project64           150
-#define IDD_Support_EnterCode           151
 #define IDD_Debugger_Commands           152
 #define IDR_POPUP                       155
 #define IDD_Debugger_RegGPR             158
@@ -77,7 +75,6 @@
 #define IDD_Debugger_ExceptionBP        207
 #define IDD_Debugger_Search_SetValue    210
 #define IDD_Settings_DiskDrive          215
-#define IDD_Support_RequestCode         216
 #define IDD_Settings_GameDiskDrive      217
 #define IDD_Enhancement_Plugins         218
 #define IDD_Debugger_ScriptsAutorun     225
@@ -252,21 +249,15 @@
 #define IDC_COUNTPERBYTE_TEXT           1099
 #define IDC_CONT_NAME                   1100
 #define IDC_COUNTPERBYTE                1100
-#define ID_SUPPORT_PJ64                 1100
 #define IDC_ROM_FPUREGCACHE             1100
 #define IDC_DIR_FRAME1                  1101
 #define IDC_ROM_FASTSP                  1101
 #define IDC_INFO                        1101
 #define IDC_AUDIO_SIGNAL                1102
 #define IDC_DIR_TEXTURE_FRAME           1102
-#define IDC_ENTER_CODE                  1102
-#define IDC_DESCRIPTION                 1102
 #define IDC_DIR_FRAME3                  1103
-#define IDC_REQUEST_DESCPTION           1103
 #define IDC_DIR_FRAME4                  1104
-#define IDC_REQUEST_LINK                1104
 #define IDC_DIR_FRAME5                  1105
-#define IDC_MACHINE_ID                  1105
 #define IDC_OVER_CLOCK_MODIFIER_TEXT    1106
 #define IDC_OVER_CLOCK_MODIFIER         1107
 #define IDC_MAXROMS_TXT                 1111
@@ -694,7 +685,6 @@
 #define IDC_F1_LBL                      1576
 #define IDC_SELECT_GAME_DIR             1576
 #define IDC_F2_LBL                      1577
-#define IDC_EMAIL                       1577
 #define IDC_F3_LBL                      1578
 #define IDC_SCRIPTS_GRP                 1578
 #define IDC_F4_LBL                      1579

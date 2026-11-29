@@ -76,7 +76,6 @@
 #180#  "&Aide"
 #182#  "À &propos de Project64"
 #184#  "Site &web"
-#185#  "&Soutenir Project64"
 #186#  "&Discord"
 
 //Current Save Slot menu
@@ -462,25 +461,6 @@
 #1103#  "Menu système"
 #1104#  "Options"
 #1105#  "Emplacements de sauvegarde"
-
-/*********************************************************************************
-* Support Window                                                                 *
-*********************************************************************************/
-#1200#  "Support Project64"
-#1201#  "Project64 est un émulateur open source de Nintendo 64.\n\nCelui-ci vous permet de jouer à des jeux N64 comme vous le feriez avec la vraie console.\n\nJe suis désolé de vous déranger avec cet encart, mais merci à vous de patienter quelques secondes dans le but d'apprécier le résultat de centaines d'heures de travail.\n\nSi vous le pouvez et le désirez soutenir Project64 ou en avez tiré quelque chose de son usage, merci de soutenir le projet soit avec de simples remerciments, ou votre volonter de supprimer cet encartn\n\nSi vous avez soutenu Project64 :"
-#1202#  "Entrer/Demander un Code de Soutien"
-#1203#  "Soutenir Project64"
-#1204#  "Continuer"
-#1205#  "Veuillez entrer le Code de Soutien"
-#1206#  "Échec de validation du Code. Assurez-vous que le code que vous avez reçu corresponde à celui de votre appareil."
-#1207#  "Remerciements"
-#1208#  "Entrez un Code"
-#1209#  "Veuillez entrer le code se trouvant dans l'email.\n\nL'email sera envoyé à l'adresse utilisée pour soutenir Project64.\n\nVeuillez noter que ce code ne fonctionnera que pour un seul appareil. L'ID de cet appareil est :"
-#1210#  "OK"
-#1211#  "Annuler"
-#1212#  "Demander un code"
-#1213#  "Le code a été envoyé à votre adresse email"
-#1214#  "Échec de l'envoi du code, assuez-vous que ce soit bien l'adresse email avec laquelle vous soutenez"
 
 /*********************************************************************************
 * Messages                                                                       *

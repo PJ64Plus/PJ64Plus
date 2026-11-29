@@ -59,7 +59,6 @@
 #180# "&Bantuan"
 #182# "&Tentang Project64"
 #184# "&Situs Web"
-#185# "&Dukungan Proyek64"
 #186# "&Perselisihan"
 
 // Current save slot menu
@@ -439,24 +438,6 @@
 #1103# "Menu Sistem"
 #1104# "Opsi"
 #1105# "Simpan Slot"
-
-/*** Support window ***/
-
-#1200# "Dukungan Proyek64"
-#1201# "Project64 adalah emulator Nintendo 64 sumber terbuka dan gratis.\n\nProject64 memungkinkan Anda memainkan perangkat lunak N64 asli dengan cara yang sama seperti pada konsol asli.\n\nSaya mohon maaf atas ketidaknyamanan ini permintaan ini, tetapi Anda diminta untuk menunggu beberapa detik untuk menikmati hasil dari ratusan jam kerja.\n\nJika Anda dapat dan ingin mendukung Project64 atau Anda mendapatkan beberapa nilai darinya, silakan dukung Project64 sebagai ucapan terima kasih, atau keinginan Anda untuk menghapus perintah ini.\n\nJika Anda telah mendukung Project64:"
-#1202# "Masukkan/Minta Kode Dukungan"
-#1203# "Dukungan Proyek64"
-#1204# "Lanjutkan"
-#1205# "Silakan masukkan kode dukungan"
-#1206# "Gagal memvalidasi kode\n\nPastikan kode di email sesuai dengan perangkat Anda"
-#1207# "Terima kasih"
-#1208# "Silakan masukkan kode dukungan Anda"
-#1209# "Silakan masukkan kode yang Anda terima di email.\n\nEmail akan dikirim ke alamat email yang digunakan untuk mendukung Project64.\n\nHarap diperhatikan bahwa kode hanya akan berfungsi untuk perangkat unik. ID perangkat ini adalah:"
-#1210# "Oke"
-#1211# "Batalkan"
-#1212# "Kode Permintaan"
-#1213# "Kode telah terkirim ke email anda"
-#1214# "Gagal mengirim kode, pastikan itu adalah email yang Anda dukung"
 
 /*** Enhancements ***/
 
