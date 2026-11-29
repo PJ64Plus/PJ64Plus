@@ -68,6 +68,7 @@ protected:
     void AddFileNameToList(strlist & FileList, const stdstr & Directory, CPath & File);
     ROMINFO_LIST m_RomInfo;
     bool m_StopRefresh;
+    bool m_Refreshing;
 
 private:
     void AddRomToList(const char * RomLocation);

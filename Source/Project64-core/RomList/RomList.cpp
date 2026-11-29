@@ -30,6 +30,7 @@ static const char * ROM_extensions[] = {
 CRomList::CRomList() :
     m_RefreshThread((CThread::CTHREAD_START_ROUTINE)RefreshRomListStatic),
     m_StopRefresh(false),
+    m_Refreshing(false),
     m_GameDir(g_Settings->LoadStringVal(RomList_GameDir).c_str()),
     m_NotesIniFile(nullptr),
     m_ExtIniFile(nullptr),
@@ -97,14 +98,29 @@ CRomList::~CRomList()
 
 void CRomList::RefreshRomList(void)
 {
-    if (m_RefreshThread.isRunning())
+    if (m_Refreshing)
     {
         WriteTrace(TraceRomList, TraceVerbose, "Already refreshing, ignoring");
         return;
     }
-    WriteTrace(TraceRomList, TraceDebug, "Starting thread");
+
+    // Build the list on the calling (UI) thread. The previous implementation
+    // cleared and repopulated m_RomInfo on a worker thread while the shell was
+    // simultaneously rebuilding rows/tiles from that same vector. That race
+    // could hand DisplayTitle() an invalid ROM_INFO pointer and crash on
+    // shutdown or during a resize.
+    m_Refreshing = true;
     m_StopRefresh = false;
-    m_RefreshThread.Start((void *)this);
+    try
+    {
+        RefreshRomListThread();
+    }
+    catch (...)
+    {
+        m_Refreshing = false;
+        throw;
+    }
+    m_Refreshing = false;
     WriteTrace(TraceRomList, TraceVerbose, "Done");
 }
 
