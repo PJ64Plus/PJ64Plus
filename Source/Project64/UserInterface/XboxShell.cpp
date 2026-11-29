@@ -116,6 +116,37 @@ RECT FitRectKeepAspect(const RECT & Target, int ImageWidth, int ImageHeight)
     return Fitted;
 }
 
+void PaintCoverFitted(HDC hdc, HBITMAP CoverBitmap, const RECT & Target)
+{
+    if (CoverBitmap == nullptr)
+    {
+        return;
+    }
+
+    BITMAP bm;
+    memset(&bm, 0, sizeof(bm));
+    GetObject(CoverBitmap, sizeof(bm), &bm);
+    RECT Fitted = FitRectKeepAspect(Target, bm.bmWidth, bm.bmHeight);
+
+    HDC MemDC = CreateCompatibleDC(hdc);
+    HGDIOBJ OldBitmap = SelectObject(MemDC, CoverBitmap);
+
+    // Downscaled artwork needs halftone filtering; the default mode is harsh.
+    int OldStretchMode = GetStretchBltMode(hdc);
+    POINT OldBrushOrg;
+    GetBrushOrgEx(hdc, &OldBrushOrg);
+    SetStretchBltMode(hdc, HALFTONE);
+    SetBrushOrgEx(hdc, 0, 0, nullptr);
+
+    StretchBlt(hdc, Fitted.left, Fitted.top, Fitted.right - Fitted.left, Fitted.bottom - Fitted.top,
+               MemDC, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY);
+
+    SetStretchBltMode(hdc, OldStretchMode);
+    SetBrushOrgEx(hdc, OldBrushOrg.x, OldBrushOrg.y, nullptr);
+    SelectObject(MemDC, OldBitmap);
+    DeleteDC(MemDC);
+}
+
 struct FONT_FACE_CHECK
 {
     const wchar_t * Face;
@@ -431,6 +462,7 @@ CXboxShell::CXboxShell(CRomBrowser & RomBrowser, HWND Parent) :
     m_Caret(0),
     m_SearchFocused(false),
     m_SearchRect{0, 0, 0, 0},
+    m_SearchClearRect{0, 0, 0, 0},
     m_ViewTableRect{0, 0, 0, 0},
     m_ViewGridRect{0, 0, 0, 0},
     m_CoverIndexBuilt(false),
@@ -679,7 +711,7 @@ int CXboxShell::TableHeaderHeight(void) const
 
 int CXboxShell::TableRowHeight(void) const
 {
-    return Scaled(32, ShellScale());
+    return Scaled(52, ShellScale());
 }
 
 RECT CXboxShell::ContentRect(const RECT & Client) const
@@ -738,6 +770,13 @@ void CXboxShell::UpdateTopBarRects(const RECT & Client)
     m_SearchRect.top = Top;
     m_SearchRect.right = Right;
     m_SearchRect.bottom = Top + Height;
+
+    int ClearSize = Scaled(16, Scale);
+    int ClearGap = Scaled(5, Scale);
+    m_SearchClearRect.left = Right - ClearGap - ClearSize;
+    m_SearchClearRect.top = Top + (Height - ClearSize) / 2;
+    m_SearchClearRect.right = m_SearchClearRect.left + ClearSize;
+    m_SearchClearRect.bottom = m_SearchClearRect.top + ClearSize;
 }
 
 void CXboxShell::OnSize(int Width, int Height)
@@ -1088,12 +1127,17 @@ void CXboxShell::DrawBackground(HDC hdc, const RECT & rc)
 
 void CXboxShell::DrawSearchBox(HDC hdc, const RECT & rc)
 {
+    float Scale = ShellScale();
     FillRect(hdc, &rc, m_WellBrush);
     FrameRect(hdc, &rc, m_SearchFocused ? m_AccentBrush : m_BorderBrush);
 
     RECT Text = rc;
-    Text.left += Scaled(10, ShellScale());
-    Text.right -= Scaled(6, ShellScale());
+    Text.left += Scaled(10, Scale);
+    Text.right -= Scaled(6, Scale);
+    if (!m_SearchText.empty())
+    {
+        Text.right = ShellMin(Text.right, m_SearchClearRect.left - Scaled(4, Scale));
+    }
 
     HGDIOBJ OldFont = SelectObject(hdc, m_UiFont);
     SetBkMode(hdc, TRANSPARENT);
@@ -1108,23 +1152,39 @@ void CXboxShell::DrawSearchBox(HDC hdc, const RECT & rc)
         DrawTextW(hdc, m_SearchText.c_str(), (int)m_SearchText.length(), &Text,
                   DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
 
-        if (m_SearchFocused)
+        if (m_SearchFocused && Text.left <= Text.right)
         {
             SIZE CaretSize;
             memset(&CaretSize, 0, sizeof(CaretSize));
             size_t Caret = ShellMin(m_Caret, m_SearchText.length());
             GetTextExtentPoint32W(hdc, m_SearchText.c_str(), (int)Caret, &CaretSize);
-            int X = Text.left + CaretSize.cx;
-            int Top = rc.top + Scaled(5, ShellScale());
-            int Bottom = rc.bottom - Scaled(5, ShellScale());
-            if (X <= Text.right)
-            {
-                RECT CaretRect = {X, Top, X + 1, Bottom};
-                FillRect(hdc, &CaretRect, m_AccentBrush);
-            }
+            int X = ShellMin(Text.left + CaretSize.cx, Text.right);
+            int Top = rc.top + Scaled(5, Scale);
+            int Bottom = rc.bottom - Scaled(5, Scale);
+            RECT CaretRect = {X, Top, X + 1, Bottom};
+            FillRect(hdc, &CaretRect, m_AccentBrush);
         }
     }
     SelectObject(hdc, OldFont);
+
+    if (!m_SearchText.empty())
+    {
+        bool Hovered = m_HoverHit == Hit_SearchClear;
+        if (Hovered)
+        {
+            FillRect(hdc, &m_SearchClearRect, m_AccentTintBrush);
+        }
+
+        int Inset = Scaled(4, Scale);
+        HPEN Pen = CreatePen(PS_SOLID, 1, Hovered ? ShellColor_Accent() : ShellColor_Muted());
+        HGDIOBJ OldPen = SelectObject(hdc, Pen);
+        MoveToEx(hdc, m_SearchClearRect.left + Inset, m_SearchClearRect.top + Inset, nullptr);
+        LineTo(hdc, m_SearchClearRect.right - Inset, m_SearchClearRect.bottom - Inset);
+        MoveToEx(hdc, m_SearchClearRect.right - Inset, m_SearchClearRect.top + Inset, nullptr);
+        LineTo(hdc, m_SearchClearRect.left + Inset, m_SearchClearRect.bottom - Inset);
+        SelectObject(hdc, OldPen);
+        DeleteObject(Pen);
+    }
 }
 
 void CXboxShell::DrawViewButtons(HDC hdc)
@@ -1252,9 +1312,10 @@ void CXboxShell::DrawContent(HDC hdc, const RECT & rc)
 
 void CXboxShell::DrawTable(HDC hdc, const RECT & rc)
 {
+    float Scale = ShellScale();
     RECT Content = ContentRect(rc);
     int Width = Content.right - Content.left;
-    float Weights[6] = {0.34f, 0.08f, 0.12f, 0.12f, 0.06f, 0.28f};
+    float Weights[6] = {0.40f, 0.07f, 0.11f, 0.11f, 0.05f, 0.26f};
     int ColumnWidths[6];
     int Remaining = Width;
     for (int i = 0; i < 6; i++)
@@ -1270,7 +1331,7 @@ void CXboxShell::DrawTable(HDC hdc, const RECT & rc)
         }
     }
 
-    const wchar_t * Headers[6] = {L"Title", L"ID", L"Status", L"Genre", L"Players", L"File"};
+    const wchar_t * Headers[6] = {L"Game", L"ID", L"Status", L"Genre", L"Players", L"File"};
     RECT Header = Content;
     Header.top = TopBarHeight();
     Header.bottom = Header.top + TableHeaderHeight();
@@ -1316,12 +1377,45 @@ void CXboxShell::DrawTable(HDC hdc, const RECT & rc)
             FrameRect(hdc, &Row.Rect, m_AccentBrush);
         }
 
+        RECT Logo = Row.Rect;
+        Logo.right = Row.Rect.left + ColumnWidths[0];
+        int Pad = Scaled(4, Scale);
+        Logo.left += Pad;
+        Logo.right -= Pad;
+        Logo.top = Row.Rect.top + Pad;
+        Logo.bottom = Row.Rect.bottom - Pad;
+        int MaxLogoWidth = (Logo.bottom - Logo.top) * 3;
+        if (Logo.right - Logo.left > MaxLogoWidth)
+        {
+            Logo.right = Logo.left + MaxLogoWidth;
+        }
+        FillRect(hdc, &Logo, m_WellBrush);
+
+        const CRomList::ROM_INFO * Info = m_RomBrowser.RomInfo(Row.RomIndex);
+        HBITMAP CoverBitmap = Info == nullptr ? nullptr : LoadCover(Info);
+        if (CoverBitmap != nullptr)
+        {
+            PaintCoverFitted(hdc, CoverBitmap, Logo);
+        }
+        else
+        {
+            std::wstring Letter = Row.Title.substr(0, 1);
+            SetTextColor(hdc, ShellColor_Muted());
+            DrawTextW(hdc, Letter.c_str(), (int)Letter.length(), &Logo,
+                      DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+        }
+
         const std::wstring Values[6] = {
             Row.Title, Row.CartID, Row.Status, Row.Genre, Row.Players, Row.FileName};
         RECT RowCell = Row.Rect;
         for (int c = 0; c < 6; c++)
         {
             RowCell.right = RowCell.left + ColumnWidths[c];
+            RECT TextCell = RowCell;
+            if (c == 0)
+            {
+                TextCell.left = Logo.right + Scaled(8, Scale);
+            }
             if (Focused && c == 0)
             {
                 SetTextColor(hdc, ShellColor_Accent());
@@ -1330,7 +1424,7 @@ void CXboxShell::DrawTable(HDC hdc, const RECT & rc)
             {
                 SetTextColor(hdc, c == 0 ? ShellColor_Text() : ShellColor_Muted());
             }
-            DrawTextW(hdc, Values[c].c_str(), (int)Values[c].length(), &RowCell,
+            DrawTextW(hdc, Values[c].c_str(), (int)Values[c].length(), &TextCell,
                       DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
             RowCell.left = RowCell.right;
         }
@@ -1387,30 +1481,7 @@ void CXboxShell::DrawTiles(HDC hdc, const RECT & rc)
         FillRect(hdc, &Cover, m_WellBrush);
         if (CoverBitmap != nullptr)
         {
-            BITMAP bm;
-            memset(&bm, 0, sizeof(bm));
-            GetObject(CoverBitmap, sizeof(bm), &bm);
-            RECT Fitted = FitRectKeepAspect(Cover, bm.bmWidth, bm.bmHeight);
-
-            HDC MemDC = CreateCompatibleDC(hdc);
-            HGDIOBJ OldBitmap = SelectObject(MemDC, CoverBitmap);
-
-            // Downscaling 600-800px artwork into a small tile needs halftone
-            // filtering; the default BLACKONWHITE mode makes covers look
-            // noisy and harsh.
-            int OldStretchMode = GetStretchBltMode(hdc);
-            POINT OldBrushOrg;
-            GetBrushOrgEx(hdc, &OldBrushOrg);
-            SetStretchBltMode(hdc, HALFTONE);
-            SetBrushOrgEx(hdc, 0, 0, nullptr);
-
-            StretchBlt(hdc, Fitted.left, Fitted.top, Fitted.right - Fitted.left, Fitted.bottom - Fitted.top,
-                       MemDC, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY);
-
-            SetStretchBltMode(hdc, OldStretchMode);
-            SetBrushOrgEx(hdc, OldBrushOrg.x, OldBrushOrg.y, nullptr);
-            SelectObject(MemDC, OldBitmap);
-            DeleteDC(MemDC);
+            PaintCoverFitted(hdc, CoverBitmap, Cover);
         }
         else
         {
@@ -1570,6 +1641,10 @@ int CXboxShell::RowAt(int X, int Y) const
 
 CXboxShell::SHELL_HIT CXboxShell::HitTest(int X, int Y, const RECT & Client) const
 {
+    if (!m_SearchText.empty() && PtInRect(&m_SearchClearRect, POINT{X, Y}))
+    {
+        return Hit_SearchClear;
+    }
     if (PtInRect(&m_SearchRect, POINT{X, Y}))
     {
         return Hit_Search;
@@ -1646,6 +1721,18 @@ void CXboxShell::SetSearchFocus(bool Focus)
         return;
     }
     m_SearchFocused = Focus;
+    if (m_hWnd != nullptr)
+    {
+        InvalidateRect(m_hWnd, nullptr, TRUE);
+    }
+}
+
+void CXboxShell::ClearSearch(void)
+{
+    m_SearchText.clear();
+    m_Caret = 0;
+    m_ScrollY = 0;
+    BuildView();
     if (m_hWnd != nullptr)
     {
         InvalidateRect(m_hWnd, nullptr, TRUE);
@@ -1730,11 +1817,8 @@ void CXboxShell::OnKeyDown(WPARAM wParam)
         switch (wParam)
         {
         case VK_ESCAPE:
-            m_SearchText.clear();
-            m_Caret = 0;
-            m_ScrollY = 0;
+            ClearSearch();
             SetSearchFocus(false);
-            BuildView();
             break;
         case VK_BACK:
             if (m_Caret > 0)
@@ -1869,6 +1953,10 @@ void CXboxShell::OnMouseDown(int X, int Y, bool DoubleClick)
         m_Caret = m_SearchText.length();
         SetSearchFocus(true);
         return;
+    case Hit_SearchClear:
+        ClearSearch();
+        SetSearchFocus(true);
+        return;
     case Hit_ViewTable:
         SetViewMode(ShellView_Table);
         return;
@@ -1998,11 +2086,8 @@ void CXboxShell::OnTimer(void)
     {
         if (!m_SearchText.empty())
         {
-            m_SearchText.clear();
-            m_Caret = 0;
-            m_ScrollY = 0;
+            ClearSearch();
             SetSearchFocus(false);
-            BuildView();
         }
     }
     if (Pressed & XINPUT_GAMEPAD_B)

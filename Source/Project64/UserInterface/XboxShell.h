@@ -80,6 +80,7 @@ private:
     {
         Hit_None = 0,
         Hit_Search,
+        Hit_SearchClear,
         Hit_ViewTable,
         Hit_ViewGrid,
         Hit_ScrollThumb,
@@ -138,6 +139,7 @@ private:
     void MoveCursor(int Delta);
     void SetViewMode(int View);
     void SetSearchFocus(bool Focus);
+    void ClearSearch(void);
     void LaunchSelected(void);
     void ScrollTo(int Offset);
 
@@ -176,6 +178,7 @@ private:
     size_t m_Caret;
     bool m_SearchFocused;
     RECT m_SearchRect;
+    RECT m_SearchClearRect;
     RECT m_ViewTableRect;
     RECT m_ViewGridRect;
     COVER_MAP m_Covers;

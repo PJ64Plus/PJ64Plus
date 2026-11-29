@@ -21,7 +21,7 @@ De Xbox-achtige shell is nu de enige ROM-browser in Project64. De oude
 
 - Klik op het zoekveld of druk op `/` om te typen.
 - Het filter werkt op titel, bestandsnaam, volledig pad, interne naam, CartID, status, genre en developer.
-- `Backspace` verwijdert tekens, `Esc` wist het filter en sluit het zoekveld.
+- `Backspace` verwijdert tekens. Klik op de `X` in het zoekveld om direct te wissen; `Esc` wist het filter en sluit het zoekveld.
 - Zolang het zoekveld actief is, worden menu-accelerators niet verwerkt, zodat typen geen sneltoets activeert.
 
 ## Bediening
