@@ -522,7 +522,6 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
     case ID_DEBUG_LANGUAGE:
         g_Settings->SaveBool(Debugger_DebugLanguage, !g_Settings->LoadBool(Debugger_DebugLanguage));
         g_Lang->LoadCurrentStrings();
-        m_Gui->ResetRomBrowserColomuns();
         break;
     case ID_DEBUG_SHOW_RECOMP_MEM_SIZE:
         g_Settings->SaveBool(Debugger_ShowRecompMemSize, !g_Settings->LoadBool(Debugger_ShowRecompMemSize));
@@ -618,7 +617,7 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
                 g_Settings->SaveString(RomList_GameDir, Dir.c_str());
                 Notify().AddRecentDir(Dir.c_str());
                 m_Gui->RefreshMenu();
-                if (m_Gui->RomBrowserVisible())
+                if (!g_Settings->LoadBool(GameRunning_CPU_Running))
                 {
                     m_Gui->RefreshRomList();
                 }
@@ -637,7 +636,6 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
             GetMenuItemInfo((HMENU)m_MenuHandle, MenuID, FALSE, &menuinfo);
 
             g_Lang->SetLanguage(stdstr().FromUTF16(String).c_str());
-            m_Gui->ResetRomBrowserColomuns();
             break;
         }
         return false;
@@ -758,7 +756,7 @@ void CMainMenu::FillOutMenu(HMENU hMenu)
     bool CPURunning = g_Settings->LoadBool(GameRunning_CPU_Running);
     bool RomLoading = g_Settings->LoadBool(GameRunning_LoadingInProgress);
     bool RomLoaded = g_Settings->LoadStringVal(Game_GameName).length() > 0;
-    bool RomList = UISettingsLoadBool(RomBrowser_Enabled) && !CPURunning;
+    bool RomList = !CPURunning;
     bool Enhancement = g_Settings->LoadBool(Setting_Enhancement);
 
     CMenuShortCutKey::RUNNING_STATE RunningState = CMenuShortCutKey::RUNNING_STATE_NOT_RUNNING;

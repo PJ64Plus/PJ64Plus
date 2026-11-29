@@ -33,18 +33,6 @@ enum UISettingID
     UserInterface_ShowStatusBar,
     UserInterface_ExitFullscreenOnLoseFocus,
 
-    RomBrowser_Enabled,
-    RomBrowser_ColoumnsChanged,
-    RomBrowser_Top,
-    RomBrowser_Left,
-    RomBrowser_Width,
-    RomBrowser_Height,
-    RomBrowser_PosIndex,
-    RomBrowser_WidthIndex,
-    RomBrowser_SortFieldIndex,
-    RomBrowser_SortAscendingIndex,
-    RomBrowser_Maximized,
-
     // Directory info
     Directory_LastSave,
     Directory_RecentGameDirCount,

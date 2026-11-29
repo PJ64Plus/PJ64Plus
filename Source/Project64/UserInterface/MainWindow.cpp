@@ -2,6 +2,7 @@
 
 #include "DiscordRPC.h"
 #include "RomInformation.h"
+#include "XboxShell.h"
 #include <Project64-core/N64System/Enhancement/Enhancements.h>
 #include <Project64-core/N64System/N64Disk.h>
 #include <Project64-core/Settings/SettingType/SettingsType-Application.h>
@@ -13,17 +14,124 @@ void EnterLogOptions(HWND hwndOwner);
 
 #pragma comment(lib, "Comctl32.lib")
 
+namespace
+{
+const COLORREF ThemeBackground = RGB(0x11, 0x12, 0x14);
+const COLORREF ThemeSurface = RGB(0x17, 0x19, 0x1D);
+const COLORREF ThemeBorder = RGB(0x26, 0x2A, 0x32);
+const COLORREF ThemeAccent = RGB(0xD9, 0x77, 0x06);
+const COLORREF ThemeAccentTint = RGB(0x23, 0x1B, 0x11);
+const COLORREF ThemeText = RGB(0xEC, 0xEE, 0xF2);
+const COLORREF ThemeMuted = RGB(0x9B, 0xA3, 0xB0);
+
+typedef HRESULT(WINAPI * DWM_SET_WINDOW_ATTRIBUTE)(HWND, DWORD, const void *, DWORD);
+
+bool ApplyDwmTheme(HWND hWnd)
+{
+    HMODULE DwmApi = LoadLibraryW(L"dwmapi.dll");
+    if (DwmApi == nullptr)
+    {
+        return false;
+    }
+
+    DWM_SET_WINDOW_ATTRIBUTE SetAttribute = (DWM_SET_WINDOW_ATTRIBUTE)GetProcAddress(DwmApi, "DwmSetWindowAttribute");
+    if (SetAttribute == nullptr)
+    {
+        FreeLibrary(DwmApi);
+        return false;
+    }
+
+    BOOL DarkMode = TRUE;
+    bool Applied = SUCCEEDED(SetAttribute(hWnd, 20, &DarkMode, sizeof(DarkMode))); // DWMWA_USE_IMMERSIVE_DARK_MODE
+
+    // DWMWA_CAPTION_COLOR / DWMWA_TEXT_COLOR are available on newer Windows builds.
+    COLORREF CaptionColor = ThemeSurface;
+    if (SUCCEEDED(SetAttribute(hWnd, 35, &CaptionColor, sizeof(CaptionColor))))
+    {
+        Applied = true;
+    }
+    COLORREF TextColor = ThemeText;
+    if (SUCCEEDED(SetAttribute(hWnd, 36, &TextColor, sizeof(TextColor))))
+    {
+        Applied = true;
+    }
+
+    FreeLibrary(DwmApi);
+    return Applied;
+}
+
+void PaintWindowFrame(HWND hWnd)
+{
+    HDC hdc = GetWindowDC(hWnd);
+    if (hdc == nullptr)
+    {
+        return;
+    }
+
+    RECT Window;
+    GetWindowRect(hWnd, &Window);
+    int Width = Window.right - Window.left;
+    int Height = Window.bottom - Window.top;
+    int FrameX = GetSystemMetrics(SM_CXSIZEFRAME);
+    int FrameY = GetSystemMetrics(SM_CYSIZEFRAME);
+    int CaptionHeight = GetSystemMetrics(SM_CYCAPTION);
+
+    HBRUSH Background = CreateSolidBrush(ThemeSurface);
+    FillRect(hdc, &RECT{0, 0, Width, FrameY}, Background);
+    FillRect(hdc, &RECT{0, 0, FrameX, Height}, Background);
+    FillRect(hdc, &RECT{Width - FrameX, 0, Width, Height}, Background);
+    FillRect(hdc, &RECT{0, Height - FrameY, Width, Height}, Background);
+
+    // Do not paint over the menu bar; its items are owner drawn.
+    int CaptionRight = Width - FrameX - GetSystemMetrics(SM_CXSIZE) * 3 - 4;
+    FillRect(hdc, &RECT{FrameX, FrameY, CaptionRight, FrameY + CaptionHeight}, Background);
+
+    HBRUSH Accent = CreateSolidBrush(ThemeAccent);
+    FillRect(hdc, &RECT{FrameX, FrameY + CaptionHeight - 2, CaptionRight, FrameY + CaptionHeight}, Accent);
+
+    wchar_t Title[512];
+    int TitleLength = GetWindowTextW(hWnd, Title, sizeof(Title) / sizeof(Title[0]));
+    if (TitleLength > 0 && CaptionRight > FrameX + 20)
+    {
+        HFONT Font = CreateFontW(-14, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
+                                 DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                 CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
+        HFONT OldFont = (HFONT)SelectObject(hdc, Font);
+        SetBkMode(hdc, TRANSPARENT);
+        SetTextColor(hdc, GetForegroundWindow() == hWnd ? ThemeText : ThemeMuted);
+        RECT TextRect = {FrameX + 10, FrameY, CaptionRight - 4, FrameY + CaptionHeight - 2};
+        DrawTextW(hdc, Title, TitleLength, &TextRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        SelectObject(hdc, OldFont);
+        DeleteObject(Font);
+    }
+
+    DeleteObject(Accent);
+    DeleteObject(Background);
+    ReleaseDC(hWnd, hdc);
+}
+
+std::wstring MenuItemText(HMENU hMenu, UINT Position)
+{
+    wchar_t Text[256];
+    memset(Text, 0, sizeof(Text));
+    GetMenuStringW(hMenu, Position, Text, sizeof(Text) / sizeof(Text[0]), MF_BYPOSITION);
+    return Text;
+}
+} // namespace
+
 LRESULT CALLBACK MainGui_Proc(HWND WndHandle, DWORD uMsg, DWORD wParam, DWORD lParam);
 
 CMainGui::CMainGui(bool bMainWindow, const char * WindowTitle) :
-    CRomBrowser(m_hMainWindow, m_hStatusWnd),
+    CRomBrowser(m_hMainWindow),
     m_ThreadId(GetCurrentThreadId()),
     m_bMainWindow(bMainWindow),
     m_Created(false),
     m_AttachingMenu(false),
     m_MakingVisible(false),
     m_ResetPlugins(false),
-    m_ResetInfo(nullptr)
+    m_ResetInfo(nullptr),
+    m_XboxShell(nullptr),
+    m_MenuBrush(CreateSolidBrush(RGB(0x17, 0x19, 0x1D)))
 {
     m_Menu = nullptr;
 
@@ -33,14 +141,8 @@ CMainGui::CMainGui(bool bMainWindow, const char * WindowTitle) :
     m_SaveMainWindowTop = 0;
     m_SaveMainWindowLeft = 0;
 
-    m_SaveRomBrowserPos = false;
-    m_SaveRomBrowserTop = 0;
-    m_SaveRomBrowserLeft = 0;
-
     if (m_bMainWindow)
     {
-        g_Settings->RegisterChangeCB((SettingID)RomBrowser_Enabled, this, (CSettings::SettingChangedFunc)RomBowserEnabledChanged);
-        g_Settings->RegisterChangeCB((SettingID)RomBrowser_ColoumnsChanged, this, (CSettings::SettingChangedFunc)RomBowserColoumnsChanged);
         g_Settings->RegisterChangeCB((SettingID)Setting_EnableDiscordRPC, this, (CSettings::SettingChangedFunc)DiscordRPCChanged);
         g_Settings->RegisterChangeCB(RomList_GameDirRecursive, this, (CSettings::SettingChangedFunc)RomBrowserListChanged);
         g_Settings->RegisterChangeCB(RomList_ShowFileExtensions, this, (CSettings::SettingChangedFunc)RomBrowserListChanged);
@@ -67,8 +169,6 @@ CMainGui::~CMainGui(void)
     WriteTrace(TraceUserInterface, TraceDebug, "Start");
     if (m_bMainWindow)
     {
-        g_Settings->UnregisterChangeCB((SettingID)RomBrowser_Enabled, this, (CSettings::SettingChangedFunc)RomBowserEnabledChanged);
-        g_Settings->UnregisterChangeCB((SettingID)RomBrowser_ColoumnsChanged, this, (CSettings::SettingChangedFunc)RomBowserColoumnsChanged);
         g_Settings->UnregisterChangeCB((SettingID)Setting_EnableDiscordRPC, this, (CSettings::SettingChangedFunc)DiscordRPCChanged);
         g_Settings->UnregisterChangeCB(RomList_GameDirRecursive, this, (CSettings::SettingChangedFunc)RomBrowserListChanged);
         g_Settings->UnregisterChangeCB(RomList_ShowFileExtensions, this, (CSettings::SettingChangedFunc)RomBrowserListChanged);
@@ -82,6 +182,21 @@ CMainGui::~CMainGui(void)
         {
             CDiscord::Shutdown();
         }
+    }
+    if (m_XboxShell != nullptr)
+    {
+        delete m_XboxShell;
+        m_XboxShell = nullptr;
+    }
+    for (size_t i = 0; i < m_MenuLabels.size(); i++)
+    {
+        delete[] m_MenuLabels[i];
+    }
+    m_MenuLabels.clear();
+    if (m_MenuBrush != nullptr)
+    {
+        DeleteObject(m_MenuBrush);
+        m_MenuBrush = nullptr;
     }
     if (m_hMainWindow)
     {
@@ -165,31 +280,16 @@ void CMainGui::SetWindowCaption(const wchar_t * title)
     Caption(WinTitle);
 }
 
-void CMainGui::ShowRomBrowser(void)
+void CMainGui::UpdateShellVisibility(void)
 {
-    if (UISettingsLoadBool(RomBrowser_Enabled))
+    if (m_XboxShell == nullptr)
     {
-        ShowRomList();
-        HighLightLastRom();
+        return;
     }
-}
 
-void RomBowserEnabledChanged(CMainGui * Gui)
-{
-    if (Gui && UISettingsLoadBool(RomBrowser_Enabled))
-    {
-        if (!Gui->RomBrowserVisible())
-        {
-            Gui->ShowRomList();
-        }
-    }
-    else
-    {
-        if (Gui->RomBrowserVisible())
-        {
-            Gui->HideRomList();
-        }
-    }
+    // The shell is the only ROM browser. It stays visible whenever no game is
+    // running; there is no classic list and no user toggle anymore.
+    m_XboxShell->Show(!g_Settings->LoadBool(GameRunning_CPU_Running));
 }
 
 void CMainGui::LoadingInProgressChanged(CMainGui * Gui)
@@ -198,10 +298,7 @@ void CMainGui::LoadingInProgressChanged(CMainGui * Gui)
     if (!g_Settings->LoadBool(GameRunning_LoadingInProgress) && g_Settings->LoadStringVal(Game_File).length() == 0)
     {
         Notify().WindowMode();
-        if (UISettingsLoadBool(RomBrowser_Enabled))
-        {
-            Gui->ShowRomBrowser();
-        }
+        Gui->UpdateShellVisibility();
         Gui->MakeWindowOnTop(false);
     }
 }
@@ -232,7 +329,7 @@ void CMainGui::GameCpuRunning(CMainGui * Gui)
     if (g_Settings->LoadBool(GameRunning_CPU_Running))
     {
         Gui->MakeWindowOnTop(UISettingsLoadBool(UserInterface_AlwaysOnTop));
-        Gui->HideRomList();
+        Gui->UpdateShellVisibility();
         if (UISettingsLoadBool(Setting_AutoFullscreen))
         {
             WriteTrace(TraceUserInterface, TraceDebug, "15");
@@ -267,19 +364,17 @@ void CMainGui::ShowStatusBarChanged(CMainGui * Gui)
 
         RECT rc;
         GetClientRect(Gui->m_hMainWindow, &rc);
-        Gui->ResizeRomList((WORD)(rc.right - rc.left), (WORD)(rc.bottom - rc.top));
+        Gui->Resize((WORD)SIZE_RESTORED, (WORD)(rc.right - rc.left), (WORD)(rc.bottom - rc.top));
     }
-}
-
-void RomBowserColoumnsChanged(CMainGui * Gui)
-{
-    Gui->ResetRomBrowserColomuns();
 }
 
 void RomBrowserListChanged(CMainGui * Gui)
 {
     Gui->RefreshRomList();
-    Gui->HighLightLastRom();
+    if (Gui->m_XboxShell != nullptr)
+    {
+        Gui->m_XboxShell->Refresh();
+    }
 }
 
 void DiscordRPCChanged(CMainGui *)
@@ -467,6 +562,11 @@ void CMainGui::Resize(WPARAM /*fwSizeType*/, WORD nWidth, WORD nHeight)
 
     SendMessage(m_hStatusWnd, SB_SETPARTS, 2, (LPARAM)&Parts[0]);
     MoveWindow(m_hStatusWnd, 0, clrect.bottom - swrect.bottom, nWidth, nHeight, TRUE);
+
+    if (m_XboxShell != nullptr)
+    {
+        m_XboxShell->Resize(nWidth, clrect.bottom - swrect.bottom);
+    }
 }
 
 void CMainGui::Show(bool Visible)
@@ -477,10 +577,6 @@ void CMainGui::Show(bool Visible)
     if (m_hMainWindow)
     {
         ShowWindow(m_hMainWindow, Visible ? SW_SHOW : SW_HIDE);
-        if (Visible && RomBrowserVisible())
-        {
-            RomBrowserToTop();
-        }
     }
 
     m_MakingVisible = false;
@@ -539,6 +635,7 @@ void CMainGui::SetWindowMenu(CBaseMenu * Menu)
     if (hMenu)
     {
         SetMenu(m_hMainWindow, hMenu);
+        ThemeMenu(hMenu);
     }
 
     m_AttachingMenu = false;
@@ -551,6 +648,143 @@ void CMainGui::RefreshMenu(void)
         return;
     }
     m_Menu->ResetMenu();
+}
+
+void CMainGui::ThemeMenu(HMENU hMenu)
+{
+    if (hMenu == nullptr)
+    {
+        return;
+    }
+
+    for (size_t i = 0; i < m_MenuLabels.size(); i++)
+    {
+        delete[] m_MenuLabels[i];
+    }
+    m_MenuLabels.clear();
+
+    MENUINFO MenuInfo;
+    memset(&MenuInfo, 0, sizeof(MenuInfo));
+    MenuInfo.cbSize = sizeof(MenuInfo);
+    MenuInfo.fMask = MIM_BACKGROUND | MIM_APPLYTOSUBMENUS;
+    MenuInfo.hbrBack = m_MenuBrush;
+    SetMenuInfo(hMenu, &MenuInfo);
+
+    ThemeMenuItems(hMenu);
+}
+
+void CMainGui::ThemeMenuItems(HMENU hMenu)
+{
+    int Count = GetMenuItemCount(hMenu);
+    for (int Position = 0; Position < Count; Position++)
+    {
+        MENUITEMINFOW Info;
+        memset(&Info, 0, sizeof(Info));
+        Info.cbSize = sizeof(Info);
+        Info.fMask = MIIM_FTYPE | MIIM_SUBMENU;
+        if (!GetMenuItemInfoW(hMenu, Position, TRUE, &Info) || (Info.fType & MFT_SEPARATOR) != 0)
+        {
+            continue;
+        }
+
+        if (Info.hSubMenu != nullptr)
+        {
+            ThemeMenuItems(Info.hSubMenu);
+        }
+
+        std::wstring Text = MenuItemText(hMenu, Position);
+        wchar_t * Label = new wchar_t[Text.length() + 1];
+        memcpy(Label, Text.c_str(), (Text.length() + 1) * sizeof(wchar_t));
+
+        Info.fMask = MIIM_FTYPE | MIIM_DATA;
+        Info.fType |= MFT_OWNERDRAW;
+        Info.dwItemData = (ULONG_PTR)Label;
+        SetMenuItemInfoW(hMenu, Position, TRUE, &Info);
+        m_MenuLabels.push_back(Label);
+    }
+}
+
+void CMainGui::MeasureMenuItem(MEASUREITEMSTRUCT * MeasureItem)
+{
+    if (MeasureItem == nullptr || MeasureItem->itemData == 0)
+    {
+        return;
+    }
+
+    wchar_t * Label = (wchar_t *)MeasureItem->itemData;
+    HDC hdc = GetDC(m_hMainWindow);
+    if (hdc != nullptr)
+    {
+        HFONT OldFont = (HFONT)SelectObject(hdc, GetStockObject(DEFAULT_GUI_FONT));
+        RECT TextRect = {0, 0, 0, 0};
+        DrawTextW(hdc, Label, -1, &TextRect, DT_CALCRECT | DT_SINGLELINE);
+        SelectObject(hdc, OldFont);
+        ReleaseDC(m_hMainWindow, hdc);
+        MeasureItem->itemWidth = (UINT)(TextRect.right - TextRect.left + 32);
+    }
+    MeasureItem->itemHeight = (UINT)(22 * DPIScale(m_hMainWindow));
+}
+
+bool CMainGui::DrawMenuItem(const DRAWITEMSTRUCT * DrawItem)
+{
+    if (DrawItem == nullptr || DrawItem->itemData == 0)
+    {
+        return false;
+    }
+
+    wchar_t * Label = (wchar_t *)DrawItem->itemData;
+    HDC hdc = DrawItem->hDC;
+    RECT Rect = DrawItem->rcItem;
+    bool Selected = (DrawItem->itemState & (ODS_SELECTED | ODS_HOTLIGHT)) != 0;
+    bool Disabled = (DrawItem->itemState & ODS_DISABLED) != 0;
+
+    HBRUSH Background = CreateSolidBrush(Selected ? ThemeAccentTint : ThemeSurface);
+    FillRect(hdc, &Rect, Background);
+    DeleteObject(Background);
+
+    if (Selected)
+    {
+        DrawEdge(hdc, &Rect, EDGE_ETCHED, BF_RECT);
+    }
+
+    HFONT OldFont = (HFONT)SelectObject(hdc, GetStockObject(DEFAULT_GUI_FONT));
+    SetBkMode(hdc, TRANSPARENT);
+    SetTextColor(hdc, Disabled ? ThemeMuted : (Selected ? ThemeAccent : ThemeText));
+
+    int TextLeft = Rect.left + 10;
+    if ((DrawItem->itemState & ODS_CHECKED) != 0)
+    {
+        RECT CheckRect = {Rect.left + 2, Rect.top, Rect.left + 18, Rect.bottom};
+        DrawTextW(hdc, L"\x2713", -1, &CheckRect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        TextLeft += 12;
+    }
+
+    RECT TextRect = {TextLeft, Rect.top, Rect.right - 4, Rect.bottom};
+    DrawTextW(hdc, Label, -1, &TextRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    SelectObject(hdc, OldFont);
+    return true;
+}
+
+void CMainGui::ApplyWindowTheme(void)
+{
+    static bool Applying = false;
+    if (Applying || !IsWindow(m_hMainWindow))
+    {
+        return;
+    }
+    Applying = true;
+
+    if (!ApplyDwmTheme(m_hMainWindow))
+    {
+        PaintWindowFrame(m_hMainWindow);
+    }
+
+    if (IsWindow(m_hStatusWnd))
+    {
+        SendMessage(m_hStatusWnd, SB_SETBKCOLOR, 0, (LPARAM)ThemeSurface);
+    }
+
+    Applying = false;
 }
 
 void CMainGui::SetStatusText(int Panel, const wchar_t * Text)
@@ -592,14 +826,6 @@ void CMainGui::SaveWindowLoc(void)
         flush = true;
     }
 
-    if (m_SaveRomBrowserPos)
-    {
-        m_SaveRomBrowserPos = false;
-        UISettingsSaveDword(RomBrowser_Top, m_SaveRomBrowserTop);
-        UISettingsSaveDword(RomBrowser_Left, m_SaveRomBrowserLeft);
-        flush = true;
-    }
-
     if (flush)
     {
         CSettingTypeApplication::Flush();
@@ -619,6 +845,11 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
 
         _this->m_hMainWindow = hWnd;
         _this->CreateStatusBar();
+        _this->ApplyWindowTheme();
+
+        _this->m_XboxShell = new CXboxShell(*_this, hWnd);
+        _this->m_XboxShell->Create();
+        _this->UpdateShellVisibility();
 
         // Move the main window to the location last executed from or center the window
         int X = (GetSystemMetrics(SM_CXSCREEN) - _this->Width()) / 2;
@@ -632,6 +863,18 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
         _this->ChangeWinSize(int(640 * _this->DPIScale(hWnd)), int(480 * _this->DPIScale(hWnd)));
     }
     break;
+    case WM_NCACTIVATE:
+    case WM_NCPAINT:
+    case WM_THEMECHANGED:
+    {
+        LRESULT Result = DefWindowProc(hWnd, uMsg, wParam, lParam);
+        CMainGui * _this = (CMainGui *)GetProp(hWnd, L"Class");
+        if (_this != nullptr)
+        {
+            _this->ApplyWindowTheme();
+        }
+        return Result;
+    }
     case WM_SYSCOMMAND:
         switch (wParam)
         {
@@ -645,18 +888,6 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
             }
         }
         break;
-        case SC_MAXIMIZE:
-        {
-            CMainGui * _this = (CMainGui *)GetProp(hWnd, L"Class");
-            if (_this)
-            {
-                if (_this->RomBrowserVisible())
-                {
-                    _this->RomBrowserMaximize(true);
-                }
-            }
-        }
-        break;
         }
         return DefWindowProc(hWnd, uMsg, wParam, lParam);
         break;
@@ -664,17 +895,8 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
     {
         CMainGui * _this = (CMainGui *)GetProp(hWnd, L"Class");
 
-        if (!_this->m_bMainWindow || !_this->m_Created || _this->m_AttachingMenu || _this->m_MakingVisible || IsIconic(hWnd) || _this->ShowingRomBrowser())
+        if (!_this->m_bMainWindow || !_this->m_Created || _this->m_AttachingMenu || _this->m_MakingVisible || IsIconic(hWnd) || IsZoomed(hWnd))
         {
-            break;
-        }
-
-        if (IsZoomed(hWnd))
-        {
-            if (_this->RomBrowserVisible())
-            {
-                // Save that browser is maximized
-            }
             break;
         }
 
@@ -683,18 +905,9 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
         GetWindowRect(hWnd, &WinRect);
 
         // Save the location of the window
-        if (_this->RomBrowserVisible())
-        {
-            _this->m_SaveRomBrowserPos = true;
-            _this->m_SaveRomBrowserTop = WinRect.top;
-            _this->m_SaveRomBrowserLeft = WinRect.left;
-        }
-        else
-        {
-            _this->m_SaveMainWindowPos = true;
-            _this->m_SaveMainWindowTop = WinRect.top;
-            _this->m_SaveMainWindowLeft = WinRect.left;
-        }
+        _this->m_SaveMainWindowPos = true;
+        _this->m_SaveMainWindowTop = WinRect.top;
+        _this->m_SaveMainWindowLeft = WinRect.left;
         KillTimer(hWnd, Timer_SetWindowPos);
         SetTimer(hWnd, Timer_SetWindowPos, 1000, nullptr);
     }
@@ -724,45 +937,25 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
         {
             _this->Resize(wParam, LOWORD(lParam), HIWORD(lParam));
         }
-        if (_this)
-        {
-            if (wParam == SIZE_MAXIMIZED)
-            {
-                if (_this->RomBrowserVisible())
-                {
-                    _this->RomBrowserMaximize(true);
-                }
-            }
-            _this->ResizeRomList(LOWORD(lParam), HIWORD(lParam));
-        }
-        if (_this)
-        {
-            if (wParam == SIZE_RESTORED && _this->RomBrowserVisible())
-            {
-                _this->RomBrowserMaximize(false);
-            }
-        }
     }
     break;
-    case WM_NOTIFY:
+    case WM_MEASUREITEM:
     {
         CMainGui * _this = (CMainGui *)GetProp(hWnd, L"Class");
-        if (_this == nullptr || !_this->RomBrowserVisible() || !_this->RomListNotify(wParam, lParam))
+        if (_this)
         {
-            return DefWindowProc(hWnd, uMsg, wParam, lParam);
+            _this->MeasureMenuItem((MEASUREITEMSTRUCT *)lParam);
         }
     }
     break;
     case WM_DRAWITEM:
     {
         CMainGui * _this = (CMainGui *)GetProp(hWnd, L"Class");
-        if (_this)
+        if (_this && _this->DrawMenuItem((DRAWITEMSTRUCT *)lParam))
         {
-            if (!_this->RomListDrawItem(wParam, lParam))
-            {
-                return DefWindowProc(hWnd, uMsg, wParam, lParam);
-            }
+            break;
         }
+        return DefWindowProc(hWnd, uMsg, wParam, lParam);
     }
     break;
     case WM_PAINT:
@@ -814,12 +1007,6 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
     case WM_SETFOCUS:
     {
         CMainGui * _this = (CMainGui *)GetProp(hWnd, L"Class");
-        if (_this->RomBrowserVisible())
-        {
-            PostMessage(hWnd, WM_BROWSER_TOP, 0, 0);
-            break;
-        }
-
         if (_this->m_bMainWindow && bCPURunning() && bAutoSleep())
         {
             if (g_BaseSystem)
@@ -832,11 +1019,6 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
     case WM_KILLFOCUS:
     {
         CMainGui * _this = (CMainGui *)GetProp(hWnd, L"Class");
-        if (_this->RomBrowserVisible())
-        {
-            break;
-        }
-
         if (_this->m_bMainWindow && bCPURunning())
         {
             if (g_BaseSystem)
@@ -859,10 +1041,6 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
         CMainGui * _this = (CMainGui *)GetProp(hWnd, L"Class");
         DWORD fActive = (BOOL)wParam;
 
-        if (fActive && _this->RomBrowserVisible())
-        {
-            PostMessage(hWnd, WM_BROWSER_TOP, 0, 0);
-        }
         if (_this->m_bMainWindow && bCPURunning())
         {
             if (!fActive && UISettingsLoadBool(UserInterface_InFullScreen) && UISettingsLoadBool(UserInterface_ExitFullscreenOnLoseFocus))
@@ -906,12 +1084,6 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
         _this->BringToTop();
     }
     break;
-    case WM_BROWSER_TOP:
-    {
-        CMainGui * _this = (CMainGui *)GetProp(hWnd, L"Class");
-        _this->RomBrowserToTop();
-    }
-    break;
     case WM_RESET_PLUGIN:
     {
         CMainGui * _this = (CMainGui *)GetProp(hWnd, L"Class");
@@ -923,14 +1095,20 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
         _this->m_ResetPlugins = true;
     }
     break;
+    case WM_SHELL_REFRESH:
+    {
+        CMainGui * _this = (CMainGui *)GetProp(hWnd, L"Class");
+        if (_this != nullptr && _this->m_XboxShell != nullptr)
+        {
+            _this->m_XboxShell->Refresh();
+        }
+    }
+    break;
     case WM_GAME_CLOSED:
     {
         CMainGui * _this = (CMainGui *)GetProp(hWnd, L"Class");
         Notify().WindowMode();
-        if (UISettingsLoadBool(RomBrowser_Enabled))
-        {
-            _this->ShowRomBrowser();
-        }
+        _this->UpdateShellVisibility();
         _this->RefreshMenu();
         _this->MakeWindowOnTop(false);
         _this->SetStatusText(0, L"");
@@ -1030,99 +1208,8 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
 
         switch (LOWORD(wParam))
         {
-        case ID_POPUPMENU_PLAYGAME:
-        {
-            if ((CPath(_this->CurrentedSelectedRom()).GetExtension() != "ndd") && (CPath(_this->CurrentedSelectedRom()).GetExtension() != "d64"))
-            {
-                g_BaseSystem->RunFileImage(_this->CurrentedSelectedRom());
-            }
-            else
-            {
-                g_BaseSystem->RunDiskImage(_this->CurrentedSelectedRom());
-            }
-            break;
-        }
-        case ID_POPUPMENU_PLAYGAMEWITHDISK:
-        {
-            CPath FileName;
-            const char * Filter = "N64DD Disk Image (*.ndd, *.d64)\0*.ndd;*.d64\0All files (*.*)\0*.*\0";
-            if (FileName.SelectFile(hWnd, g_Settings->LoadStringVal(RomList_GameDir).c_str(), Filter, true))
-            {
-                g_BaseSystem->RunDiskComboImage(_this->CurrentedSelectedRom(), FileName);
-            }
-        }
-        break;
         case ID_POPUPMENU_ROMDIRECTORY: _this->SelectRomDir(); break;
         case ID_POPUPMENU_REFRESHROMLIST: _this->RefreshRomList(); break;
-        case ID_POPUPMENU_ROMINFORMATION:
-        {
-            RomInformation Info(_this->CurrentedSelectedRom());
-            Info.DisplayInformation(hWnd);
-        }
-        break;
-        case ID_POPUPMENU_EDITSETTINGS:
-        case ID_POPUPMENU_EDITCHEATS:
-        case ID_POPUPMENU_CHOOSEENHANCEMENT:
-        {
-            if ((CPath(_this->CurrentedSelectedRom()).GetExtension() != "ndd") && (CPath(_this->CurrentedSelectedRom()).GetExtension() != "d64"))
-            {
-                CN64Rom Rom;
-                Rom.LoadN64Image(_this->CurrentedSelectedRom(), true);
-                Rom.SaveRomSettingID(true);
-
-                if (LOWORD(wParam) == ID_POPUPMENU_EDITSETTINGS)
-                {
-                    CSettingConfig SettingConfig(true);
-                    SettingConfig.Display(hWnd);
-                }
-                else if (LOWORD(wParam) == ID_POPUPMENU_EDITCHEATS)
-                {
-                    g_Enhancements->ResetActive(nullptr);
-                    g_Enhancements->LoadActive(nullptr, nullptr);
-                    _this->m_CheatsUI.Display(hWnd, true);
-                }
-                else if (LOWORD(wParam) == ID_POPUPMENU_CHOOSEENHANCEMENT)
-                {
-                    g_Enhancements->LoadActive(nullptr, nullptr);
-                    _this->m_EnhancementUI.Display(hWnd, true);
-                }
-
-                if (g_Rom)
-                {
-                    g_Rom->SaveRomSettingID(false);
-                }
-                else
-                {
-                    Rom.ClearRomSettingID();
-                }
-            }
-            else
-            {
-                CN64Disk Disk;
-                Disk.LoadDiskImage(_this->CurrentedSelectedRom());
-                Disk.SaveDiskSettingID(true);
-
-                if (LOWORD(wParam) == ID_POPUPMENU_EDITSETTINGS)
-                {
-                    CSettingConfig SettingConfig(true);
-                    SettingConfig.Display(hWnd);
-                }
-                else if (LOWORD(wParam) == ID_POPUPMENU_EDITCHEATS)
-                {
-                    CCheatsUI().Display(hWnd, true);
-                }
-
-                if (g_Disk)
-                {
-                    g_Disk->SaveDiskSettingID(false);
-                }
-                else
-                {
-                    Disk.ClearDiskSettingID();
-                }
-            }
-        }
-        break;
         default:
             if (_this->m_Menu)
             {
@@ -1131,31 +1218,6 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
                     if (g_Plugins->RSP())
                     {
                         g_Plugins->RSP()->ProcessMenuItem(LOWORD(wParam));
-                    }
-                }
-                else if (LOWORD(wParam) > 5200 && LOWORD(wParam) <= 5300)
-                {
-                    if (g_Plugins->Gfx() && g_Plugins->Gfx()->OnRomBrowserMenuItem != nullptr)
-                    {
-                        CN64Rom Rom;
-                        if (!Rom.LoadN64Image(_this->CurrentedSelectedRom(), true))
-                        {
-                            break;
-                        }
-                        Rom.SaveRomSettingID(true);
-                        g_Notify->DisplayMessage(0, EMPTY_STRING);
-                        BYTE * RomHeader = Rom.GetRomAddress();
-                        WriteTrace(TraceVideoPlugin, TraceDebug, "OnRomBrowserMenuItem - Starting");
-                        g_Plugins->Gfx()->OnRomBrowserMenuItem(LOWORD(wParam), hWnd, RomHeader);
-                        WriteTrace(TraceVideoPlugin, TraceDebug, "OnRomBrowserMenuItem - Done");
-                        if (g_Rom)
-                        {
-                            g_Rom->SaveRomSettingID(false);
-                        }
-                        else
-                        {
-                            g_Settings->SaveString(Game_IniKey, "");
-                        }
                     }
                 }
                 else if (_this->m_Menu->ProcessMessage(hWnd, HIWORD(wParam), LOWORD(wParam)))
@@ -1197,7 +1259,6 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
             WriteTrace(TraceUserInterface, TraceDebug, "WM_DESTROY - 1");
             if (_this->m_bMainWindow)
             {
-                _this->SaveRomListColoumnInfo();
                 WriteTrace(TraceUserInterface, TraceDebug, "WM_DESTROY - 2");
                 _this->SaveWindowLoc();
             }

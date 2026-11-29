@@ -46,8 +46,6 @@ public:
     // GUI for responses
     void SetMainWindow(CMainGui * Gui);
     void RefreshMenu(void);
-    void HideRomBrowser(void);
-    void ShowRomBrowser(void);
     void BringToTop(void);
     bool ProcessGuiMessages(void) const;
     void ChangeFullScreen(void) const;

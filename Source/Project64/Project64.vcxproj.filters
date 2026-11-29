@@ -72,9 +72,6 @@
     <ClCompile Include="UserInterface\Settings\SettingsPage-Directories.cpp">
       <Filter>Source Files\User Interface Source\Settings Source</Filter>
     </ClCompile>
-    <ClCompile Include="UserInterface\Settings\SettingsPage-GameBrowser.cpp">
-      <Filter>Source Files\User Interface Source\Settings Source</Filter>
-    </ClCompile>
     <ClCompile Include="UserInterface\Settings\SettingsPage-Game-General.cpp">
       <Filter>Source Files\User Interface Source\Settings Source</Filter>
     </ClCompile>
@@ -249,6 +246,9 @@
     <ClCompile Include="UserInterface\RomBrowser.cpp">
       <Filter>Source Files\User Interface Source</Filter>
     </ClCompile>
+    <ClCompile Include="UserInterface\XboxShell.cpp">
+      <Filter>Source Files\User Interface Source</Filter>
+    </ClCompile>
     <ClCompile Include="UserInterface\Debugger\ScriptAPI\N64Image.cpp">
       <Filter>Source Files\User Interface Source\Debugger Source\ScriptAPI</Filter>
     </ClCompile>
@@ -347,6 +347,9 @@
     <ClInclude Include="UserInterface\RomBrowser.h">
       <Filter>Header Files\User Interface Headers</Filter>
     </ClInclude>
+    <ClInclude Include="UserInterface\XboxShell.h">
+      <Filter>Header Files\User Interface Headers</Filter>
+    </ClInclude>
     <ClInclude Include="UserInterface\SettingsConfig.h">
       <Filter>Header Files\User Interface Headers</Filter>
     </ClInclude>
@@ -369,9 +372,6 @@
       <Filter>Header Files\User Interface Headers\Settings Header</Filter>
     </ClInclude>
     <ClInclude Include="UserInterface\Settings\SettingsPage-Directories.h">
-      <Filter>Header Files\User Interface Headers\Settings Header</Filter>
-    </ClInclude>
-    <ClInclude Include="UserInterface\Settings\SettingsPage-GameBrowser.h">
       <Filter>Header Files\User Interface Headers\Settings Header</Filter>
     </ClInclude>
     <ClInclude Include="UserInterface\Settings\SettingsPage-Game-General.h">

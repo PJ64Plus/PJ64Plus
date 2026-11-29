@@ -1,5 +1,7 @@
 #pragma once
 
+#include <vector>
+
 #include "../Settings/GuiSettings.h"
 #include <Project64-core/Plugins/Plugin.h>
 #include <Project64/UserInterface/CheatUI.h>
@@ -13,6 +15,7 @@ class CControl_Plugin; // Controller needs hwnd to see if it is the focused wind
 class CBaseMenu;       // Menu for the GUI
 class CN64System;
 class CriticalSection;
+class CXboxShell;
 
 enum
 {
@@ -20,8 +23,8 @@ enum
     WM_MAKE_FOCUS = WM_USER + 17,
     WM_RESET_PLUGIN = WM_USER + 18,
     WM_GAME_CLOSED = WM_USER + 19,
-    WM_BROWSER_TOP = WM_USER + 40,
-    WM_JSAPI_ACTION = WM_USER + 41
+    WM_JSAPI_ACTION = WM_USER + 41,
+    WM_SHELL_REFRESH = WM_USER + 42
 };
 
 enum
@@ -112,12 +115,16 @@ private:
     void Resize(WPARAM fwSizeType, WORD nWidth, WORD nHeight); // Responding to WM_SIZE
     void AddRecentRom(const char * ImagePath);
     void SetWindowCaption(const wchar_t * Caption);
-    void ShowRomBrowser(void);
+    void UpdateShellVisibility(void);
+
+    void ApplyWindowTheme(void);
+    void ThemeMenu(HMENU hMenu);
+    void ThemeMenuItems(HMENU hMenu);
+    bool DrawMenuItem(const DRAWITEMSTRUCT * DrawItem);
+    void MeasureMenuItem(MEASUREITEMSTRUCT * MeasureItem);
 
     static LRESULT CALLBACK MainGui_Proc(HWND, DWORD, WPARAM, LPARAM);
 
-    friend void RomBowserEnabledChanged(CMainGui * Gui);
-    friend void RomBowserColoumnsChanged(CMainGui * Gui);
     friend void RomBrowserListChanged(CMainGui * Gui);
     friend void DiscordRPCChanged(CMainGui * Gui);
     static void LoadingInProgressChanged(CMainGui * Gui);
@@ -130,6 +137,9 @@ private:
 
     HWND m_hMainWindow, m_hStatusWnd;
     DWORD m_ThreadId;
+    CXboxShell * m_XboxShell;
+    HBRUSH m_MenuBrush;
+    std::vector<wchar_t *> m_MenuLabels;
     CCheatsUI m_CheatsUI;
     CEnhancementUI m_EnhancementUI;
 
@@ -145,8 +155,4 @@ private:
     bool m_SaveMainWindowPos;
     LONG m_SaveMainWindowTop;
     LONG m_SaveMainWindowLeft;
-
-    bool m_SaveRomBrowserPos;
-    LONG m_SaveRomBrowserTop;
-    LONG m_SaveRomBrowserLeft;
 };

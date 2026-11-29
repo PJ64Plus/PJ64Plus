@@ -573,7 +573,6 @@ public:
 #include "SettingsPage-Game-Plugin.h"
 #include "SettingsPage-Game-Recompiler.h"
 #include "SettingsPage-Game-Status.h"
-#include "SettingsPage-GameBrowser.h"
 #include "SettingsPage-KeyboardShortcuts.h"
 #include "SettingsPage-Options.h"
 #include "SettingsPage-Plugin.h"

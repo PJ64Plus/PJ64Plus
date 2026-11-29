@@ -9,6 +9,7 @@ set "BUILDPLATFORM=Win32"
 set "ACTION=Build"
 set "INIT_SUBMODULES=1"
 set "BUILD_INSTALLER=0"
+set "BUILD_ALLPLUGINS=0"
 set "BUILD_INPUT=0"
 set "BUILD_GLIDEN64=0"
 set "MAKE_PACKAGE=0"
@@ -27,6 +28,7 @@ if /I "%ARG%"=="rebuild"       (set "ACTION=Rebuild"       & set "KNOWN=1")
 if /I "%ARG%"=="clean"         (set "ACTION=Clean"         & set "KNOWN=1")
 if /I "%ARG%"=="-nosubmodules" (set "INIT_SUBMODULES=0"    & set "KNOWN=1")
 if /I "%ARG%"=="-installer"    (set "BUILD_INSTALLER=1"    & set "KNOWN=1")
+if /I "%ARG%"=="-allplugins"   (set "BUILD_ALLPLUGINS=1"   & set "KNOWN=1")
 if /I "%ARG%"=="-input"        (set "BUILD_INPUT=1"        & set "KNOWN=1")
 if /I "%ARG%"=="-gliden64"     (set "BUILD_GLIDEN64=1"     & set "KNOWN=1")
 if /I "%ARG%"=="-package"      (set "MAKE_PACKAGE=1"       & set "KNOWN=1")
@@ -43,11 +45,12 @@ goto parse_args
 
 :args_done
 rem The installer and ZIP package expect all release plugins to be present.
-if "%BUILD_INSTALLER%"=="1" if /I not "%BUILDPLATFORM%"=="x64" (
+if "%BUILD_INSTALLER%"=="1" set "BUILD_ALLPLUGINS=1"
+if "%MAKE_PACKAGE%"=="1" set "BUILD_ALLPLUGINS=1"
+if "%BUILD_ALLPLUGINS%"=="1" (
     set "BUILD_INPUT=1"
     set "BUILD_GLIDEN64=1"
 )
-if "%MAKE_PACKAGE%"=="1" set "BUILD_INPUT=1"
 
 echo Project64 build script
 echo   Config:      %BUILDCONFIG%
@@ -227,6 +230,17 @@ if "%BUILD_INSTALLER%"=="1" (
     )
 )
 
+echo   - Covers
+set "RUNTIMECONFIG=%ROOT%\Bin\%BUILDPLATFORM%\%BUILDCONFIG%\Config"
+if not exist "%RUNTIMECONFIG%" mkdir "%RUNTIMECONFIG%"
+if exist "%ROOT%\Config\Covers" (
+    xcopy /E /Y /I /Q "%ROOT%\Config\Covers\*" "%RUNTIMECONFIG%\Covers\" >nul
+    if errorlevel 1 (
+        echo [ERROR] Failed to copy covers.
+        goto fail
+    )
+)
+
 if "%MAKE_PACKAGE%"=="1" (
     if /I "%BUILDCONFIG%"=="Debug" (
         echo [WARNING] package_zip.cmd expects Release output; skipping the package.
@@ -235,6 +249,27 @@ if "%MAKE_PACKAGE%"=="1" (
         call "Source\Script\package_zip.cmd" "project64-%BUILDPLATFORM%.zip" "%BUILDPLATFORM%"
         if errorlevel 1 goto fail
     )
+)
+
+if "%BUILD_ALLPLUGINS%"=="1" (
+    echo.
+    echo [Verify] Checking required plugins...
+    set "MISSINGPLUGIN=0"
+    for %%F in (
+        "Plugin\%BUILDPLATFORM%\Audio\Project64-Audio.dll"
+        "Plugin\%BUILDPLATFORM%\GFX\Project64-Video.dll"
+        "Plugin\%BUILDPLATFORM%\GFX\GLideN64\GLideN64.dll"
+        "Plugin\%BUILDPLATFORM%\Input\PJ64_NRage.dll"
+        "Plugin\%BUILDPLATFORM%\Input\Project64-Input.dll"
+        "Plugin\%BUILDPLATFORM%\RSP\Project64-RSP.dll"
+    ) do (
+        if not exist %%F (
+            echo [ERROR] Missing plugin: %%~F
+            set "MISSINGPLUGIN=1"
+        )
+    )
+    if "!MISSINGPLUGIN!"=="1" goto fail
+    echo   All required plugins are present.
 )
 
 echo.
@@ -252,10 +287,11 @@ echo Usage: build.bat [Release^|Debug] [Win32^|x64] [rebuild^|clean] [options]
 echo.
 echo Options:
 echo   -nosubmodules   Do not fetch GLideN64/SDL submodules
-echo   -installer      Also build the Inno Setup installer ^(Win32 only; adds -input -gliden64^)
+echo   -installer      Also build the Inno Setup installer ^(Win32 only; adds -allplugins^)
+echo   -allplugins     Build all required plugins ^(audio, video, RSP, input, GLideN64^)
 echo   -input          Also build the Project64-Input plugin
 echo   -gliden64       Also build the GLideN64 plugin
-echo   -package        Create a ZIP after a successful Release build ^(needs 7z; adds -input^)
+echo   -package        Create a ZIP after a successful Release build ^(needs 7z; adds -allplugins^)
 echo   -verbose        Show full MSBuild output
 echo   -help           Show this help
 echo.

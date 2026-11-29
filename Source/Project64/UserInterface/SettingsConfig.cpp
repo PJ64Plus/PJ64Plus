@@ -141,10 +141,6 @@ LRESULT CSettingConfig::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*
         SettingsSection->AddPage(m_DiskDrivePage);
         m_Sections.push_back(SettingsSection);
 
-        SettingsSection = new CConfigSettingSection(wGS(TAB_ROMSELECTION).c_str());
-        SettingsSection->AddPage(new COptionsGameBrowserPage(this->m_hWnd, rcSettingInfo));
-        m_Sections.push_back(SettingsSection);
-
         SettingsSection = new CConfigSettingSection(wGS(TAB_SHORTCUTS).c_str());
         SettingsSection->AddPage(new COptionsShortCutsPage(this->m_hWnd, rcSettingInfo));
         m_Sections.push_back(SettingsSection);
