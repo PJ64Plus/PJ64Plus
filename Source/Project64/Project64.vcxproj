@@ -298,6 +298,18 @@
     <Image Include="UserInterface\Bitmaps\ListItems.bmp" />
     <Image Include="UserInterface\Bitmaps\tri-state.bmp" />
     <Image Include="UserInterface\Icons\left.ico" />
+    <Image Include="UserInterface\Icons\search-accent.ico" />
+    <Image Include="UserInterface\Icons\search-muted.ico" />
+    <Image Include="UserInterface\Icons\list-accent.ico" />
+    <Image Include="UserInterface\Icons\list-muted.ico" />
+    <Image Include="UserInterface\Icons\layout-grid-accent.ico" />
+    <Image Include="UserInterface\Icons\layout-grid-muted.ico" />
+    <Image Include="UserInterface\Icons\library-accent.ico" />
+    <Image Include="UserInterface\Icons\library-muted.ico" />
+    <Image Include="UserInterface\Icons\history-accent.ico" />
+    <Image Include="UserInterface\Icons\history-muted.ico" />
+    <Image Include="UserInterface\Icons\x-accent.ico" />
+    <Image Include="UserInterface\Icons\x-muted.ico" />
     <Image Include="UserInterface\Icons\PJ64.ICO" />
     <Image Include="UserInterface\Icons\right.ico" />
   </ItemGroup>

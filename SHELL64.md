@@ -36,6 +36,17 @@ De shell, menubalk en Windows-titelbalk gebruiken dezelfde donkere kleuren met
 een teal accent: donker blauwgrijs (`#151D23`), een diepere achtergrond
 (`#0B0F13`) en `#35BDA9` voor actieve elementen.
 
+## Iconen
+
+De shell gebruikt Lucide-iconen (`search`, `list`, `layout-grid`, `library`,
+`history` en `x`) als 32-bpp ICO-resources, in een teal en een gedempte variant.
+Ze worden met `DrawIconEx` getekend in het zoekveld, de `Tabel`/`Grid`-knoppen
+en de sidebar. Er zijn geen game-, platform- of merkgebonden iconen.
+
+Lucide is ISC-licentie; `search` en `x` zijn daarnaast afgeleid van Feather
+(MIT). De volledige licentietekst staat in
+`Source/Project64/UserInterface/Icons/LICENSE-Lucide.txt`.
+
 ## Covers
 
 PNG-covers gaan in de Project64-configmap:

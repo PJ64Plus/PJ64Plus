@@ -68,6 +68,29 @@ IDI_PJ64_Icon           ICON                    "Icons\\PJ64.ICO"
 IDI_RIGHT               ICON                    "Icons\\right.ico"
 
 IDI_LEFT                ICON                    "Icons\\left.ico"
+IDI_SearchAccent        ICON                    "Icons\\search-accent.ico"
+
+IDI_SearchMuted         ICON                    "Icons\\search-muted.ico"
+
+IDI_ListAccent          ICON                    "Icons\\list-accent.ico"
+
+IDI_ListMuted           ICON                    "Icons\\list-muted.ico"
+
+IDI_GridAccent          ICON                    "Icons\\layout-grid-accent.ico"
+
+IDI_GridMuted           ICON                    "Icons\\layout-grid-muted.ico"
+
+IDI_LibraryAccent       ICON                    "Icons\\library-accent.ico"
+
+IDI_LibraryMuted        ICON                    "Icons\\library-muted.ico"
+
+IDI_HistoryAccent       ICON                    "Icons\\history-accent.ico"
+
+IDI_HistoryMuted        ICON                    "Icons\\history-muted.ico"
+
+IDI_ClearAccent         ICON                    "Icons\\x-accent.ico"
+
+IDI_ClearMuted          ICON                    "Icons\\x-muted.ico"
 
 
 /////////////////////////////////////////////////////////////////////////////

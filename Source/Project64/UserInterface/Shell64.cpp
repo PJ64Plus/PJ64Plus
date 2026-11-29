@@ -41,6 +41,24 @@ struct XINPUT_STATE_LEAN
 
 const UINT_PTR XINPUT_TIMER_ID = 1;
 
+HICON LoadShellIcon(UINT ResourceId, int Size)
+{
+    HICON Icon = (HICON)::LoadImage(GetModuleHandle(nullptr), MAKEINTRESOURCE(ResourceId), IMAGE_ICON, Size, Size, LR_DEFAULTCOLOR);
+    if (Icon == nullptr)
+    {
+        Icon = (HICON)::LoadImage(GetModuleHandle(nullptr), MAKEINTRESOURCE(ResourceId), IMAGE_ICON, 0, 0, LR_DEFAULTCOLOR | LR_DEFAULTSIZE);
+    }
+    return Icon;
+}
+
+void DrawShellIcon(HDC hdc, int X, int Y, HICON Icon, int Size)
+{
+    if (Icon != nullptr)
+    {
+        ::DrawIconEx(hdc, X, Y, Icon, Size, Size, 0, nullptr, DI_NORMAL);
+    }
+}
+
 COLORREF ShellColor_Background(void)
 {
     return RGB(0x0B, 0x0F, 0x13);
@@ -1131,8 +1149,13 @@ void CShell64::DrawSearchBox(HDC hdc, const RECT & rc)
     FillRect(hdc, &rc, m_WellBrush);
     FrameRect(hdc, &rc, m_SearchFocused ? m_AccentBrush : m_BorderBrush);
 
+    const int IconSize = Scaled(16, Scale);
+    const UINT SearchIcon = m_SearchFocused ? IDI_SearchAccent : IDI_SearchMuted;
+    CIcon Search = LoadShellIcon(SearchIcon, IconSize);
+    DrawShellIcon(hdc, rc.left + Scaled(8, Scale), rc.top + (rc.bottom - rc.top - IconSize) / 2, Search, IconSize);
+
     RECT Text = rc;
-    Text.left += Scaled(10, Scale);
+    Text.left += Scaled(32, Scale);
     Text.right -= Scaled(6, Scale);
     if (!m_SearchText.empty())
     {
@@ -1175,24 +1198,22 @@ void CShell64::DrawSearchBox(HDC hdc, const RECT & rc)
             FillRect(hdc, &m_SearchClearRect, m_AccentTintBrush);
         }
 
-        int Inset = Scaled(4, Scale);
-        HPEN Pen = CreatePen(PS_SOLID, 1, Hovered ? ShellColor_Accent() : ShellColor_Muted());
-        HGDIOBJ OldPen = SelectObject(hdc, Pen);
-        MoveToEx(hdc, m_SearchClearRect.left + Inset, m_SearchClearRect.top + Inset, nullptr);
-        LineTo(hdc, m_SearchClearRect.right - Inset, m_SearchClearRect.bottom - Inset);
-        MoveToEx(hdc, m_SearchClearRect.right - Inset, m_SearchClearRect.top + Inset, nullptr);
-        LineTo(hdc, m_SearchClearRect.left + Inset, m_SearchClearRect.bottom - Inset);
-        SelectObject(hdc, OldPen);
-        DeleteObject(Pen);
+        const UINT ClearIcon = Hovered ? IDI_ClearAccent : IDI_ClearMuted;
+        CIcon Clear = LoadShellIcon(ClearIcon, IconSize);
+        DrawShellIcon(hdc, m_SearchClearRect.left + (m_SearchClearRect.right - m_SearchClearRect.left - IconSize) / 2,
+                      m_SearchClearRect.top + (m_SearchClearRect.bottom - m_SearchClearRect.top - IconSize) / 2, Clear, IconSize);
     }
 }
 
 void CShell64::DrawViewButtons(HDC hdc)
 {
     const wchar_t * Labels[ShellView_Count] = {L"Tabel", L"Grid"};
+    const UINT Icons[ShellView_Count][2] = {{IDI_ListMuted, IDI_ListAccent}, {IDI_GridMuted, IDI_GridAccent}};
     const RECT * Rects[ShellView_Count] = {&m_ViewTableRect, &m_ViewGridRect};
     const int Hits[ShellView_Count] = {Hit_ViewTable, Hit_ViewGrid};
 
+    float Scale = ShellScale();
+    const int IconSize = Scaled(14, Scale);
     HGDIOBJ OldFont = SelectObject(hdc, m_SmallFont);
     SetBkMode(hdc, TRANSPARENT);
     for (int i = 0; i < ShellView_Count; i++)
@@ -1202,8 +1223,16 @@ void CShell64::DrawViewButtons(HDC hdc)
         bool Hovered = m_HoverHit == Hits[i];
         FillRect(hdc, &Button, Active ? m_AccentTintBrush : m_WellBrush);
         FrameRect(hdc, &Button, Active ? m_AccentBrush : m_BorderBrush);
+
+        int IconX = Button.left + Scaled(6, Scale);
+        int IconY = Button.top + (Button.bottom - Button.top - IconSize) / 2;
+        CIcon Icon = LoadShellIcon(Icons[i][Active || Hovered ? 1 : 0], IconSize);
+        DrawShellIcon(hdc, IconX, IconY, Icon, IconSize);
+
+        RECT Text = Button;
+        Text.left += Scaled(24, Scale);
         SetTextColor(hdc, Active || Hovered ? ShellColor_Accent() : ShellColor_Muted());
-        DrawTextW(hdc, Labels[i], (int)wcslen(Labels[i]), &Button,
+        DrawTextW(hdc, Labels[i], (int)wcslen(Labels[i]), &Text,
                   DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
     }
     SelectObject(hdc, OldFont);
@@ -1246,6 +1275,7 @@ void CShell64::DrawSidebar(HDC hdc, const RECT & rc)
 {
     float Scale = ShellScale();
     const wchar_t * Items[Sidebar_Count] = {L"Library", L"Recent"};
+    const UINT Icons[Sidebar_Count][2] = {{IDI_LibraryMuted, IDI_LibraryAccent}, {IDI_HistoryMuted, IDI_HistoryAccent}};
     int ItemHeight = Scaled(52, Scale);
     int Top = TopBarHeight() + Scaled(24, Scale);
     int Left = Scaled(18, Scale);
@@ -1278,10 +1308,14 @@ void CShell64::DrawSidebar(HDC hdc, const RECT & rc)
             FillRect(hdc, &Bar, m_AccentBrush);
         }
 
+        const int IconSize = Scaled(18, Scale);
+        CIcon Icon = LoadShellIcon(Icons[i][Active || m_HoverSidebar == i ? 1 : 0], IconSize);
+        DrawShellIcon(hdc, Item.left + Scaled(2, Scale), Item.top + (Item.bottom - Item.top - IconSize) / 2, Icon, IconSize);
+
         HGDIOBJ OldFont = SelectObject(hdc, m_UiFont);
         SetTextColor(hdc, Active || m_HoverSidebar == i ? ShellColor_Text() : ShellColor_Muted());
         RECT Text = Item;
-        Text.left += Scaled(16, Scale);
+        Text.left += Scaled(28, Scale);
         DrawTextW(hdc, Items[i], (int)wcslen(Items[i]), &Text, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
         SelectObject(hdc, OldFont);
     }
