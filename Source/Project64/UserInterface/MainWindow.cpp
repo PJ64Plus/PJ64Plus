@@ -23,6 +23,7 @@ const COLORREF ThemeAccent = RGB(0xD9, 0x77, 0x06);
 const COLORREF ThemeAccentTint = RGB(0x23, 0x1B, 0x11);
 const COLORREF ThemeText = RGB(0xEC, 0xEE, 0xF2);
 const COLORREF ThemeMuted = RGB(0x9B, 0xA3, 0xB0);
+const wchar_t MenuSeparatorMarker = (wchar_t)0xE000;
 
 typedef HRESULT(WINAPI * DWM_SET_WINDOW_ATTRIBUTE)(HWND, DWORD, const void *, DWORD);
 
@@ -763,8 +764,23 @@ void CMainGui::ThemeMenuItems(HMENU hMenu)
         memset(&Info, 0, sizeof(Info));
         Info.cbSize = sizeof(Info);
         Info.fMask = MIIM_FTYPE | MIIM_SUBMENU;
-        if (!GetMenuItemInfoW(hMenu, Position, TRUE, &Info) || (Info.fType & MFT_SEPARATOR) != 0)
+        if (!GetMenuItemInfoW(hMenu, Position, TRUE, &Info))
         {
+            continue;
+        }
+
+        if ((Info.fType & MFT_SEPARATOR) != 0)
+        {
+            // Separators are owner drawn too; otherwise user32 paints a light
+            // etched line between the dark themed items.
+            wchar_t * Separator = new wchar_t[2];
+            Separator[0] = MenuSeparatorMarker;
+            Separator[1] = L'\0';
+            Info.fMask = MIIM_FTYPE | MIIM_DATA;
+            Info.fType |= MFT_OWNERDRAW;
+            Info.dwItemData = (ULONG_PTR)Separator;
+            SetMenuItemInfoW(hMenu, Position, TRUE, &Info);
+            m_MenuLabels.push_back(Separator);
             continue;
         }
 
@@ -793,6 +809,13 @@ void CMainGui::MeasureMenuItem(MEASUREITEMSTRUCT * MeasureItem)
     }
 
     wchar_t * Label = (wchar_t *)MeasureItem->itemData;
+    if (Label[0] == MenuSeparatorMarker)
+    {
+        MeasureItem->itemWidth = 8;
+        MeasureItem->itemHeight = (UINT)(8 * DPIScale(m_hMainWindow));
+        return;
+    }
+
     HDC hdc = GetDC(m_hMainWindow);
     if (hdc != nullptr)
     {
@@ -818,6 +841,19 @@ bool CMainGui::DrawMenuItem(const DRAWITEMSTRUCT * DrawItem)
     wchar_t * Label = (wchar_t *)DrawItem->itemData;
     HDC hdc = DrawItem->hDC;
     RECT Rect = DrawItem->rcItem;
+
+    if (Label[0] == MenuSeparatorMarker)
+    {
+        int LineY = (Rect.top + Rect.bottom) / 2;
+        HPEN Pen = CreatePen(PS_SOLID, 1, ThemeBorder);
+        HPEN OldPen = (HPEN)SelectObject(hdc, Pen);
+        MoveToEx(hdc, Rect.left + 4, LineY, nullptr);
+        LineTo(hdc, Rect.right - 4, LineY);
+        SelectObject(hdc, OldPen);
+        DeleteObject(Pen);
+        return true;
+    }
+
     bool Selected = (DrawItem->itemState & (ODS_SELECTED | ODS_HOTLIGHT)) != 0;
     bool Disabled = (DrawItem->itemState & ODS_DISABLED) != 0;
 

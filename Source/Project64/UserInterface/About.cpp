@@ -1,5 +1,6 @@
 #include "stdafx.h"
 
+#include "ThemeColors.h"
 #include <Project64\UserInterface\About.h>
 
 CAboutDlg::CAboutDlg()
@@ -8,6 +9,8 @@ CAboutDlg::CAboutDlg()
 
 LRESULT CAboutDlg::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL & /*bHandled*/)
 {
+    Shell64Theme::SetDarkCaption(m_hWnd);
+
     m_Logo.SubclassWindow(GetDlgItem(IDC_BMP_LOGO));
     m_Logo.SetBitmap(MAKEINTRESOURCE(IDB_ABOUT_LOGO));
 
@@ -63,23 +66,23 @@ void CAboutDlg::SetWindowDetais(int nIDDlgItem, int nAboveIDDlgItem, const wchar
 
 LRESULT CAboutDlg::OnColorStatic(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL & /*bHandled*/)
 {
-    HDC hdcStatic = (HDC)wParam;
-    SetTextColor(hdcStatic, RGB(0, 0, 0));
-    SetBkMode(hdcStatic, TRANSPARENT);
-    return (LONG)(LRESULT)((HBRUSH)GetStockObject(NULL_BRUSH));
+    return Shell64Theme::CtlColor((HDC)wParam);
+}
+
+LRESULT CAboutDlg::OnColorDialog(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL & /*bHandled*/)
+{
+    return Shell64Theme::CtlColor((HDC)wParam);
 }
 
 LRESULT CAboutDlg::OnEraseBackground(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL & /*bHandled*/)
 {
-    static HPEN outline = CreatePen(PS_SOLID, 1, 0x00FFFFFF);
-    static HBRUSH fill = CreateSolidBrush(0x00FFFFFF);
-    SelectObject((HDC)wParam, outline);
-    SelectObject((HDC)wParam, fill);
-
-    RECT rect;
-    GetClientRect(&rect);
-
-    Rectangle((HDC)wParam, rect.left, rect.top, rect.right, rect.bottom);
+    HDC dc = (HDC)wParam;
+    if (dc != nullptr)
+    {
+        RECT rect;
+        GetClientRect(&rect);
+        FillRect(dc, &rect, Shell64Theme::BackgroundBrush());
+    }
     return TRUE;
 }
 

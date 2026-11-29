@@ -10,6 +10,7 @@ public:
     {
         MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog);
         MESSAGE_HANDLER(WM_CTLCOLORSTATIC, OnColorStatic);
+        MESSAGE_HANDLER(WM_CTLCOLORDLG, OnColorDialog);
         MESSAGE_HANDLER(WM_ERASEBKGND, OnEraseBackground);
         COMMAND_ID_HANDLER(IDOK, OnOkCmd);
         COMMAND_ID_HANDLER(IDCANCEL, OnOkCmd);
@@ -31,6 +32,7 @@ private:
 
     LRESULT OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL & bHandled);
     LRESULT OnColorStatic(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL & bHandled);
+    LRESULT OnColorDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL & bHandled);
     LRESULT OnEraseBackground(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL & bHandled);
     LRESULT OnOkCmd(WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL & bHandled);
 

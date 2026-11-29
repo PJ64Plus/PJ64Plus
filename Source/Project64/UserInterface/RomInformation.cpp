@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "RomInformation.h"
+#include "ThemeColors.h"
 #include <Project64-core/N64System/N64Disk.h>
 
 RomInformation::RomInformation(const char * RomFile) :
@@ -73,12 +74,30 @@ void RomInformation::DisplayInformation(HWND hParent) const
     DialogBoxParam(GetModuleHandle(nullptr), MAKEINTRESOURCE(IDD_Rom_Information), hParent, (DLGPROC)RomInfoProc, (LPARAM)this);
 }
 
-DWORD CALLBACK RomInfoProc(HWND hDlg, DWORD uMsg, WPARAM wParam, LPARAM lParam)
+INT_PTR CALLBACK RomInfoProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
     switch (uMsg)
     {
+    case WM_ERASEBKGND:
+    {
+        HDC dc = (HDC)wParam;
+        if (dc != nullptr)
+        {
+            RECT rect;
+            GetClientRect(hDlg, &rect);
+            FillRect(dc, &rect, Shell64Theme::BackgroundBrush());
+        }
+        return TRUE;
+    }
+    case WM_CTLCOLORDLG:
+    case WM_CTLCOLORSTATIC:
+        return Shell64Theme::CtlColor((HDC)wParam);
+    case WM_CTLCOLOREDIT:
+        return Shell64Theme::CtlColor((HDC)wParam, true);
     case WM_INITDIALOG:
     {
+        Shell64Theme::SetDarkCaption(hDlg);
+
         // Record class for future usage
         SetProp(hDlg, L"this", (RomInformation *)lParam);
         RomInformation * _this = (RomInformation *)lParam;

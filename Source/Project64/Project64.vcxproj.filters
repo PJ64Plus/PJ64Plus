@@ -350,6 +350,9 @@
     <ClInclude Include="UserInterface\Shell64.h">
       <Filter>Header Files\User Interface Headers</Filter>
     </ClInclude>
+    <ClInclude Include="UserInterface\ThemeColors.h">
+      <Filter>Header Files\User Interface Headers</Filter>
+    </ClInclude>
     <ClInclude Include="UserInterface\SettingsConfig.h">
       <Filter>Header Files\User Interface Headers</Filter>
     </ClInclude>
