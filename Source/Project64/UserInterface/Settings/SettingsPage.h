@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../ThemeColors.h"
 #include <prsht.h>
 
 class CSettingsPage
@@ -62,6 +63,7 @@ protected:
         {
             return false;
         }
+        Shell64Theme::ThemeDialog(m_hWnd);
         SetWindowPos(HWND_TOP, &rcDispay, SWP_HIDEWINDOW);
         m_UpdatingTxt = false;
         return true;

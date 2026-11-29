@@ -3,6 +3,7 @@
 #include "DiscordRPC.h"
 #include "RomInformation.h"
 #include "Shell64.h"
+#include "ThemeColors.h"
 #include <Project64-core/N64System/Enhancement/Enhancements.h>
 #include <Project64-core/N64System/N64Disk.h>
 #include <Project64-core/Settings/SettingType/SettingsType-Application.h>

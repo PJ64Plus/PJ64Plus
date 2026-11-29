@@ -10,6 +10,7 @@ CAboutDlg::CAboutDlg()
 LRESULT CAboutDlg::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL & /*bHandled*/)
 {
     Shell64Theme::SetDarkCaption(m_hWnd);
+    Shell64Theme::ThemeDialog(m_hWnd);
 
     m_Logo.SubclassWindow(GetDlgItem(IDC_BMP_LOGO));
     m_Logo.SetBitmap(MAKEINTRESOURCE(IDB_ABOUT_LOGO));

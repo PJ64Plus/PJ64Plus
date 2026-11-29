@@ -2,6 +2,7 @@
 
 #include "Settings/SettingsPage.h"
 #include "SettingsConfig.h"
+#include "ThemeColors.h"
 #include <Project64-core/Settings/SettingType/SettingsType-Application.h>
 
 CSettingConfig::CSettingConfig(bool bJustGameSetting /* = false */) :
@@ -79,6 +80,9 @@ void CSettingConfig::UpdateAdvanced(bool AdvancedMode, HTREEITEM hItem)
 
 LRESULT CSettingConfig::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL & /*bHandled*/)
 {
+    Shell64Theme::SetDarkCaption(m_hWnd);
+    Shell64Theme::ThemeDialog(m_hWnd);
+
     stdstr ConfigRomTitle, GameIni(g_Settings->LoadStringVal(Game_IniKey));
 
     if (!GameIni.empty())

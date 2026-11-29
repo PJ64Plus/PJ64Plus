@@ -97,6 +97,7 @@ INT_PTR CALLBACK RomInfoProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
     case WM_INITDIALOG:
     {
         Shell64Theme::SetDarkCaption(hDlg);
+        Shell64Theme::ThemeDialog(hDlg);
 
         // Record class for future usage
         SetProp(hDlg, L"this", (RomInformation *)lParam);
