@@ -10,11 +10,25 @@ De Xbox-achtige shell is nu de enige ROM-browser in Project64. De oude
 - Na afsluiten van een game komt de shell automatisch terug.
 - Er is geen F9/Escape-omschakelaar en geen instelling meer voor de oude browser.
 
+## Weergaven
+
+- **Tabel**: platte tabel met kolommen voor titel, ID, status, genre, spelers en bestandsnaam.
+- **Grid**: de huidige tegels met covers.
+- Schakelen kan met de `Tabel` / `Grid`-knoppen in de topbar, met `Tab` of met `Y` op de gamepad.
+- Beide weergaven gebruiken dezelfde gefilterde ROM-lijst en dezelfde selectie.
+
+## Zoeken
+
+- Klik op het zoekveld of druk op `/` om te typen.
+- Het filter werkt op titel, bestandsnaam, volledig pad, interne naam, CartID, status, genre en developer.
+- `Backspace` verwijdert tekens, `Esc` wist het filter en sluit het zoekveld.
+- Zolang het zoekveld actief is, worden menu-accelerators niet verwerkt, zodat typen geen sneltoets activeert.
+
 ## Bediening
 
 - Toetsenbord: pijltjes, Home/End, PageUp/PageDown, Enter om te starten.
 - Muis: klik om te selecteren, dubbelklik om te starten, scrollwiel scrollt.
-- Gamepad (XInput): D-pad navigeert, **A** of **Start** start een ROM.
+- Gamepad (XInput): D-pad navigeert, **A** of **Start** start een ROM, **Y** wisselt van weergave, **B** activeert het zoekveld en **Back** wist het filter.
 
 ## Theme
 
@@ -31,7 +45,9 @@ Bin\Win32\Release\Config\Covers\<ROM-bestandsnaam>.png
 ```
 
 Voorbeeld: `NSME.png` of `Super_Mario_64.png`. Zonder cover toont de tegel een
-voorloopletter. Zie ook `Config\Covers\README.txt`.
+voorloopletter. Covers worden aspect-ratio-behoudend en met halftone-filtering
+geschaald. `Config\Covers\convert-to-argb.ps1` zet palet-PNG's om naar 32-bit ARGB;
+originalen staan in `Config\Covers\_original`. Zie ook `Config\Covers\README.txt`.
 
 ## Revertpunt
 

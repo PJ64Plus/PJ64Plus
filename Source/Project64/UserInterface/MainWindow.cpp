@@ -574,7 +574,8 @@ WPARAM CMainGui::ProcessAllMessages(void)
         {
             continue;
         }
-        if (m_Menu->ProcessAccelerator(m_hMainWindow, &msg))
+        if ((m_XboxShell == nullptr || !m_XboxShell->IsTextInputActive()) &&
+            m_Menu->ProcessAccelerator(m_hMainWindow, &msg))
         {
             continue;
         }
@@ -599,7 +600,8 @@ bool CMainGui::ProcessGuiMessages(void)
             return true;
         }
         PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE);
-        if (m_Menu->ProcessAccelerator(m_hMainWindow, &msg))
+        if ((m_XboxShell == nullptr || !m_XboxShell->IsTextInputActive()) &&
+            m_Menu->ProcessAccelerator(m_hMainWindow, &msg))
         {
             continue;
         }

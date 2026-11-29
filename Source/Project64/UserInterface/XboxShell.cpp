@@ -353,6 +353,45 @@ std::string SortedCoverKey(const std::string & Value)
     return Sorted;
 }
 
+std::wstring ToWide(const char * Value)
+{
+    return Value == nullptr ? std::wstring() : stdstr(Value).ToUTF16();
+}
+
+std::string LowerAscii(const std::string & Value)
+{
+    std::string Lower = Value;
+    for (size_t i = 0; i < Lower.length(); i++)
+    {
+        Lower[i] = (char)std::tolower((unsigned char)Lower[i]);
+    }
+    return Lower;
+}
+
+bool ContainsAscii(const std::string & Haystack, const std::string & Needle)
+{
+    return Needle.empty() || LowerAscii(Haystack).find(Needle) != std::string::npos;
+}
+
+std::string SortTitle(const CRomList::ROM_INFO * Info)
+{
+    if (Info == nullptr)
+    {
+        return std::string();
+    }
+    const char * Title = Info->GoodName;
+    if (Title == nullptr || Title[0] == 0 || strcmp(Title, "#340#") == 0)
+    {
+        Title = Info->FileName;
+    }
+    std::string Key = LowerAscii(Title == nullptr ? "" : Title);
+    if (Key.compare(0, 4, "the ") == 0)
+    {
+        Key.erase(0, 4);
+    }
+    return Key;
+}
+
 void AddCoverIndexKeys(std::map<std::string, std::string> & Index, const std::string & FileName, const std::string & Stem)
 {
     std::vector<std::string> Keys = CoverNameKeys(Stem);
@@ -376,9 +415,12 @@ CXboxShell::CXboxShell(CRomBrowser & RomBrowser, HWND Parent) :
     m_Parent(Parent),
     m_hWnd(nullptr),
     m_RecentOnly(false),
-    m_SelectedTile(0),
+    m_ViewMode(ShellView_Grid),
+    m_Cursor(0),
+    m_SelectedRom(-1),
     m_HoverTile(-1),
     m_HoverSidebar(-1),
+    m_HoverHit(Hit_None),
     m_ScrollY(0),
     m_ContentHeight(0),
     m_ClientWidth(0),
@@ -386,6 +428,11 @@ CXboxShell::CXboxShell(CRomBrowser & RomBrowser, HWND Parent) :
     m_DraggingThumb(false),
     m_DragStartY(0),
     m_DragStartScroll(0),
+    m_Caret(0),
+    m_SearchFocused(false),
+    m_SearchRect{0, 0, 0, 0},
+    m_ViewTableRect{0, 0, 0, 0},
+    m_ViewGridRect{0, 0, 0, 0},
     m_CoverIndexBuilt(false),
     m_XInputModule(nullptr),
     m_XInputGetState(nullptr),
@@ -571,6 +618,7 @@ void CXboxShell::Show(bool ShowWindowFlag)
     }
     else
     {
+        SetSearchFocus(false);
         ShowWindow(m_hWnd, SW_HIDE);
     }
     InvalidateRect(m_hWnd, nullptr, TRUE);
@@ -582,7 +630,7 @@ void CXboxShell::Refresh(void)
     // are picked up on the next refresh.
     m_CoverIndexBuilt = false;
     ReleaseCovers();
-    BuildTiles();
+    BuildView();
     if (m_hWnd != nullptr)
     {
         InvalidateRect(m_hWnd, nullptr, TRUE);
@@ -624,11 +672,81 @@ int CXboxShell::TileColumns(void) const
     return (Available + Gap) / (TileWidth + Gap);
 }
 
+int CXboxShell::TableHeaderHeight(void) const
+{
+    return Scaled(34, ShellScale());
+}
+
+int CXboxShell::TableRowHeight(void) const
+{
+    return Scaled(32, ShellScale());
+}
+
+RECT CXboxShell::ContentRect(const RECT & Client) const
+{
+    float Scale = ShellScale();
+    int Margin = Scaled(12, Scale);
+    int Gutter = Scaled(16, Scale);
+    int Top = TopBarHeight() + Scaled(4, Scale);
+    if (m_ViewMode == ShellView_Table)
+    {
+        Top += TableHeaderHeight();
+    }
+
+    RECT Content;
+    Content.left = SidebarWidth() + Margin;
+    Content.top = Top;
+    Content.right = ShellMax(Content.left + 1, Client.right - Margin - Gutter);
+    Content.bottom = ShellMax(Content.top + 1, Client.bottom - Margin);
+    return Content;
+}
+
+void CXboxShell::UpdateTopBarRects(const RECT & Client)
+{
+    float Scale = ShellScale();
+    int Margin = Scaled(24, Scale);
+    int Gap = Scaled(10, Scale);
+    int Height = Scaled(30, Scale);
+    int Top = Scaled(12, Scale);
+    int ButtonWidth = Scaled(68, Scale);
+    int SearchWidth = Scaled(220, Scale);
+
+    int Right = Client.right - Margin;
+    int TitleRight = SidebarWidth() + Scaled(190, Scale);
+    int Available = Right - TitleRight;
+    int Needed = ButtonWidth * 2 + Gap * 2 + SearchWidth;
+    if (Available < Needed)
+    {
+        SearchWidth = ShellMax(Scaled(90, Scale), Available - ButtonWidth * 2 - Gap * 2);
+        if (Right - ButtonWidth * 2 - Gap * 2 - SearchWidth < TitleRight)
+        {
+            ButtonWidth = Scaled(52, Scale);
+        }
+    }
+
+    m_ViewGridRect.left = Right - SearchWidth - Gap - ButtonWidth;
+    m_ViewGridRect.top = Top;
+    m_ViewGridRect.right = m_ViewGridRect.left + ButtonWidth;
+    m_ViewGridRect.bottom = Top + Height;
+
+    m_ViewTableRect.left = m_ViewGridRect.left - Gap - ButtonWidth;
+    m_ViewTableRect.top = Top;
+    m_ViewTableRect.right = m_ViewTableRect.left + ButtonWidth;
+    m_ViewTableRect.bottom = Top + Height;
+
+    m_SearchRect.left = Right - SearchWidth;
+    m_SearchRect.top = Top;
+    m_SearchRect.right = Right;
+    m_SearchRect.bottom = Top + Height;
+}
+
 void CXboxShell::OnSize(int Width, int Height)
 {
     m_ClientWidth = Width;
     m_ClientHeight = Height;
-    BuildTiles();
+    RECT Client = {0, 0, Width, Height};
+    UpdateTopBarRects(Client);
+    BuildView();
     if (m_hWnd != nullptr)
     {
         InvalidateRect(m_hWnd, nullptr, TRUE);
@@ -648,24 +766,110 @@ void CXboxShell::ScrollTo(int Offset)
         return;
     }
     m_ScrollY = NewOffset;
-    BuildTiles();
+    if (m_ViewMode == ShellView_Table)
+    {
+        BuildRows();
+    }
+    else
+    {
+        BuildTiles();
+    }
     if (m_hWnd != nullptr)
     {
         InvalidateRect(m_hWnd, nullptr, TRUE);
     }
 }
 
-void CXboxShell::BuildTiles(void)
+std::wstring CXboxShell::DisplayTitle(const CRomList::ROM_INFO * Info) const
 {
-    m_Tiles.clear();
+    if (Info == nullptr)
+    {
+        return std::wstring();
+    }
+    const char * Title = Info->GoodName;
+    if (Title == nullptr || Title[0] == 0 || strcmp(Title, "#340#") == 0)
+    {
+        Title = Info->FileName;
+    }
+    return ToWide(Title);
+}
 
-    float Scale = ShellScale();
-    int Top = TopBarHeight();
-    int Margin = Scaled(24, Scale);
-    int TileWidth = Scaled(210, Scale);
-    int TileHeight = Scaled(250, Scale);
-    int Gap = Scaled(18, Scale);
-    int Columns = ShellMax(1, TileColumns());
+std::wstring CXboxShell::MetaLine(const CRomList::ROM_INFO * Info) const
+{
+    if (Info == nullptr)
+    {
+        return std::wstring();
+    }
+
+    std::string Meta;
+    if (Info->Status[0] != 0 && strcmp(Info->Status, "Unknown") != 0)
+    {
+        Meta = Info->Status;
+    }
+    if (Info->Genre[0] != 0)
+    {
+        if (!Meta.empty())
+        {
+            Meta += "  -  ";
+        }
+        Meta += Info->Genre;
+    }
+    if (Info->CartID[0] != 0)
+    {
+        if (!Meta.empty())
+        {
+            Meta += "  -  ";
+        }
+        Meta += Info->CartID;
+    }
+    if (Info->Players > 0)
+    {
+        if (!Meta.empty())
+        {
+            Meta += "  -  ";
+        }
+        Meta += stdstr_f("%dP", Info->Players);
+    }
+    return ToWide(Meta.empty() ? "Nintendo 64" : Meta.c_str());
+}
+
+bool CXboxShell::MatchesSearch(const CRomList::ROM_INFO * Info) const
+{
+    if (Info == nullptr || m_SearchText.empty())
+    {
+        return true;
+    }
+
+    stdstr QueryUtf;
+    QueryUtf.FromUTF16(m_SearchText.c_str());
+    std::string Query = LowerAscii(QueryUtf);
+    if (Query.empty())
+    {
+        return true;
+    }
+
+    const char * Title = Info->GoodName;
+    if (Title == nullptr || Title[0] == 0 || strcmp(Title, "#340#") == 0)
+    {
+        Title = Info->FileName;
+    }
+
+    const char * Fields[] = {
+        Title, Info->Name, Info->FileName, Info->szFullFileName,
+        Info->InternalName, Info->CartID, Info->Status, Info->Genre, Info->Developer};
+    for (size_t i = 0; i < sizeof(Fields) / sizeof(Fields[0]); i++)
+    {
+        if (ContainsAscii(Fields[i] == nullptr ? "" : Fields[i], Query))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void CXboxShell::BuildVisibleRoms(void)
+{
+    int PreviousRom = m_SelectedRom;
 
     std::vector<std::string> RecentFiles;
     if (m_RecentOnly)
@@ -681,12 +885,12 @@ void CXboxShell::BuildTiles(void)
         }
     }
 
-    std::vector<size_t> Visible;
+    m_VisibleRoms.clear();
     size_t RomCount = m_RomBrowser.RomInfoCount();
     for (size_t i = 0; i < RomCount; i++)
     {
         const CRomList::ROM_INFO * Info = m_RomBrowser.RomInfo(i);
-        if (Info == nullptr)
+        if (Info == nullptr || !MatchesSearch(Info))
         {
             continue;
         }
@@ -707,18 +911,128 @@ void CXboxShell::BuildTiles(void)
                 continue;
             }
         }
-        Visible.push_back(i);
+        m_VisibleRoms.push_back((int)i);
     }
 
-    int Rows = (int)((Visible.size() + (size_t)(Columns - 1)) / (size_t)Columns);
+    std::sort(m_VisibleRoms.begin(), m_VisibleRoms.end(), [this](int Left, int Right) {
+        std::string A = SortTitle(m_RomBrowser.RomInfo(Left));
+        std::string B = SortTitle(m_RomBrowser.RomInfo(Right));
+        return A < B;
+    });
+
+    if (m_VisibleRoms.empty())
+    {
+        m_Cursor = 0;
+        m_SelectedRom = -1;
+        return;
+    }
+
+    int Restored = -1;
+    for (size_t i = 0; i < m_VisibleRoms.size(); i++)
+    {
+        if (m_VisibleRoms[i] == PreviousRom)
+        {
+            Restored = (int)i;
+            break;
+        }
+    }
+    m_Cursor = Restored >= 0 ? Restored : ShellMin(m_Cursor, (int)m_VisibleRoms.size() - 1);
+    if (m_Cursor < 0)
+    {
+        m_Cursor = 0;
+    }
+    m_SelectedRom = m_VisibleRoms[m_Cursor];
+}
+
+void CXboxShell::BuildView(void)
+{
+    BuildVisibleRoms();
+    if (m_ViewMode == ShellView_Table)
+    {
+        BuildRows();
+    }
+    else
+    {
+        BuildTiles();
+    }
+}
+
+void CXboxShell::BuildRows(void)
+{
+    m_Rows.clear();
+
+    float Scale = ShellScale();
+    int Header = TableHeaderHeight();
+    int RowHeight = TableRowHeight();
+    int Margin = Scaled(12, Scale);
+    int Gutter = Scaled(16, Scale);
+
+    m_ContentHeight = TopBarHeight() + Header + Margin +
+                      (int)m_VisibleRoms.size() * RowHeight + Margin;
+    m_ContentHeight = ShellMax(m_ContentHeight, m_ClientHeight);
+    int MaxScroll = m_ContentHeight - m_ClientHeight;
+    m_ScrollY = ShellMax(0, ShellMin(m_ScrollY, MaxScroll));
+
+    int Left = SidebarWidth() + Margin;
+    int Right = ShellMax(Left + 1, m_ClientWidth - Margin - Gutter);
+
+    for (size_t i = 0; i < m_VisibleRoms.size(); i++)
+    {
+        const CRomList::ROM_INFO * Info = m_RomBrowser.RomInfo(m_VisibleRoms[i]);
+        if (Info == nullptr)
+        {
+            continue;
+        }
+
+        SHELL_ROW Row;
+        memset(&Row, 0, sizeof(Row));
+        Row.Rect.left = Left;
+        Row.Rect.top = TopBarHeight() + Header + Margin + (int)i * RowHeight - m_ScrollY;
+        Row.Rect.right = Right;
+        Row.Rect.bottom = Row.Rect.top + RowHeight;
+        Row.RomIndex = m_VisibleRoms[i];
+        Row.Title = DisplayTitle(Info);
+        Row.CartID = Info->CartID[0] != 0 ? ToWide(Info->CartID) : std::wstring(L"—");
+        Row.Status = Info->Status[0] != 0 && strcmp(Info->Status, "Unknown") != 0
+                         ? ToWide(Info->Status)
+                         : std::wstring(L"—");
+        Row.Genre = Info->Genre[0] != 0 ? ToWide(Info->Genre) : std::wstring(L"—");
+        Row.Players = Info->Players > 0 ? stdstr_f("%d", Info->Players).ToUTF16() : std::wstring(L"—");
+        Row.FileName = Info->FileName[0] != 0 ? ToWide(Info->FileName) : std::wstring(L"—");
+        m_Rows.push_back(Row);
+    }
+
+    if (m_Cursor >= (int)m_Rows.size())
+    {
+        m_Cursor = m_Rows.empty() ? 0 : (int)m_Rows.size() - 1;
+        if (!m_Rows.empty())
+        {
+            m_SelectedRom = m_Rows[m_Cursor].RomIndex;
+        }
+    }
+}
+
+void CXboxShell::BuildTiles(void)
+{
+    m_Tiles.clear();
+
+    float Scale = ShellScale();
+    int Top = TopBarHeight();
+    int Margin = Scaled(24, Scale);
+    int TileWidth = Scaled(210, Scale);
+    int TileHeight = Scaled(250, Scale);
+    int Gap = Scaled(18, Scale);
+    int Columns = ShellMax(1, TileColumns());
+
+    int Rows = (int)((m_VisibleRoms.size() + (size_t)(Columns - 1)) / (size_t)Columns);
     m_ContentHeight = Rows <= 0 ? m_ClientHeight : Top + Margin + Rows * (TileHeight + Gap) + Margin;
     m_ContentHeight = ShellMax(m_ContentHeight, m_ClientHeight);
     int MaxScroll = m_ContentHeight - m_ClientHeight;
     m_ScrollY = ShellMax(0, ShellMin(m_ScrollY, MaxScroll));
 
-    for (size_t Index = 0; Index < Visible.size(); Index++)
+    for (size_t Index = 0; Index < m_VisibleRoms.size(); Index++)
     {
-        const CRomList::ROM_INFO * Info = m_RomBrowser.RomInfo(Visible[Index]);
+        const CRomList::ROM_INFO * Info = m_RomBrowser.RomInfo(m_VisibleRoms[Index]);
         if (Info == nullptr)
         {
             continue;
@@ -732,43 +1046,15 @@ void CXboxShell::BuildTiles(void)
         Tile.Rect.top = Top + Margin + Row * (TileHeight + Gap) - m_ScrollY;
         Tile.Rect.right = Tile.Rect.left + TileWidth;
         Tile.Rect.bottom = Tile.Rect.top + TileHeight;
-        Tile.RomIndex = (int)Visible[Index];
-
-        const char * GoodName = Info->GoodName;
-        if (GoodName == nullptr || GoodName[0] == 0 || strcmp(GoodName, "#340#") == 0)
-        {
-            GoodName = Info->FileName;
-        }
-        Tile.Title = stdstr(GoodName).ToUTF16();
-
-        std::string Subtitle;
-        if (Info->Status[0] != 0 && strcmp(Info->Status, "Unknown") != 0)
-        {
-            Subtitle = Info->Status;
-        }
-        if (Info->Genre[0] != 0)
-        {
-            if (!Subtitle.empty())
-            {
-                Subtitle += "  -  ";
-            }
-            Subtitle += Info->Genre;
-        }
-        if (Info->CartID[0] != 0)
-        {
-            if (!Subtitle.empty())
-            {
-                Subtitle += "  -  ";
-            }
-            Subtitle += Info->CartID;
-        }
-        Tile.Subtitle = stdstr(Subtitle.empty() ? "Nintendo 64" : Subtitle.c_str()).ToUTF16();
+        Tile.RomIndex = m_VisibleRoms[Index];
+        Tile.Title = DisplayTitle(Info);
+        Tile.Subtitle = MetaLine(Info);
         m_Tiles.push_back(Tile);
     }
 
-    if (m_SelectedTile >= (int)m_Tiles.size())
+    if (m_Cursor >= (int)m_Tiles.size())
     {
-        m_SelectedTile = m_Tiles.empty() ? 0 : (int)m_Tiles.size() - 1;
+        m_Cursor = m_Tiles.empty() ? 0 : (int)m_Tiles.size() - 1;
     }
 }
 
@@ -800,8 +1086,73 @@ void CXboxShell::DrawBackground(HDC hdc, const RECT & rc)
     DeleteObject(Pen);
 }
 
+void CXboxShell::DrawSearchBox(HDC hdc, const RECT & rc)
+{
+    FillRect(hdc, &rc, m_WellBrush);
+    FrameRect(hdc, &rc, m_SearchFocused ? m_AccentBrush : m_BorderBrush);
+
+    RECT Text = rc;
+    Text.left += Scaled(10, ShellScale());
+    Text.right -= Scaled(6, ShellScale());
+
+    HGDIOBJ OldFont = SelectObject(hdc, m_UiFont);
+    SetBkMode(hdc, TRANSPARENT);
+    if (m_SearchText.empty() && !m_SearchFocused)
+    {
+        SetTextColor(hdc, ShellColor_Muted());
+        DrawTextW(hdc, L"Search ROMs...", -1, &Text, DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+    }
+    else
+    {
+        SetTextColor(hdc, ShellColor_Text());
+        DrawTextW(hdc, m_SearchText.c_str(), (int)m_SearchText.length(), &Text,
+                  DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+
+        if (m_SearchFocused)
+        {
+            SIZE CaretSize;
+            memset(&CaretSize, 0, sizeof(CaretSize));
+            size_t Caret = ShellMin(m_Caret, m_SearchText.length());
+            GetTextExtentPoint32W(hdc, m_SearchText.c_str(), (int)Caret, &CaretSize);
+            int X = Text.left + CaretSize.cx;
+            int Top = rc.top + Scaled(5, ShellScale());
+            int Bottom = rc.bottom - Scaled(5, ShellScale());
+            if (X <= Text.right)
+            {
+                RECT CaretRect = {X, Top, X + 1, Bottom};
+                FillRect(hdc, &CaretRect, m_AccentBrush);
+            }
+        }
+    }
+    SelectObject(hdc, OldFont);
+}
+
+void CXboxShell::DrawViewButtons(HDC hdc)
+{
+    const wchar_t * Labels[ShellView_Count] = {L"Tabel", L"Grid"};
+    const RECT * Rects[ShellView_Count] = {&m_ViewTableRect, &m_ViewGridRect};
+    const int Hits[ShellView_Count] = {Hit_ViewTable, Hit_ViewGrid};
+
+    HGDIOBJ OldFont = SelectObject(hdc, m_SmallFont);
+    SetBkMode(hdc, TRANSPARENT);
+    for (int i = 0; i < ShellView_Count; i++)
+    {
+        RECT Button = *Rects[i];
+        bool Active = m_ViewMode == i;
+        bool Hovered = m_HoverHit == Hits[i];
+        FillRect(hdc, &Button, Active ? m_AccentTintBrush : m_WellBrush);
+        FrameRect(hdc, &Button, Active ? m_AccentBrush : m_BorderBrush);
+        SetTextColor(hdc, Active || Hovered ? ShellColor_Accent() : ShellColor_Muted());
+        DrawTextW(hdc, Labels[i], (int)wcslen(Labels[i]), &Button,
+                  DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+    }
+    SelectObject(hdc, OldFont);
+}
+
 void CXboxShell::DrawTopBar(HDC hdc, const RECT & rc)
 {
+    UpdateTopBarRects(rc);
+
     float Scale = ShellScale();
     int Left = SidebarWidth() + Scaled(24, Scale);
 
@@ -817,15 +1168,18 @@ void CXboxShell::DrawTopBar(HDC hdc, const RECT & rc)
     TextOutW(hdc, Left, Scaled(44, Scale), Sub.c_str(), (int)Sub.length());
 
     SetTextColor(hdc, ShellColor_Muted());
-    std::wstring Count = stdstr_f("%d games", (int)m_Tiles.size()).ToUTF16();
+    std::wstring Count = stdstr_f("%d games", (int)m_VisibleRoms.size()).ToUTF16();
     RECT CountRect;
-    CountRect.left = SidebarWidth();
-    CountRect.top = 0;
-    CountRect.right = rc.right - Scaled(24, Scale);
-    CountRect.bottom = TopBarHeight();
+    CountRect.left = m_SearchRect.left;
+    CountRect.top = m_SearchRect.bottom + Scaled(4, Scale);
+    CountRect.right = m_SearchRect.right;
+    CountRect.bottom = CountRect.top + Scaled(22, Scale);
     DrawTextW(hdc, Count.c_str(), (int)Count.length(), &CountRect, DT_RIGHT | DT_SINGLELINE | DT_VCENTER);
 
     SelectObject(hdc, OldFont);
+
+    DrawSearchBox(hdc, m_SearchRect);
+    DrawViewButtons(hdc);
 }
 
 void CXboxShell::DrawSidebar(HDC hdc, const RECT & rc)
@@ -874,7 +1228,7 @@ void CXboxShell::DrawSidebar(HDC hdc, const RECT & rc)
 
     HGDIOBJ OldFont = SelectObject(hdc, m_SmallFont);
     SetTextColor(hdc, ShellColor_Muted());
-    std::wstring Hint = L"Arrows: move   Enter / A: launch";
+    std::wstring Hint = L"/ or click: search\nTab / Y: switch view\nEnter / A: launch";
     RECT HintRect;
     HintRect.left = Left;
     HintRect.top = rc.bottom - Scaled(54, Scale);
@@ -882,6 +1236,109 @@ void CXboxShell::DrawSidebar(HDC hdc, const RECT & rc)
     HintRect.bottom = rc.bottom - Scaled(10, Scale);
     DrawTextW(hdc, Hint.c_str(), (int)Hint.length(), &HintRect, DT_LEFT | DT_WORDBREAK);
     SelectObject(hdc, OldFont);
+}
+
+void CXboxShell::DrawContent(HDC hdc, const RECT & rc)
+{
+    if (m_ViewMode == ShellView_Table)
+    {
+        DrawTable(hdc, rc);
+    }
+    else
+    {
+        DrawTiles(hdc, rc);
+    }
+}
+
+void CXboxShell::DrawTable(HDC hdc, const RECT & rc)
+{
+    RECT Content = ContentRect(rc);
+    int Width = Content.right - Content.left;
+    float Weights[6] = {0.34f, 0.08f, 0.12f, 0.12f, 0.06f, 0.28f};
+    int ColumnWidths[6];
+    int Remaining = Width;
+    for (int i = 0; i < 6; i++)
+    {
+        if (i == 5)
+        {
+            ColumnWidths[i] = Remaining;
+        }
+        else
+        {
+            ColumnWidths[i] = (int)(Width * Weights[i] + 0.5f);
+            Remaining -= ColumnWidths[i];
+        }
+    }
+
+    const wchar_t * Headers[6] = {L"Title", L"ID", L"Status", L"Genre", L"Players", L"File"};
+    RECT Header = Content;
+    Header.top = TopBarHeight();
+    Header.bottom = Header.top + TableHeaderHeight();
+    FillRect(hdc, &Header, m_WellBrush);
+
+    HGDIOBJ OldFont = SelectObject(hdc, m_SmallFont);
+    SetBkMode(hdc, TRANSPARENT);
+    RECT Cell = Header;
+    for (int i = 0; i < 6; i++)
+    {
+        Cell.right = Cell.left + ColumnWidths[i];
+        SetTextColor(hdc, ShellColor_Accent());
+        DrawTextW(hdc, Headers[i], (int)wcslen(Headers[i]), &Cell,
+                  DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+        Cell.left = Cell.right;
+    }
+    SelectObject(hdc, OldFont);
+
+    HPEN Pen = CreatePen(PS_SOLID, 1, ShellColor_Border());
+    HGDIOBJ OldPen = SelectObject(hdc, Pen);
+    MoveToEx(hdc, Header.left, Header.bottom - 1, nullptr);
+    LineTo(hdc, rc.right, Header.bottom - 1);
+    SelectObject(hdc, OldPen);
+    DeleteObject(Pen);
+
+    SaveDC(hdc);
+    IntersectClipRect(hdc, Content.left, Content.top, Content.right, Content.bottom);
+
+    OldFont = SelectObject(hdc, m_UiFont);
+    for (size_t i = 0; i < m_Rows.size(); i++)
+    {
+        const SHELL_ROW & Row = m_Rows[i];
+        if (Row.Rect.bottom < Content.top || Row.Rect.top > Content.bottom)
+        {
+            continue;
+        }
+
+        bool Focused = (int)i == m_Cursor;
+        bool Hovered = (int)i == m_HoverTile;
+        FillRect(hdc, &Row.Rect, Focused || Hovered ? m_AccentTintBrush : m_SurfaceBrush);
+        if (Focused)
+        {
+            FrameRect(hdc, &Row.Rect, m_AccentBrush);
+        }
+
+        const std::wstring Values[6] = {
+            Row.Title, Row.CartID, Row.Status, Row.Genre, Row.Players, Row.FileName};
+        RECT RowCell = Row.Rect;
+        for (int c = 0; c < 6; c++)
+        {
+            RowCell.right = RowCell.left + ColumnWidths[c];
+            if (Focused && c == 0)
+            {
+                SetTextColor(hdc, ShellColor_Accent());
+            }
+            else
+            {
+                SetTextColor(hdc, c == 0 ? ShellColor_Text() : ShellColor_Muted());
+            }
+            DrawTextW(hdc, Values[c].c_str(), (int)Values[c].length(), &RowCell,
+                      DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+            RowCell.left = RowCell.right;
+        }
+    }
+    SelectObject(hdc, OldFont);
+
+    RestoreDC(hdc, -1);
+    DrawScrollBar(hdc, rc);
 }
 
 void CXboxShell::DrawTiles(HDC hdc, const RECT & rc)
@@ -901,7 +1358,7 @@ void CXboxShell::DrawTiles(HDC hdc, const RECT & rc)
             continue;
         }
 
-        bool Focused = ((int)i == m_SelectedTile);
+        bool Focused = ((int)i == m_Cursor);
         bool Hovered = ((int)i == m_HoverTile);
 
         FillRect(hdc, &Tile.Rect, m_SurfaceBrush);
@@ -997,7 +1454,7 @@ RECT CXboxShell::ScrollBarTrack(const RECT & Client) const
 
     RECT Track;
     Track.left = Client.right - Width - Margin;
-    Track.top = TopBarHeight() + Scaled(8, Scale);
+    Track.top = TopBarHeight() + (m_ViewMode == ShellView_Table ? TableHeaderHeight() + Scaled(4, Scale) : Scaled(8, Scale));
     Track.right = Track.left + Width;
     Track.bottom = Client.bottom - Scaled(8, Scale);
     return Track;
@@ -1078,7 +1535,7 @@ void CXboxShell::OnPaint(HDC hdc)
     DrawBackground(MemDC, rc);
     DrawTopBar(MemDC, rc);
     DrawSidebar(MemDC, rc);
-    DrawTiles(MemDC, rc);
+    DrawContent(MemDC, rc);
 
     BitBlt(hdc, 0, 0, rc.right, rc.bottom, MemDC, 0, 0, SRCCOPY);
 
@@ -1099,6 +1556,54 @@ int CXboxShell::TileAt(int X, int Y) const
     return -1;
 }
 
+int CXboxShell::RowAt(int X, int Y) const
+{
+    for (size_t i = 0; i < m_Rows.size(); i++)
+    {
+        if (PtInRect(&m_Rows[i].Rect, POINT{X, Y}))
+        {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+CXboxShell::SHELL_HIT CXboxShell::HitTest(int X, int Y, const RECT & Client) const
+{
+    if (PtInRect(&m_SearchRect, POINT{X, Y}))
+    {
+        return Hit_Search;
+    }
+    if (PtInRect(&m_ViewTableRect, POINT{X, Y}))
+    {
+        return Hit_ViewTable;
+    }
+    if (PtInRect(&m_ViewGridRect, POINT{X, Y}))
+    {
+        return Hit_ViewGrid;
+    }
+
+    switch (ScrollBarHitTest(X, Y, Client))
+    {
+    case ScrollHit_Thumb:
+        return Hit_ScrollThumb;
+    case ScrollHit_Above:
+        return Hit_ScrollAbove;
+    case ScrollHit_Below:
+        return Hit_ScrollBelow;
+    default:
+        break;
+    }
+
+    if (SidebarAt(X, Y) >= 0)
+    {
+        return Hit_Sidebar;
+    }
+
+    int Item = m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y);
+    return Item >= 0 ? Hit_Item : Hit_None;
+}
+
 int CXboxShell::SidebarAt(int X, int Y) const
 {
     if (X < 0 || X > SidebarWidth())
@@ -1116,71 +1621,196 @@ int CXboxShell::SidebarAt(int X, int Y) const
     return Index >= 0 && Index < Sidebar_Count ? Index : -1;
 }
 
-void CXboxShell::SelectTile(int Index)
+void CXboxShell::SetViewMode(int View)
 {
-    if (Index < 0 || Index >= (int)m_Tiles.size())
+    if (View < 0 || View >= ShellView_Count || View == m_ViewMode)
     {
         return;
     }
-
-    int OldSelected = m_SelectedTile;
-    m_SelectedTile = Index;
-
-    float Scale = ShellScale();
-    int Top = TopBarHeight() + Scaled(24, Scale);
-    int Bottom = m_ClientHeight - Scaled(24, Scale);
-    const RECT & Rect = m_Tiles[m_SelectedTile].Rect;
-    if (Rect.top < Top)
-    {
-        ScrollTo(m_ScrollY + Rect.top - Top);
-    }
-    else if (Rect.bottom > Bottom)
-    {
-        ScrollTo(m_ScrollY + Rect.bottom - Bottom);
-    }
-
-    if (OldSelected != m_SelectedTile && m_hWnd != nullptr)
+    m_ViewMode = View;
+    m_HoverTile = -1;
+    m_HoverSidebar = -1;
+    m_HoverHit = Hit_None;
+    SetSearchFocus(false);
+    BuildView();
+    if (m_hWnd != nullptr)
     {
         InvalidateRect(m_hWnd, nullptr, TRUE);
     }
 }
 
-void CXboxShell::LaunchSelected(void)
+void CXboxShell::SetSearchFocus(bool Focus)
 {
-    if (m_SelectedTile < 0 || m_SelectedTile >= (int)m_Tiles.size())
+    if (m_SearchFocused == Focus)
     {
         return;
     }
-    m_RomBrowser.LaunchRom(m_Tiles[m_SelectedTile].RomIndex);
+    m_SearchFocused = Focus;
+    if (m_hWnd != nullptr)
+    {
+        InvalidateRect(m_hWnd, nullptr, TRUE);
+    }
+}
+
+void CXboxShell::SelectCursor(int Index)
+{
+    size_t Count = m_ViewMode == ShellView_Table ? m_Rows.size() : m_Tiles.size();
+    if (Count == 0)
+    {
+        return;
+    }
+
+    int Clamped = ShellMax(0, ShellMin(Index, (int)Count - 1));
+    int OldCursor = m_Cursor;
+    m_Cursor = Clamped;
+    if (m_Cursor < (int)m_VisibleRoms.size())
+    {
+        m_SelectedRom = m_VisibleRoms[m_Cursor];
+    }
+
+    RECT Rect = m_ViewMode == ShellView_Table ? m_Rows[m_Cursor].Rect : m_Tiles[m_Cursor].Rect;
+
+    RECT Client = {0, 0, m_ClientWidth, m_ClientHeight};
+    RECT Content = ContentRect(Client);
+    if (Rect.top < Content.top)
+    {
+        ScrollTo(m_ScrollY + Rect.top - Content.top);
+    }
+    else if (Rect.bottom > Content.bottom)
+    {
+        ScrollTo(m_ScrollY + Rect.bottom - Content.bottom);
+    }
+
+    if (OldCursor != m_Cursor && m_hWnd != nullptr)
+    {
+        InvalidateRect(m_hWnd, nullptr, TRUE);
+    }
+}
+
+void CXboxShell::MoveCursor(int Delta)
+{
+    SelectCursor(m_Cursor + Delta);
+}
+
+void CXboxShell::LaunchSelected(void)
+{
+    SetSearchFocus(false);
+    if (m_Cursor < 0 || m_Cursor >= (int)m_VisibleRoms.size())
+    {
+        return;
+    }
+    m_RomBrowser.LaunchRom(m_VisibleRoms[m_Cursor]);
+}
+
+void CXboxShell::OnChar(WPARAM wParam)
+{
+    if (!m_SearchFocused || wParam < 32)
+    {
+        return;
+    }
+
+    if (m_Caret > m_SearchText.length())
+    {
+        m_Caret = m_SearchText.length();
+    }
+    m_SearchText.insert(m_Caret, 1, (wchar_t)wParam);
+    m_Caret++;
+    m_ScrollY = 0;
+    BuildView();
+    if (m_hWnd != nullptr)
+    {
+        InvalidateRect(m_hWnd, nullptr, TRUE);
+    }
 }
 
 void CXboxShell::OnKeyDown(WPARAM wParam)
 {
-    if (m_Tiles.empty())
+    if (m_SearchFocused)
     {
+        switch (wParam)
+        {
+        case VK_ESCAPE:
+            m_SearchText.clear();
+            m_Caret = 0;
+            m_ScrollY = 0;
+            SetSearchFocus(false);
+            BuildView();
+            break;
+        case VK_BACK:
+            if (m_Caret > 0)
+            {
+                m_Caret--;
+                m_SearchText.erase(m_Caret, 1);
+                m_ScrollY = 0;
+                BuildView();
+                if (m_hWnd != nullptr)
+                {
+                    InvalidateRect(m_hWnd, nullptr, TRUE);
+                }
+            }
+            break;
+        case VK_LEFT:
+            if (m_Caret > 0)
+            {
+                m_Caret--;
+                InvalidateRect(m_hWnd, nullptr, TRUE);
+            }
+            break;
+        case VK_RIGHT:
+            if (m_Caret < m_SearchText.length())
+            {
+                m_Caret++;
+                InvalidateRect(m_hWnd, nullptr, TRUE);
+            }
+            break;
+        case VK_HOME:
+            m_Caret = 0;
+            InvalidateRect(m_hWnd, nullptr, TRUE);
+            break;
+        case VK_END:
+            m_Caret = m_SearchText.length();
+            InvalidateRect(m_hWnd, nullptr, TRUE);
+            break;
+        case VK_RETURN:
+            SetSearchFocus(false);
+            LaunchSelected();
+            break;
+        case VK_TAB:
+            SetViewMode(m_ViewMode == ShellView_Table ? ShellView_Grid : ShellView_Table);
+            break;
+        default:
+            break;
+        }
         return;
     }
 
-    int Columns = TileColumns();
+    size_t Count = m_VisibleRoms.size();
     switch (wParam)
     {
+    case VK_TAB:
+        SetViewMode(m_ViewMode == ShellView_Table ? ShellView_Grid : ShellView_Table);
+        break;
+    case VK_OEM_2:
+        m_Caret = m_SearchText.length();
+        SetSearchFocus(true);
+        break;
     case VK_LEFT:
-        SelectTile(ShellMax(0, m_SelectedTile - 1));
+        MoveCursor(-1);
         break;
     case VK_RIGHT:
-        SelectTile(ShellMin((int)m_Tiles.size() - 1, m_SelectedTile + 1));
+        MoveCursor(1);
         break;
     case VK_UP:
-        SelectTile(ShellMax(0, m_SelectedTile - Columns));
+        MoveCursor(m_ViewMode == ShellView_Table ? -1 : -ShellMax(1, TileColumns()));
         break;
     case VK_DOWN:
-        SelectTile(ShellMin((int)m_Tiles.size() - 1, m_SelectedTile + Columns));
+        MoveCursor(m_ViewMode == ShellView_Table ? 1 : ShellMax(1, TileColumns()));
         break;
     case VK_HOME:
-        SelectTile(0);
+        SelectCursor(0);
         break;
     case VK_END:
-        SelectTile((int)m_Tiles.size() - 1);
+        SelectCursor((int)Count - 1);
         break;
     case VK_PRIOR:
         ScrollTo(m_ScrollY - m_ClientHeight / 2);
@@ -1213,11 +1843,14 @@ void CXboxShell::OnMouseMove(int X, int Y)
         return;
     }
 
-    int Tile = TileAt(X, Y);
-    int SidebarItem = Tile < 0 ? SidebarAt(X, Y) : -1;
-    if (Tile != m_HoverTile || SidebarItem != m_HoverSidebar)
+    RECT Client = {0, 0, m_ClientWidth, m_ClientHeight};
+    SHELL_HIT Hit = HitTest(X, Y, Client);
+    int Item = Hit == Hit_Item ? (m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y)) : -1;
+    int SidebarItem = Hit == Hit_Sidebar ? SidebarAt(X, Y) : -1;
+    if (Hit != m_HoverHit || Item != m_HoverTile || SidebarItem != m_HoverSidebar)
     {
-        m_HoverTile = Tile;
+        m_HoverHit = Hit;
+        m_HoverTile = Item;
         m_HoverSidebar = SidebarItem;
         InvalidateRect(m_hWnd, nullptr, TRUE);
     }
@@ -1227,11 +1860,26 @@ void CXboxShell::OnMouseDown(int X, int Y, bool DoubleClick)
 {
     SetFocus(m_hWnd);
 
-    RECT Client;
-    GetClientRect(m_hWnd, &Client);
-    int ScrollHit = ScrollBarHitTest(X, Y, Client);
-    if (ScrollHit != ScrollHit_None)
+    RECT Client = {0, 0, m_ClientWidth, m_ClientHeight};
+    SHELL_HIT Hit = HitTest(X, Y, Client);
+
+    switch (Hit)
     {
+    case Hit_Search:
+        m_Caret = m_SearchText.length();
+        SetSearchFocus(true);
+        return;
+    case Hit_ViewTable:
+        SetViewMode(ShellView_Table);
+        return;
+    case Hit_ViewGrid:
+        SetViewMode(ShellView_Grid);
+        return;
+    case Hit_ScrollThumb:
+    case Hit_ScrollAbove:
+    case Hit_ScrollBelow:
+    {
+        int ScrollHit = ScrollBarHitTest(X, Y, Client);
         if (ScrollHit == ScrollHit_Thumb)
         {
             m_DraggingThumb = true;
@@ -1241,31 +1889,46 @@ void CXboxShell::OnMouseDown(int X, int Y, bool DoubleClick)
         }
         else
         {
-            int Page = ShellMax(1, m_ClientHeight - TopBarHeight());
+            RECT Content = ContentRect(Client);
+            int Page = ShellMax(1, (int)(Content.bottom - Content.top));
             ScrollTo(m_ScrollY + (ScrollHit == ScrollHit_Above ? -Page : Page));
         }
         return;
     }
-
-    int SidebarItem = SidebarAt(X, Y);
-    if (SidebarItem >= 0)
+    case Hit_Sidebar:
     {
-        m_RecentOnly = SidebarItem == Sidebar_Recent;
-        m_SelectedTile = 0;
-        m_ScrollY = 0;
-        BuildTiles();
-        InvalidateRect(m_hWnd, nullptr, TRUE);
+        int SidebarItem = SidebarAt(X, Y);
+        if (SidebarItem >= 0)
+        {
+            m_RecentOnly = SidebarItem == Sidebar_Recent;
+            m_Cursor = 0;
+            m_ScrollY = 0;
+            SetSearchFocus(false);
+            BuildView();
+            InvalidateRect(m_hWnd, nullptr, TRUE);
+        }
         return;
     }
-
-    int Tile = TileAt(X, Y);
-    if (Tile >= 0)
+    case Hit_Item:
     {
-        SelectTile(Tile);
-        if (DoubleClick)
+        int Item = m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y);
+        if (Item >= 0)
         {
-            LaunchSelected();
+            SetSearchFocus(false);
+            SelectCursor(Item);
+            if (DoubleClick)
+            {
+                LaunchSelected();
+            }
         }
+        return;
+    }
+    default:
+        if (m_SearchFocused)
+        {
+            SetSearchFocus(false);
+        }
+        return;
     }
 }
 
@@ -1326,6 +1989,26 @@ void CXboxShell::OnTimer(void)
     if (Pressed & (XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_START))
     {
         LaunchSelected();
+    }
+    if (Pressed & XINPUT_GAMEPAD_Y)
+    {
+        SetViewMode(m_ViewMode == ShellView_Table ? ShellView_Grid : ShellView_Table);
+    }
+    if (Pressed & XINPUT_GAMEPAD_BACK)
+    {
+        if (!m_SearchText.empty())
+        {
+            m_SearchText.clear();
+            m_Caret = 0;
+            m_ScrollY = 0;
+            SetSearchFocus(false);
+            BuildView();
+        }
+    }
+    if (Pressed & XINPUT_GAMEPAD_B)
+    {
+        m_Caret = m_SearchText.length();
+        SetSearchFocus(!m_SearchFocused);
     }
 }
 
@@ -1583,10 +2266,22 @@ LRESULT CALLBACK CXboxShell::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM
     case WM_SETFOCUS:
         InvalidateRect(hWnd, nullptr, TRUE);
         return 0;
+    case WM_KILLFOCUS:
+        if (Shell != nullptr)
+        {
+            Shell->SetSearchFocus(false);
+        }
+        return 0;
     case WM_KEYDOWN:
         if (Shell != nullptr)
         {
             Shell->OnKeyDown(wParam);
+        }
+        return 0;
+    case WM_CHAR:
+        if (Shell != nullptr)
+        {
+            Shell->OnChar(wParam);
         }
         return 0;
     case WM_MOUSEMOVE:

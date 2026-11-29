@@ -206,7 +206,11 @@ if errorlevel 1 goto fail
 
 echo   - Project64 ^(%BUILDCONFIG%^|%BUILDPLATFORM%^)
 "%MSBUILD%" "Source\Project64\Project64.vcxproj" %MSBOPTS% /t:%ACTION%
-if errorlevel 1 goto fail
+if errorlevel 1 (
+    echo [WARNING] Project64 build failed; retrying once without rebuilding...
+    "%MSBUILD%" "Source\Project64\Project64.vcxproj" %MSBOPTS% /t:Build
+    if errorlevel 1 goto fail
+)
 
 if "%BUILD_INPUT%"=="1" (
     echo   - Project64-Input plugin
