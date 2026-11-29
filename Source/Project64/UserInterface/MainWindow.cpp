@@ -2,7 +2,7 @@
 
 #include "DiscordRPC.h"
 #include "RomInformation.h"
-#include "XboxShell.h"
+#include "Shell64.h"
 #include <Project64-core/N64System/Enhancement/Enhancements.h>
 #include <Project64-core/N64System/N64Disk.h>
 #include <Project64-core/Settings/SettingType/SettingsType-Application.h>
@@ -189,7 +189,7 @@ CMainGui::CMainGui(bool bMainWindow, const char * WindowTitle) :
     m_MakingVisible(false),
     m_ResetPlugins(false),
     m_ResetInfo(nullptr),
-    m_XboxShell(nullptr),
+    m_Shell64(nullptr),
     m_MenuBrush(CreateSolidBrush(RGB(0x17, 0x19, 0x1D)))
 {
     m_Menu = nullptr;
@@ -242,10 +242,10 @@ CMainGui::~CMainGui(void)
             CDiscord::Shutdown();
         }
     }
-    if (m_XboxShell != nullptr)
+    if (m_Shell64 != nullptr)
     {
-        delete m_XboxShell;
-        m_XboxShell = nullptr;
+        delete m_Shell64;
+        m_Shell64 = nullptr;
     }
     for (size_t i = 0; i < m_MenuLabels.size(); i++)
     {
@@ -341,14 +341,14 @@ void CMainGui::SetWindowCaption(const wchar_t * title)
 
 void CMainGui::UpdateShellVisibility(void)
 {
-    if (m_XboxShell == nullptr)
+    if (m_Shell64 == nullptr)
     {
         return;
     }
 
     // The shell is the only ROM browser. It stays visible whenever no game is
     // running; there is no classic list and no user toggle anymore.
-    m_XboxShell->Show(!g_Settings->LoadBool(GameRunning_CPU_Running));
+    m_Shell64->Show(!g_Settings->LoadBool(GameRunning_CPU_Running));
 }
 
 void CMainGui::LoadingInProgressChanged(CMainGui * Gui)
@@ -430,9 +430,9 @@ void CMainGui::ShowStatusBarChanged(CMainGui * Gui)
 void RomBrowserListChanged(CMainGui * Gui)
 {
     Gui->RefreshRomList();
-    if (Gui->m_XboxShell != nullptr)
+    if (Gui->m_Shell64 != nullptr)
     {
-        Gui->m_XboxShell->Refresh();
+        Gui->m_Shell64->Refresh();
     }
 }
 
@@ -574,7 +574,7 @@ WPARAM CMainGui::ProcessAllMessages(void)
         {
             continue;
         }
-        if ((m_XboxShell == nullptr || !m_XboxShell->IsTextInputActive()) &&
+        if ((m_Shell64 == nullptr || !m_Shell64->IsTextInputActive()) &&
             m_Menu->ProcessAccelerator(m_hMainWindow, &msg))
         {
             continue;
@@ -600,7 +600,7 @@ bool CMainGui::ProcessGuiMessages(void)
             return true;
         }
         PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE);
-        if ((m_XboxShell == nullptr || !m_XboxShell->IsTextInputActive()) &&
+        if ((m_Shell64 == nullptr || !m_Shell64->IsTextInputActive()) &&
             m_Menu->ProcessAccelerator(m_hMainWindow, &msg))
         {
             continue;
@@ -624,9 +624,9 @@ void CMainGui::Resize(WPARAM /*fwSizeType*/, WORD nWidth, WORD nHeight)
     SendMessage(m_hStatusWnd, SB_SETPARTS, 2, (LPARAM)&Parts[0]);
     MoveWindow(m_hStatusWnd, 0, clrect.bottom - swrect.bottom, nWidth, nHeight, TRUE);
 
-    if (m_XboxShell != nullptr)
+    if (m_Shell64 != nullptr)
     {
-        m_XboxShell->Resize(nWidth, clrect.bottom - swrect.bottom);
+        m_Shell64->Resize(nWidth, clrect.bottom - swrect.bottom);
     }
 }
 
@@ -912,8 +912,8 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
         _this->CreateStatusBar();
         _this->ApplyWindowTheme();
 
-        _this->m_XboxShell = new CXboxShell(*_this, hWnd);
-        _this->m_XboxShell->Create();
+        _this->m_Shell64 = new CShell64(*_this, hWnd);
+        _this->m_Shell64->Create();
         _this->UpdateShellVisibility();
 
         // Move the main window to the location last executed from or center the window
@@ -1163,9 +1163,9 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
     case WM_SHELL_REFRESH:
     {
         CMainGui * _this = (CMainGui *)GetProp(hWnd, L"Class");
-        if (_this != nullptr && _this->m_XboxShell != nullptr)
+        if (_this != nullptr && _this->m_Shell64 != nullptr)
         {
-            _this->m_XboxShell->Refresh();
+            _this->m_Shell64->Refresh();
         }
     }
     break;

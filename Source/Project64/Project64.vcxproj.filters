@@ -246,7 +246,7 @@
     <ClCompile Include="UserInterface\RomBrowser.cpp">
       <Filter>Source Files\User Interface Source</Filter>
     </ClCompile>
-    <ClCompile Include="UserInterface\XboxShell.cpp">
+    <ClCompile Include="UserInterface\Shell64.cpp">
       <Filter>Source Files\User Interface Source</Filter>
     </ClCompile>
     <ClCompile Include="UserInterface\Debugger\ScriptAPI\N64Image.cpp">
@@ -347,7 +347,7 @@
     <ClInclude Include="UserInterface\RomBrowser.h">
       <Filter>Header Files\User Interface Headers</Filter>
     </ClInclude>
-    <ClInclude Include="UserInterface\XboxShell.h">
+    <ClInclude Include="UserInterface\Shell64.h">
       <Filter>Header Files\User Interface Headers</Filter>
     </ClInclude>
     <ClInclude Include="UserInterface\SettingsConfig.h">

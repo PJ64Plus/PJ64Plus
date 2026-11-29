@@ -1,4 +1,4 @@
-Plaats hier PNG-covers/logo's voor de Xbox-shell.
+Plaats hier PNG-covers/logo's voor Shell64.
 
 De shell zoekt in deze volgorde:
 1. <CartID>.png (bijvoorbeeld NSME.png)

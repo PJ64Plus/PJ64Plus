@@ -5,7 +5,7 @@
 class CMainGui;
 
 /*
- * The ROM browser is now the data provider for the Xbox shell only.
+ * The ROM browser is now the data provider for Shell64 only.
  * The old SysListView32 based browser has been removed completely.
  */
 class CRomBrowser :

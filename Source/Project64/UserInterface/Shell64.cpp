@@ -5,7 +5,7 @@
 #include "Debugger/ScriptAPI/N64Image.h"
 #include "MainWindow.h"
 #include "RomBrowser.h"
-#include "XboxShell.h"
+#include "Shell64.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -15,7 +15,7 @@
 
 namespace
 {
-const wchar_t SHELL_CLASS_NAME[] = L"Project64XboxShell";
+const wchar_t SHELL_CLASS_NAME[] = L"Project64Shell64";
 
 const DWORD XINPUT_GAMEPAD_DPAD_UP = 0x0001;
 const DWORD XINPUT_GAMEPAD_DPAD_DOWN = 0x0002;
@@ -441,7 +441,7 @@ void AddCoverIndexKeys(std::map<std::string, std::string> & Index, const std::st
 }
 } // namespace
 
-CXboxShell::CXboxShell(CRomBrowser & RomBrowser, HWND Parent) :
+CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_RomBrowser(RomBrowser),
     m_Parent(Parent),
     m_hWnd(nullptr),
@@ -489,12 +489,12 @@ CXboxShell::CXboxShell(CRomBrowser & RomBrowser, HWND Parent) :
     m_SmallFont = CreateThemeFont(Scaled(11, Scale), FW_NORMAL);
 }
 
-CXboxShell::~CXboxShell(void)
+CShell64::~CShell64(void)
 {
     Destroy();
 }
 
-bool CXboxShell::RegisterShellClass(void)
+bool CShell64::RegisterShellClass(void)
 {
     WNDCLASS wc;
     memset(&wc, 0, sizeof(wc));
@@ -512,7 +512,7 @@ bool CXboxShell::RegisterShellClass(void)
     return GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
 }
 
-bool CXboxShell::Create(void)
+bool CShell64::Create(void)
 {
     if (m_hWnd != nullptr)
     {
@@ -547,7 +547,7 @@ bool CXboxShell::Create(void)
     }
     if (m_XInputModule != nullptr)
     {
-        m_XInputGetState = (XBOXSHELL_XINPUTGETSTATE)GetProcAddress(m_XInputModule, "XInputGetState");
+        m_XInputGetState = (SHELL64_XINPUTGETSTATE)GetProcAddress(m_XInputModule, "XInputGetState");
     }
     if (m_XInputGetState != nullptr)
     {
@@ -556,7 +556,7 @@ bool CXboxShell::Create(void)
     return true;
 }
 
-void CXboxShell::Destroy(void)
+void CShell64::Destroy(void)
 {
     if (m_PollTimer != 0 && m_hWnd != nullptr)
     {
@@ -634,7 +634,7 @@ void CXboxShell::Destroy(void)
     }
 }
 
-void CXboxShell::Show(bool ShowWindowFlag)
+void CShell64::Show(bool ShowWindowFlag)
 {
     if (m_hWnd == nullptr)
     {
@@ -656,7 +656,7 @@ void CXboxShell::Show(bool ShowWindowFlag)
     InvalidateRect(m_hWnd, nullptr, TRUE);
 }
 
-void CXboxShell::Refresh(void)
+void CShell64::Refresh(void)
 {
     // Drop cached cover lookups so covers added while the shell was hidden
     // are picked up on the next refresh.
@@ -669,7 +669,7 @@ void CXboxShell::Refresh(void)
     }
 }
 
-void CXboxShell::Resize(int Width, int Height)
+void CShell64::Resize(int Width, int Height)
 {
     m_ClientWidth = Width;
     m_ClientHeight = Height;
@@ -680,17 +680,17 @@ void CXboxShell::Resize(int Width, int Height)
     }
 }
 
-int CXboxShell::SidebarWidth(void) const
+int CShell64::SidebarWidth(void) const
 {
     return Scaled(220, ShellScale());
 }
 
-int CXboxShell::TopBarHeight(void) const
+int CShell64::TopBarHeight(void) const
 {
     return Scaled(88, ShellScale());
 }
 
-int CXboxShell::TileColumns(void) const
+int CShell64::TileColumns(void) const
 {
     float Scale = ShellScale();
     int TileWidth = Scaled(210, Scale);
@@ -704,17 +704,17 @@ int CXboxShell::TileColumns(void) const
     return (Available + Gap) / (TileWidth + Gap);
 }
 
-int CXboxShell::TableHeaderHeight(void) const
+int CShell64::TableHeaderHeight(void) const
 {
     return Scaled(34, ShellScale());
 }
 
-int CXboxShell::TableRowHeight(void) const
+int CShell64::TableRowHeight(void) const
 {
     return Scaled(52, ShellScale());
 }
 
-RECT CXboxShell::ContentRect(const RECT & Client) const
+RECT CShell64::ContentRect(const RECT & Client) const
 {
     float Scale = ShellScale();
     int Margin = Scaled(12, Scale);
@@ -733,7 +733,7 @@ RECT CXboxShell::ContentRect(const RECT & Client) const
     return Content;
 }
 
-void CXboxShell::UpdateTopBarRects(const RECT & Client)
+void CShell64::UpdateTopBarRects(const RECT & Client)
 {
     float Scale = ShellScale();
     int Margin = Scaled(24, Scale);
@@ -779,7 +779,7 @@ void CXboxShell::UpdateTopBarRects(const RECT & Client)
     m_SearchClearRect.bottom = m_SearchClearRect.top + ClearSize;
 }
 
-void CXboxShell::OnSize(int Width, int Height)
+void CShell64::OnSize(int Width, int Height)
 {
     m_ClientWidth = Width;
     m_ClientHeight = Height;
@@ -792,7 +792,7 @@ void CXboxShell::OnSize(int Width, int Height)
     }
 }
 
-void CXboxShell::ScrollTo(int Offset)
+void CShell64::ScrollTo(int Offset)
 {
     int Max = m_ContentHeight - m_ClientHeight;
     if (Max < 0)
@@ -819,7 +819,7 @@ void CXboxShell::ScrollTo(int Offset)
     }
 }
 
-std::wstring CXboxShell::DisplayTitle(const CRomList::ROM_INFO * Info) const
+std::wstring CShell64::DisplayTitle(const CRomList::ROM_INFO * Info) const
 {
     if (Info == nullptr)
     {
@@ -833,7 +833,7 @@ std::wstring CXboxShell::DisplayTitle(const CRomList::ROM_INFO * Info) const
     return ToWide(Title);
 }
 
-std::wstring CXboxShell::MetaLine(const CRomList::ROM_INFO * Info) const
+std::wstring CShell64::MetaLine(const CRomList::ROM_INFO * Info) const
 {
     if (Info == nullptr)
     {
@@ -872,7 +872,7 @@ std::wstring CXboxShell::MetaLine(const CRomList::ROM_INFO * Info) const
     return ToWide(Meta.empty() ? "Nintendo 64" : Meta.c_str());
 }
 
-bool CXboxShell::MatchesSearch(const CRomList::ROM_INFO * Info) const
+bool CShell64::MatchesSearch(const CRomList::ROM_INFO * Info) const
 {
     if (Info == nullptr || m_SearchText.empty())
     {
@@ -906,7 +906,7 @@ bool CXboxShell::MatchesSearch(const CRomList::ROM_INFO * Info) const
     return false;
 }
 
-void CXboxShell::BuildVisibleRoms(void)
+void CShell64::BuildVisibleRoms(void)
 {
     int PreviousRom = m_SelectedRom;
 
@@ -983,7 +983,7 @@ void CXboxShell::BuildVisibleRoms(void)
     m_SelectedRom = m_VisibleRoms[m_Cursor];
 }
 
-void CXboxShell::BuildView(void)
+void CShell64::BuildView(void)
 {
     BuildVisibleRoms();
     if (m_ViewMode == ShellView_Table)
@@ -996,7 +996,7 @@ void CXboxShell::BuildView(void)
     }
 }
 
-void CXboxShell::BuildRows(void)
+void CShell64::BuildRows(void)
 {
     m_Rows.clear();
 
@@ -1051,7 +1051,7 @@ void CXboxShell::BuildRows(void)
     }
 }
 
-void CXboxShell::BuildTiles(void)
+void CShell64::BuildTiles(void)
 {
     m_Tiles.clear();
 
@@ -1097,7 +1097,7 @@ void CXboxShell::BuildTiles(void)
     }
 }
 
-void CXboxShell::DrawBackground(HDC hdc, const RECT & rc)
+void CShell64::DrawBackground(HDC hdc, const RECT & rc)
 {
     FillRect(hdc, &rc, m_BackgroundBrush);
 
@@ -1125,7 +1125,7 @@ void CXboxShell::DrawBackground(HDC hdc, const RECT & rc)
     DeleteObject(Pen);
 }
 
-void CXboxShell::DrawSearchBox(HDC hdc, const RECT & rc)
+void CShell64::DrawSearchBox(HDC hdc, const RECT & rc)
 {
     float Scale = ShellScale();
     FillRect(hdc, &rc, m_WellBrush);
@@ -1187,7 +1187,7 @@ void CXboxShell::DrawSearchBox(HDC hdc, const RECT & rc)
     }
 }
 
-void CXboxShell::DrawViewButtons(HDC hdc)
+void CShell64::DrawViewButtons(HDC hdc)
 {
     const wchar_t * Labels[ShellView_Count] = {L"Tabel", L"Grid"};
     const RECT * Rects[ShellView_Count] = {&m_ViewTableRect, &m_ViewGridRect};
@@ -1209,7 +1209,7 @@ void CXboxShell::DrawViewButtons(HDC hdc)
     SelectObject(hdc, OldFont);
 }
 
-void CXboxShell::DrawTopBar(HDC hdc, const RECT & rc)
+void CShell64::DrawTopBar(HDC hdc, const RECT & rc)
 {
     UpdateTopBarRects(rc);
 
@@ -1224,7 +1224,7 @@ void CXboxShell::DrawTopBar(HDC hdc, const RECT & rc)
 
     SelectObject(hdc, m_SmallFont);
     SetTextColor(hdc, ShellColor_Accent());
-    std::wstring Sub = L"XBOX SHELL";
+    std::wstring Sub = L"SHELL64";
     TextOutW(hdc, Left, Scaled(44, Scale), Sub.c_str(), (int)Sub.length());
 
     SetTextColor(hdc, ShellColor_Muted());
@@ -1242,7 +1242,7 @@ void CXboxShell::DrawTopBar(HDC hdc, const RECT & rc)
     DrawViewButtons(hdc);
 }
 
-void CXboxShell::DrawSidebar(HDC hdc, const RECT & rc)
+void CShell64::DrawSidebar(HDC hdc, const RECT & rc)
 {
     float Scale = ShellScale();
     const wchar_t * Items[Sidebar_Count] = {L"Library", L"Recent"};
@@ -1298,7 +1298,7 @@ void CXboxShell::DrawSidebar(HDC hdc, const RECT & rc)
     SelectObject(hdc, OldFont);
 }
 
-void CXboxShell::DrawContent(HDC hdc, const RECT & rc)
+void CShell64::DrawContent(HDC hdc, const RECT & rc)
 {
     if (m_ViewMode == ShellView_Table)
     {
@@ -1310,7 +1310,7 @@ void CXboxShell::DrawContent(HDC hdc, const RECT & rc)
     }
 }
 
-void CXboxShell::DrawTable(HDC hdc, const RECT & rc)
+void CShell64::DrawTable(HDC hdc, const RECT & rc)
 {
     float Scale = ShellScale();
     RECT Content = ContentRect(rc);
@@ -1435,7 +1435,7 @@ void CXboxShell::DrawTable(HDC hdc, const RECT & rc)
     DrawScrollBar(hdc, rc);
 }
 
-void CXboxShell::DrawTiles(HDC hdc, const RECT & rc)
+void CShell64::DrawTiles(HDC hdc, const RECT & rc)
 {
     float Scale = ShellScale();
     int ClipTop = TopBarHeight();
@@ -1517,7 +1517,7 @@ void CXboxShell::DrawTiles(HDC hdc, const RECT & rc)
     DrawScrollBar(hdc, rc);
 }
 
-RECT CXboxShell::ScrollBarTrack(const RECT & Client) const
+RECT CShell64::ScrollBarTrack(const RECT & Client) const
 {
     float Scale = ShellScale();
     int Width = Scaled(8, Scale);
@@ -1531,7 +1531,7 @@ RECT CXboxShell::ScrollBarTrack(const RECT & Client) const
     return Track;
 }
 
-RECT CXboxShell::ScrollBarThumb(const RECT & Client) const
+RECT CShell64::ScrollBarThumb(const RECT & Client) const
 {
     RECT Thumb = ScrollBarTrack(Client);
     int Max = m_ContentHeight - m_ClientHeight;
@@ -1548,7 +1548,7 @@ RECT CXboxShell::ScrollBarThumb(const RECT & Client) const
     return Thumb;
 }
 
-int CXboxShell::ScrollBarHitTest(int X, int Y, const RECT & Client) const
+int CShell64::ScrollBarHitTest(int X, int Y, const RECT & Client) const
 {
     if (m_ContentHeight - m_ClientHeight <= 0)
     {
@@ -1577,7 +1577,7 @@ int CXboxShell::ScrollBarHitTest(int X, int Y, const RECT & Client) const
     return ScrollHit_Thumb;
 }
 
-void CXboxShell::DrawScrollBar(HDC hdc, const RECT & rc)
+void CShell64::DrawScrollBar(HDC hdc, const RECT & rc)
 {
     if (m_ContentHeight - m_ClientHeight <= 0)
     {
@@ -1590,7 +1590,7 @@ void CXboxShell::DrawScrollBar(HDC hdc, const RECT & rc)
     FillRect(hdc, &Thumb, m_AccentBrush);
 }
 
-void CXboxShell::OnPaint(HDC hdc)
+void CShell64::OnPaint(HDC hdc)
 {
     RECT rc;
     GetClientRect(m_hWnd, &rc);
@@ -1615,7 +1615,7 @@ void CXboxShell::OnPaint(HDC hdc)
     DeleteDC(MemDC);
 }
 
-int CXboxShell::TileAt(int X, int Y) const
+int CShell64::TileAt(int X, int Y) const
 {
     for (size_t i = 0; i < m_Tiles.size(); i++)
     {
@@ -1627,7 +1627,7 @@ int CXboxShell::TileAt(int X, int Y) const
     return -1;
 }
 
-int CXboxShell::RowAt(int X, int Y) const
+int CShell64::RowAt(int X, int Y) const
 {
     for (size_t i = 0; i < m_Rows.size(); i++)
     {
@@ -1639,7 +1639,7 @@ int CXboxShell::RowAt(int X, int Y) const
     return -1;
 }
 
-CXboxShell::SHELL_HIT CXboxShell::HitTest(int X, int Y, const RECT & Client) const
+CShell64::SHELL_HIT CShell64::HitTest(int X, int Y, const RECT & Client) const
 {
     if (!m_SearchText.empty() && PtInRect(&m_SearchClearRect, POINT{X, Y}))
     {
@@ -1679,7 +1679,7 @@ CXboxShell::SHELL_HIT CXboxShell::HitTest(int X, int Y, const RECT & Client) con
     return Item >= 0 ? Hit_Item : Hit_None;
 }
 
-int CXboxShell::SidebarAt(int X, int Y) const
+int CShell64::SidebarAt(int X, int Y) const
 {
     if (X < 0 || X > SidebarWidth())
     {
@@ -1696,7 +1696,7 @@ int CXboxShell::SidebarAt(int X, int Y) const
     return Index >= 0 && Index < Sidebar_Count ? Index : -1;
 }
 
-void CXboxShell::SetViewMode(int View)
+void CShell64::SetViewMode(int View)
 {
     if (View < 0 || View >= ShellView_Count || View == m_ViewMode)
     {
@@ -1714,7 +1714,7 @@ void CXboxShell::SetViewMode(int View)
     }
 }
 
-void CXboxShell::SetSearchFocus(bool Focus)
+void CShell64::SetSearchFocus(bool Focus)
 {
     if (m_SearchFocused == Focus)
     {
@@ -1727,7 +1727,7 @@ void CXboxShell::SetSearchFocus(bool Focus)
     }
 }
 
-void CXboxShell::ClearSearch(void)
+void CShell64::ClearSearch(void)
 {
     m_SearchText.clear();
     m_Caret = 0;
@@ -1739,7 +1739,7 @@ void CXboxShell::ClearSearch(void)
     }
 }
 
-void CXboxShell::SelectCursor(int Index)
+void CShell64::SelectCursor(int Index)
 {
     size_t Count = m_ViewMode == ShellView_Table ? m_Rows.size() : m_Tiles.size();
     if (Count == 0)
@@ -1774,12 +1774,12 @@ void CXboxShell::SelectCursor(int Index)
     }
 }
 
-void CXboxShell::MoveCursor(int Delta)
+void CShell64::MoveCursor(int Delta)
 {
     SelectCursor(m_Cursor + Delta);
 }
 
-void CXboxShell::LaunchSelected(void)
+void CShell64::LaunchSelected(void)
 {
     SetSearchFocus(false);
     if (m_Cursor < 0 || m_Cursor >= (int)m_VisibleRoms.size())
@@ -1789,7 +1789,7 @@ void CXboxShell::LaunchSelected(void)
     m_RomBrowser.LaunchRom(m_VisibleRoms[m_Cursor]);
 }
 
-void CXboxShell::OnChar(WPARAM wParam)
+void CShell64::OnChar(WPARAM wParam)
 {
     if (!m_SearchFocused || wParam < 32)
     {
@@ -1810,7 +1810,7 @@ void CXboxShell::OnChar(WPARAM wParam)
     }
 }
 
-void CXboxShell::OnKeyDown(WPARAM wParam)
+void CShell64::OnKeyDown(WPARAM wParam)
 {
     if (m_SearchFocused)
     {
@@ -1910,7 +1910,7 @@ void CXboxShell::OnKeyDown(WPARAM wParam)
     }
 }
 
-void CXboxShell::OnMouseMove(int X, int Y)
+void CShell64::OnMouseMove(int X, int Y)
 {
     if (m_DraggingThumb)
     {
@@ -1940,7 +1940,7 @@ void CXboxShell::OnMouseMove(int X, int Y)
     }
 }
 
-void CXboxShell::OnMouseDown(int X, int Y, bool DoubleClick)
+void CShell64::OnMouseDown(int X, int Y, bool DoubleClick)
 {
     SetFocus(m_hWnd);
 
@@ -2020,7 +2020,7 @@ void CXboxShell::OnMouseDown(int X, int Y, bool DoubleClick)
     }
 }
 
-void CXboxShell::OnMouseUp(void)
+void CShell64::OnMouseUp(void)
 {
     if (!m_DraggingThumb)
     {
@@ -2034,13 +2034,13 @@ void CXboxShell::OnMouseUp(void)
     InvalidateRect(m_hWnd, nullptr, TRUE);
 }
 
-void CXboxShell::OnMouseWheel(int Delta)
+void CShell64::OnMouseWheel(int Delta)
 {
     int Step = Scaled(90, ShellScale());
     ScrollTo(m_ScrollY - (Delta / 120) * Step);
 }
 
-void CXboxShell::OnTimer(void)
+void CShell64::OnTimer(void)
 {
     if (m_XInputGetState == nullptr || !IsWindowVisible(m_hWnd))
     {
@@ -2097,7 +2097,7 @@ void CXboxShell::OnTimer(void)
     }
 }
 
-std::string CXboxShell::CoversDirectory(void) const
+std::string CShell64::CoversDirectory(void) const
 {
     CPath CoversPath(g_Settings->LoadStringVal(SupportFile_SettingsDirectory).c_str());
     CoversPath.AppendDirectory("Covers");
@@ -2109,7 +2109,7 @@ std::string CXboxShell::CoversDirectory(void) const
     return CoversDir;
 }
 
-void CXboxShell::BuildCoverIndex(void)
+void CShell64::BuildCoverIndex(void)
 {
     m_CoverFiles.clear();
     m_CoverIndexBuilt = true;
@@ -2142,7 +2142,7 @@ void CXboxShell::BuildCoverIndex(void)
     FindClose(Find);
 }
 
-HBITMAP CXboxShell::LoadCover(const CRomList::ROM_INFO * Info)
+HBITMAP CShell64::LoadCover(const CRomList::ROM_INFO * Info)
 {
     if (Info == nullptr)
     {
@@ -2304,7 +2304,7 @@ HBITMAP CXboxShell::LoadCover(const CRomList::ROM_INFO * Info)
     return Bitmap;
 }
 
-void CXboxShell::ReleaseCovers(void)
+void CShell64::ReleaseCovers(void)
 {
     for (COVER_MAP::iterator itr = m_Covers.begin(); itr != m_Covers.end(); itr++)
     {
@@ -2316,16 +2316,16 @@ void CXboxShell::ReleaseCovers(void)
     m_Covers.clear();
 }
 
-LRESULT CALLBACK CXboxShell::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+LRESULT CALLBACK CShell64::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
-    CXboxShell * Shell = (CXboxShell *)GetWindowLongPtr(hWnd, GWLP_USERDATA);
+    CShell64 * Shell = (CShell64 *)GetWindowLongPtr(hWnd, GWLP_USERDATA);
 
     switch (uMsg)
     {
     case WM_CREATE:
     {
         LPCREATESTRUCT CreateStruct = (LPCREATESTRUCT)lParam;
-        Shell = (CXboxShell *)CreateStruct->lpCreateParams;
+        Shell = (CShell64 *)CreateStruct->lpCreateParams;
         SetWindowLongPtr(hWnd, GWLP_USERDATA, (LONG_PTR)Shell);
         return 0;
     }

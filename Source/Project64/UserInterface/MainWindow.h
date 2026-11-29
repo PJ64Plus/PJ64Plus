@@ -15,7 +15,7 @@ class CControl_Plugin; // Controller needs hwnd to see if it is the focused wind
 class CBaseMenu;       // Menu for the GUI
 class CN64System;
 class CriticalSection;
-class CXboxShell;
+class CShell64;
 
 enum
 {
@@ -137,7 +137,7 @@ private:
 
     HWND m_hMainWindow, m_hStatusWnd;
     DWORD m_ThreadId;
-    CXboxShell * m_XboxShell;
+    CShell64 * m_Shell64;
     HBRUSH m_MenuBrush;
     std::vector<wchar_t *> m_MenuLabels;
     CCheatsUI m_CheatsUI;

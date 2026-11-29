@@ -127,7 +127,7 @@
     <ClCompile Include="UserInterface\MenuShortCuts.cpp" />
     <ClCompile Include="UserInterface\Notification.cpp" />
     <ClCompile Include="UserInterface\RomBrowser.cpp" />
-    <ClCompile Include="UserInterface\XboxShell.cpp" />
+    <ClCompile Include="UserInterface\Shell64.cpp" />
     <ClCompile Include="UserInterface\RomInformation.cpp" />
     <ClCompile Include="UserInterface\SettingsConfig.cpp" />
     <ClCompile Include="UserInterface\Settings\SettingsPage-AdvancedOptions.cpp" />
@@ -208,7 +208,7 @@
     <ClInclude Include="UserInterface\Notification.h" />
     <ClInclude Include="UserInterface\resource.h" />
     <ClInclude Include="UserInterface\RomBrowser.h" />
-    <ClInclude Include="UserInterface\XboxShell.h" />
+    <ClInclude Include="UserInterface\Shell64.h" />
     <ClInclude Include="UserInterface\RomInformation.h" />
     <ClInclude Include="UserInterface\SettingsConfig.h" />
     <ClInclude Include="UserInterface\Settings\SettingsPage-AdvancedOptions.h" />

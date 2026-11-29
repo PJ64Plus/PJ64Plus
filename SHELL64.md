@@ -1,7 +1,7 @@
-# Xbox Shell
+# Shell64
 
-De Xbox-achtige shell is nu de enige ROM-browser in Project64. De oude
-`SysListView32`-lijst, de classic-weergave en alle schakelaars zijn verwijderd.
+Shell64 is de enige ROM-browser in Project64. De oude `SysListView32`-lijst,
+de classic-weergave en alle schakelaars zijn verwijderd.
 
 ## Gedrag
 
@@ -13,7 +13,7 @@ De Xbox-achtige shell is nu de enige ROM-browser in Project64. De oude
 ## Weergaven
 
 - **Tabel**: platte tabel met kolommen voor titel, ID, status, genre, spelers en bestandsnaam.
-- **Grid**: de huidige tegels met covers.
+- **Grid**: de tegels met covers.
 - Schakelen kan met de `Tabel` / `Grid`-knoppen in de topbar, met `Tab` of met `Y` op de gamepad.
 - Beide weergaven gebruiken dezelfde gefilterde ROM-lijst en dezelfde selectie.
 
@@ -52,4 +52,5 @@ originalen staan in `Config\Covers\_original`. Zie ook `Config\Covers\README.txt
 ## Revertpunt
 
 Revertpunt vóór de GUI-wijzigingen: tag `pre-xbox-shell` / commit `06eb2af7f`.
+De tagnaam is historisch en blijft ongewijzigd; de huidige naam is Shell64.
 Een kopie van de source vóór de themawijzigingen staat in `D:\AI\projects\project64_source`.

@@ -7,13 +7,13 @@
 
 #include "RomBrowser.h"
 
-typedef DWORD(WINAPI * XBOXSHELL_XINPUTGETSTATE)(DWORD, void *);
+typedef DWORD(WINAPI * SHELL64_XINPUTGETSTATE)(DWORD, void *);
 
-class CXboxShell
+class CShell64
 {
 public:
-    CXboxShell(CRomBrowser & RomBrowser, HWND Parent);
-    ~CXboxShell(void);
+    CShell64(CRomBrowser & RomBrowser, HWND Parent);
+    ~CShell64(void);
 
     bool Create(void);
     void Destroy(void);
@@ -185,7 +185,7 @@ private:
     COVER_INDEX m_CoverFiles;
     bool m_CoverIndexBuilt;
     HMODULE m_XInputModule;
-    XBOXSHELL_XINPUTGETSTATE m_XInputGetState;
+    SHELL64_XINPUTGETSTATE m_XInputGetState;
     WORD m_PrevButtons;
     UINT_PTR m_PollTimer;
     HFONT m_TitleFont;
