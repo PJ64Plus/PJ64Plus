@@ -85,6 +85,37 @@ int Scaled(float Value, float Scale)
     return (int)(Value * Scale + 0.5f);
 }
 
+RECT FitRectKeepAspect(const RECT & Target, int ImageWidth, int ImageHeight)
+{
+    RECT Fitted = Target;
+    if (ImageWidth <= 0 || ImageHeight <= 0)
+    {
+        return Fitted;
+    }
+
+    int TargetWidth = Target.right - Target.left;
+    int TargetHeight = Target.bottom - Target.top;
+    float ScaleX = (float)TargetWidth / (float)ImageWidth;
+    float ScaleY = (float)TargetHeight / (float)ImageHeight;
+    float Scale = ScaleX < ScaleY ? ScaleX : ScaleY;
+    int Width = (int)((float)ImageWidth * Scale + 0.5f);
+    int Height = (int)((float)ImageHeight * Scale + 0.5f);
+    if (Width < 1)
+    {
+        Width = 1;
+    }
+    if (Height < 1)
+    {
+        Height = 1;
+    }
+
+    Fitted.left = Target.left + (TargetWidth - Width) / 2;
+    Fitted.top = Target.top + (TargetHeight - Height) / 2;
+    Fitted.right = Fitted.left + Width;
+    Fitted.bottom = Fitted.top + Height;
+    return Fitted;
+}
+
 struct FONT_FACE_CHECK
 {
     const wchar_t * Face;
@@ -896,20 +927,23 @@ void CXboxShell::DrawTiles(HDC hdc, const RECT & rc)
 
         const CRomList::ROM_INFO * Info = m_RomBrowser.RomInfo(Tile.RomIndex);
         HBITMAP CoverBitmap = Info == nullptr ? nullptr : LoadCover(Info);
+        FillRect(hdc, &Cover, m_WellBrush);
         if (CoverBitmap != nullptr)
         {
+            BITMAP bm;
+            memset(&bm, 0, sizeof(bm));
+            GetObject(CoverBitmap, sizeof(bm), &bm);
+            RECT Fitted = FitRectKeepAspect(Cover, bm.bmWidth, bm.bmHeight);
+
             HDC MemDC = CreateCompatibleDC(hdc);
             HGDIOBJ OldBitmap = SelectObject(MemDC, CoverBitmap);
-            BITMAP bm;
-            GetObject(CoverBitmap, sizeof(bm), &bm);
-            StretchBlt(hdc, Cover.left, Cover.top, Cover.right - Cover.left, Cover.bottom - Cover.top,
+            StretchBlt(hdc, Fitted.left, Fitted.top, Fitted.right - Fitted.left, Fitted.bottom - Fitted.top,
                        MemDC, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY);
             SelectObject(MemDC, OldBitmap);
             DeleteDC(MemDC);
         }
         else
         {
-            FillRect(hdc, &Cover, m_WellBrush);
             std::wstring Letter = Tile.Title.substr(0, 1);
             HGDIOBJ OldFont = SelectObject(hdc, m_TitleFont);
             SetTextColor(hdc, ShellColor_Muted());
@@ -1461,13 +1495,21 @@ HBITMAP CXboxShell::LoadCover(const CRomList::ROM_INFO * Info)
         return nullptr;
     }
 
+    // Many cover packs store transparent pixels with arbitrary RGB values
+    // (often green). Blend onto the shell surface instead of forcing alpha
+    // to 255, otherwise those pixels show up as solid green.
+    const uint8_t BackR = 0x13;
+    const uint8_t BackG = 0x15;
+    const uint8_t BackB = 0x18;
+
     uint8_t * Dst = (uint8_t *)Bits;
     for (size_t i = 0; i < Width * Height; i++)
     {
         const uint8_t * Src = &Rgba[i * 4];
-        Dst[i * 4 + 0] = Src[2];
-        Dst[i * 4 + 1] = Src[1];
-        Dst[i * 4 + 2] = Src[0];
+        uint8_t Alpha = Src[3];
+        Dst[i * 4 + 0] = (uint8_t)((Src[2] * Alpha + BackB * (255 - Alpha)) / 255);
+        Dst[i * 4 + 1] = (uint8_t)((Src[1] * Alpha + BackG * (255 - Alpha)) / 255);
+        Dst[i * 4 + 2] = (uint8_t)((Src[0] * Alpha + BackR * (255 - Alpha)) / 255);
         Dst[i * 4 + 3] = 255;
     }
 
