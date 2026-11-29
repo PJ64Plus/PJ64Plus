@@ -7,6 +7,10 @@
 #include "RomBrowser.h"
 #include "XboxShell.h"
 #include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <cstring>
+#include <cwchar>
 #include <fstream>
 
 namespace
@@ -18,7 +22,10 @@ const DWORD XINPUT_GAMEPAD_DPAD_DOWN = 0x0002;
 const DWORD XINPUT_GAMEPAD_DPAD_LEFT = 0x0004;
 const DWORD XINPUT_GAMEPAD_DPAD_RIGHT = 0x0008;
 const DWORD XINPUT_GAMEPAD_START = 0x0010;
-const DWORD XINPUT_GAMEPAD_A = 0x0040;
+const DWORD XINPUT_GAMEPAD_BACK = 0x0020;
+const DWORD XINPUT_GAMEPAD_A = 0x1000;
+const DWORD XINPUT_GAMEPAD_B = 0x2000;
+const DWORD XINPUT_GAMEPAD_Y = 0x8000;
 
 struct XINPUT_STATE_LEAN
 {
@@ -78,6 +85,66 @@ int Scaled(float Value, float Scale)
     return (int)(Value * Scale + 0.5f);
 }
 
+struct FONT_FACE_CHECK
+{
+    const wchar_t * Face;
+    bool Found;
+};
+
+int CALLBACK EnumThemeFontFace(const LOGFONTW * LogFont, const TEXTMETRICW *, DWORD, LPARAM Param)
+{
+    FONT_FACE_CHECK * Check = (FONT_FACE_CHECK *)Param;
+    if (LogFont != nullptr && _wcsicmp(LogFont->lfFaceName, Check->Face) == 0)
+    {
+        Check->Found = true;
+        return 0;
+    }
+    return 1;
+}
+
+bool FontFaceAvailable(const wchar_t * Face)
+{
+    FONT_FACE_CHECK Check;
+    Check.Face = Face;
+    Check.Found = false;
+
+    LOGFONTW LogFont;
+    memset(&LogFont, 0, sizeof(LogFont));
+    wcscpy_s(LogFont.lfFaceName, LF_FACESIZE, Face);
+
+    HDC hdc = GetDC(nullptr);
+    if (hdc != nullptr)
+    {
+        EnumFontFamiliesExW(hdc, &LogFont, EnumThemeFontFace, (LPARAM)&Check, 0);
+        ReleaseDC(nullptr, hdc);
+    }
+    return Check.Found;
+}
+
+HFONT CreateThemeFont(int Height, int Weight)
+{
+    const wchar_t * Face = L"Segoe UI";
+    if (Weight >= FW_SEMIBOLD)
+    {
+        if (FontFaceAvailable(L"Segoe UI Variable Text Semibold"))
+        {
+            Face = L"Segoe UI Variable Text Semibold";
+        }
+        else if (FontFaceAvailable(L"Segoe UI Semibold"))
+        {
+            Face = L"Segoe UI Semibold";
+        }
+    }
+    else if (FontFaceAvailable(L"Segoe UI Variable Text"))
+    {
+        Face = L"Segoe UI Variable Text";
+    }
+
+    return CreateFontW(-Height, 0, 0, 0, Weight, FALSE, FALSE, FALSE,
+                       DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                       CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, Face);
+}
+
 template <typename T>
 T ShellMin(T a, T b)
 {
@@ -107,6 +174,170 @@ std::wstring SanitizeId(const std::string & Value)
     }
     return Result;
 }
+
+std::string NormalizeCoverName(const std::string & Value)
+{
+    std::string Name = Value;
+    size_t Dot = Name.find_last_of('.');
+    if (Dot != std::string::npos)
+    {
+        Name.erase(Dot);
+    }
+
+    std::string Normalized;
+    int Depth = 0;
+    for (size_t i = 0; i < Name.length(); i++)
+    {
+        unsigned char c = (unsigned char)Name[i];
+        if (c == '(' || c == '[' || c == '{')
+        {
+            Depth++;
+            continue;
+        }
+        if (c == ')' || c == ']' || c == '}')
+        {
+            if (Depth > 0)
+            {
+                Depth--;
+            }
+            continue;
+        }
+        if (Depth > 0)
+        {
+            continue;
+        }
+        Normalized.push_back(std::isalnum(c) ? (char)std::tolower(c) : ' ');
+    }
+
+    std::string Collapsed;
+    for (size_t i = 0; i < Normalized.length(); i++)
+    {
+        if (Normalized[i] != ' ' || (Collapsed.length() > 0 && Collapsed[Collapsed.length() - 1] != ' '))
+        {
+            Collapsed.push_back(Normalized[i]);
+        }
+    }
+    while (!Collapsed.empty() && Collapsed[0] == ' ')
+    {
+        Collapsed.erase(0, 1);
+    }
+    while (!Collapsed.empty() && Collapsed[Collapsed.length() - 1] == ' ')
+    {
+        Collapsed.erase(Collapsed.length() - 1);
+    }
+
+    const char * LeadingThe = "the ";
+    if (Collapsed.compare(0, strlen(LeadingThe), LeadingThe) == 0)
+    {
+        Collapsed.erase(0, strlen(LeadingThe));
+    }
+    const char * TrailingThe = " the";
+    if (Collapsed.length() >= strlen(TrailingThe) &&
+        Collapsed.compare(Collapsed.length() - strlen(TrailingThe), strlen(TrailingThe), TrailingThe) == 0)
+    {
+        Collapsed.erase(Collapsed.length() - strlen(TrailingThe));
+    }
+    return Collapsed;
+}
+
+void AddCoverKey(std::vector<std::string> & Keys, const std::string & Key)
+{
+    if (Key.empty())
+    {
+        return;
+    }
+    for (size_t i = 0; i < Keys.size(); i++)
+    {
+        if (Keys[i] == Key)
+        {
+            return;
+        }
+    }
+    Keys.push_back(Key);
+}
+
+std::vector<std::string> CoverNameKeys(const std::string & Value)
+{
+    std::vector<std::string> Keys;
+    std::string Primary = NormalizeCoverName(Value);
+    AddCoverKey(Keys, Primary);
+
+    // ROM names often start with a release number ("007 - GoldenEye"), while
+    // cover packs usually do not. Keep the primary key first so exact matches
+    // always win over the looser aliases.
+    size_t Space = Primary.find(' ');
+    std::string WithoutNumber = Primary;
+    if (Space != std::string::npos)
+    {
+        bool AllDigits = true;
+        for (size_t i = 0; i < Space; i++)
+        {
+            if (!std::isdigit((unsigned char)Primary[i]))
+            {
+                AllDigits = false;
+                break;
+            }
+        }
+        if (AllDigits)
+        {
+            WithoutNumber = Primary.substr(Space + 1);
+        }
+    }
+    AddCoverKey(Keys, WithoutNumber);
+
+    const char * LeadingThe = "the ";
+    if (WithoutNumber.compare(0, strlen(LeadingThe), LeadingThe) == 0)
+    {
+        AddCoverKey(Keys, WithoutNumber.substr(strlen(LeadingThe)));
+    }
+    return Keys;
+}
+
+std::string SortedCoverKey(const std::string & Value)
+{
+    std::vector<std::string> Words;
+    size_t Start = 0;
+    for (size_t i = 0; i <= Value.length(); i++)
+    {
+        if (i == Value.length() || Value[i] == ' ')
+        {
+            if (i > Start)
+            {
+                Words.push_back(Value.substr(Start, i - Start));
+            }
+            Start = i + 1;
+        }
+    }
+    std::sort(Words.begin(), Words.end());
+
+    std::string Sorted;
+    for (size_t i = 0; i < Words.size(); i++)
+    {
+        if (!Sorted.empty())
+        {
+            Sorted += ' ';
+        }
+        Sorted += Words[i];
+    }
+    return Sorted;
+}
+
+void AddCoverIndexKeys(std::map<std::string, std::string> & Index, const std::string & FileName, const std::string & Stem)
+{
+    std::vector<std::string> Keys = CoverNameKeys(Stem);
+    for (size_t i = 0; i < Keys.size(); i++)
+    {
+        if (Index.find(Keys[i]) == Index.end())
+        {
+            Index.insert(std::map<std::string, std::string>::value_type(Keys[i], FileName));
+        }
+        std::string Sorted = SortedCoverKey(Keys[i]);
+        if (!Sorted.empty() && Sorted != Keys[i] && Index.find(Sorted) == Index.end())
+        {
+            Index.insert(std::map<std::string, std::string>::value_type(Sorted, FileName));
+        }
+    }
+}
 } // namespace
 
 CXboxShell::CXboxShell(CRomBrowser & RomBrowser, HWND Parent) :
@@ -121,6 +352,10 @@ CXboxShell::CXboxShell(CRomBrowser & RomBrowser, HWND Parent) :
     m_ContentHeight(0),
     m_ClientWidth(0),
     m_ClientHeight(0),
+    m_DraggingThumb(false),
+    m_DragStartY(0),
+    m_DragStartScroll(0),
+    m_CoverIndexBuilt(false),
     m_XInputModule(nullptr),
     m_XInputGetState(nullptr),
     m_PrevButtons(0),
@@ -139,15 +374,9 @@ CXboxShell::CXboxShell(CRomBrowser & RomBrowser, HWND Parent) :
 {
     float Scale = ShellScale();
 
-    m_TitleFont = CreateFontW(-Scaled(22, Scale), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
-                              DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
-                              CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
-    m_UiFont = CreateFontW(-Scaled(14, Scale), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-                           DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
-                           CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
-    m_SmallFont = CreateFontW(-Scaled(11, Scale), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-                              DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
-                              CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
+    m_TitleFont = CreateThemeFont(Scaled(20, Scale), FW_SEMIBOLD);
+    m_UiFont = CreateThemeFont(Scaled(13, Scale), FW_NORMAL);
+    m_SmallFont = CreateThemeFont(Scaled(11, Scale), FW_NORMAL);
 }
 
 CXboxShell::~CXboxShell(void)
@@ -318,6 +547,10 @@ void CXboxShell::Show(bool ShowWindowFlag)
 
 void CXboxShell::Refresh(void)
 {
+    // Drop cached cover lookups so covers added while the shell was hidden
+    // are picked up on the next refresh.
+    m_CoverIndexBuilt = false;
+    ReleaseCovers();
     BuildTiles();
     if (m_hWnd != nullptr)
     {
@@ -401,7 +634,7 @@ void CXboxShell::BuildTiles(void)
     int TileWidth = Scaled(210, Scale);
     int TileHeight = Scaled(250, Scale);
     int Gap = Scaled(18, Scale);
-    int Columns = TileColumns();
+    int Columns = ShellMax(1, TileColumns());
 
     std::vector<std::string> RecentFiles;
     if (m_RecentOnly)
@@ -417,6 +650,7 @@ void CXboxShell::BuildTiles(void)
         }
     }
 
+    std::vector<size_t> Visible;
     size_t RomCount = m_RomBrowser.RomInfoCount();
     for (size_t i = 0; i < RomCount; i++)
     {
@@ -442,16 +676,32 @@ void CXboxShell::BuildTiles(void)
                 continue;
             }
         }
+        Visible.push_back(i);
+    }
+
+    int Rows = (int)((Visible.size() + (size_t)(Columns - 1)) / (size_t)Columns);
+    m_ContentHeight = Rows <= 0 ? m_ClientHeight : Top + Margin + Rows * (TileHeight + Gap) + Margin;
+    m_ContentHeight = ShellMax(m_ContentHeight, m_ClientHeight);
+    int MaxScroll = m_ContentHeight - m_ClientHeight;
+    m_ScrollY = ShellMax(0, ShellMin(m_ScrollY, MaxScroll));
+
+    for (size_t Index = 0; Index < Visible.size(); Index++)
+    {
+        const CRomList::ROM_INFO * Info = m_RomBrowser.RomInfo(Visible[Index]);
+        if (Info == nullptr)
+        {
+            continue;
+        }
 
         SHELL_TILE Tile;
         memset(&Tile, 0, sizeof(Tile));
-        int Column = (int)(m_Tiles.size() % (size_t)Columns);
-        int Row = (int)(m_Tiles.size() / (size_t)Columns);
+        int Column = (int)(Index % (size_t)Columns);
+        int Row = (int)(Index / (size_t)Columns);
         Tile.Rect.left = SidebarWidth() + Margin + Column * (TileWidth + Gap);
         Tile.Rect.top = Top + Margin + Row * (TileHeight + Gap) - m_ScrollY;
         Tile.Rect.right = Tile.Rect.left + TileWidth;
         Tile.Rect.bottom = Tile.Rect.top + TileHeight;
-        Tile.RomIndex = (int)i;
+        Tile.RomIndex = (int)Visible[Index];
 
         const char * GoodName = Info->GoodName;
         if (GoodName == nullptr || GoodName[0] == 0 || strcmp(GoodName, "#340#") == 0)
@@ -485,17 +735,10 @@ void CXboxShell::BuildTiles(void)
         m_Tiles.push_back(Tile);
     }
 
-    int Rows = (int)((m_Tiles.size() + (size_t)(Columns - 1)) / (size_t)Columns);
-    m_ContentHeight = Rows <= 0 ? m_ClientHeight : Top + Margin + Rows * (TileHeight + Gap) + Margin;
-    if (m_ContentHeight < m_ClientHeight)
-    {
-        m_ContentHeight = m_ClientHeight;
-    }
     if (m_SelectedTile >= (int)m_Tiles.size())
     {
         m_SelectedTile = m_Tiles.empty() ? 0 : (int)m_Tiles.size() - 1;
     }
-    ScrollTo(m_ScrollY);
 }
 
 void CXboxShell::DrawBackground(HDC hdc, const RECT & rc)
@@ -652,7 +895,7 @@ void CXboxShell::DrawTiles(HDC hdc, const RECT & rc)
         Cover.bottom = Cover.top + CoverHeight;
 
         const CRomList::ROM_INFO * Info = m_RomBrowser.RomInfo(Tile.RomIndex);
-        HBITMAP CoverBitmap = Info == nullptr ? nullptr : LoadCover(Info->szFullFileName, Info->CartID);
+        HBITMAP CoverBitmap = Info == nullptr ? nullptr : LoadCover(Info);
         if (CoverBitmap != nullptr)
         {
             HDC MemDC = CreateCompatibleDC(hdc);
@@ -699,32 +942,76 @@ void CXboxShell::DrawTiles(HDC hdc, const RECT & rc)
     DrawScrollBar(hdc, rc);
 }
 
+RECT CXboxShell::ScrollBarTrack(const RECT & Client) const
+{
+    float Scale = ShellScale();
+    int Width = Scaled(8, Scale);
+    int Margin = Scaled(4, Scale);
+
+    RECT Track;
+    Track.left = Client.right - Width - Margin;
+    Track.top = TopBarHeight() + Scaled(8, Scale);
+    Track.right = Track.left + Width;
+    Track.bottom = Client.bottom - Scaled(8, Scale);
+    return Track;
+}
+
+RECT CXboxShell::ScrollBarThumb(const RECT & Client) const
+{
+    RECT Thumb = ScrollBarTrack(Client);
+    int Max = m_ContentHeight - m_ClientHeight;
+    int TrackHeight = Thumb.bottom - Thumb.top;
+    float Scale = ShellScale();
+    int ThumbHeight = ShellMax(Scaled(40, Scale), TrackHeight * m_ClientHeight / ShellMax(1, m_ContentHeight));
+    int Pos = Thumb.top;
+    if (Max > 0 && TrackHeight > ThumbHeight)
+    {
+        Pos += (TrackHeight - ThumbHeight) * m_ScrollY / Max;
+    }
+    Thumb.top = Pos;
+    Thumb.bottom = Pos + ThumbHeight;
+    return Thumb;
+}
+
+int CXboxShell::ScrollBarHitTest(int X, int Y, const RECT & Client) const
+{
+    if (m_ContentHeight - m_ClientHeight <= 0)
+    {
+        return ScrollHit_None;
+    }
+
+    int Slop = Scaled(6, ShellScale());
+    RECT Track = ScrollBarTrack(Client);
+    RECT Hit = Track;
+    Hit.left -= Slop;
+    Hit.right += Slop;
+    if (!PtInRect(&Hit, POINT{X, Y}))
+    {
+        return ScrollHit_None;
+    }
+
+    RECT Thumb = ScrollBarThumb(Client);
+    if (Y < Thumb.top)
+    {
+        return ScrollHit_Above;
+    }
+    if (Y >= Thumb.bottom)
+    {
+        return ScrollHit_Below;
+    }
+    return ScrollHit_Thumb;
+}
+
 void CXboxShell::DrawScrollBar(HDC hdc, const RECT & rc)
 {
-    int Max = m_ContentHeight - m_ClientHeight;
-    if (Max <= 0)
+    if (m_ContentHeight - m_ClientHeight <= 0)
     {
         return;
     }
 
-    float Scale = ShellScale();
-    int Width = Scaled(8, Scale);
-    int TrackTop = TopBarHeight() + Scaled(8, Scale);
-    int TrackBottom = rc.bottom - Scaled(8, Scale);
-    int TrackHeight = TrackBottom - TrackTop;
-    int ThumbHeight = ShellMax(Scaled(40, Scale), TrackHeight * m_ClientHeight / m_ContentHeight);
-    int Pos = TrackTop + (TrackHeight - ThumbHeight) * m_ScrollY / Max;
-
-    RECT Track;
-    Track.left = rc.right - Width - Scaled(4, Scale);
-    Track.top = TrackTop;
-    Track.right = Track.left + Width;
-    Track.bottom = TrackBottom;
+    RECT Track = ScrollBarTrack(rc);
+    RECT Thumb = ScrollBarThumb(rc);
     FillRect(hdc, &Track, m_WellBrush);
-
-    RECT Thumb = Track;
-    Thumb.top = Pos;
-    Thumb.bottom = Pos + ThumbHeight;
     FillRect(hdc, &Thumb, m_AccentBrush);
 }
 
@@ -864,6 +1151,21 @@ void CXboxShell::OnKeyDown(WPARAM wParam)
 
 void CXboxShell::OnMouseMove(int X, int Y)
 {
+    if (m_DraggingThumb)
+    {
+        RECT Client;
+        GetClientRect(m_hWnd, &Client);
+        RECT Track = ScrollBarTrack(Client);
+        RECT Thumb = ScrollBarThumb(Client);
+        int Travel = (Track.bottom - Track.top) - (Thumb.bottom - Thumb.top);
+        int Max = m_ContentHeight - m_ClientHeight;
+        if (Travel > 0 && Max > 0)
+        {
+            ScrollTo(m_DragStartScroll + (Y - m_DragStartY) * Max / Travel);
+        }
+        return;
+    }
+
     int Tile = TileAt(X, Y);
     int SidebarItem = Tile < 0 ? SidebarAt(X, Y) : -1;
     if (Tile != m_HoverTile || SidebarItem != m_HoverSidebar)
@@ -876,6 +1178,28 @@ void CXboxShell::OnMouseMove(int X, int Y)
 
 void CXboxShell::OnMouseDown(int X, int Y, bool DoubleClick)
 {
+    SetFocus(m_hWnd);
+
+    RECT Client;
+    GetClientRect(m_hWnd, &Client);
+    int ScrollHit = ScrollBarHitTest(X, Y, Client);
+    if (ScrollHit != ScrollHit_None)
+    {
+        if (ScrollHit == ScrollHit_Thumb)
+        {
+            m_DraggingThumb = true;
+            m_DragStartY = Y;
+            m_DragStartScroll = m_ScrollY;
+            SetCapture(m_hWnd);
+        }
+        else
+        {
+            int Page = ShellMax(1, m_ClientHeight - TopBarHeight());
+            ScrollTo(m_ScrollY + (ScrollHit == ScrollHit_Above ? -Page : Page));
+        }
+        return;
+    }
+
     int SidebarItem = SidebarAt(X, Y);
     if (SidebarItem >= 0)
     {
@@ -883,7 +1207,7 @@ void CXboxShell::OnMouseDown(int X, int Y, bool DoubleClick)
         m_SelectedTile = 0;
         m_ScrollY = 0;
         BuildTiles();
-        SetFocus(m_hWnd);
+        InvalidateRect(m_hWnd, nullptr, TRUE);
         return;
     }
 
@@ -891,12 +1215,25 @@ void CXboxShell::OnMouseDown(int X, int Y, bool DoubleClick)
     if (Tile >= 0)
     {
         SelectTile(Tile);
-        SetFocus(m_hWnd);
         if (DoubleClick)
         {
             LaunchSelected();
         }
     }
+}
+
+void CXboxShell::OnMouseUp(void)
+{
+    if (!m_DraggingThumb)
+    {
+        return;
+    }
+    m_DraggingThumb = false;
+    if (GetCapture() == m_hWnd)
+    {
+        ReleaseCapture();
+    }
+    InvalidateRect(m_hWnd, nullptr, TRUE);
 }
 
 void CXboxShell::OnMouseWheel(int Delta)
@@ -945,13 +1282,59 @@ void CXboxShell::OnTimer(void)
     }
 }
 
-HBITMAP CXboxShell::LoadCover(const char * FullFileName, const char * CartID)
+std::string CXboxShell::CoversDirectory(void) const
 {
-    if (FullFileName == nullptr)
+    CPath CoversPath(g_Settings->LoadStringVal(SupportFile_SettingsDirectory).c_str());
+    CoversPath.AppendDirectory("Covers");
+    std::string CoversDir = CoversPath;
+    if (!CoversDir.empty() && CoversDir[CoversDir.length() - 1] != '\\')
+    {
+        CoversDir += '\\';
+    }
+    return CoversDir;
+}
+
+void CXboxShell::BuildCoverIndex(void)
+{
+    m_CoverFiles.clear();
+    m_CoverIndexBuilt = true;
+
+    std::string CoversDir = CoversDirectory();
+    WIN32_FIND_DATAA FindData;
+    memset(&FindData, 0, sizeof(FindData));
+    HANDLE Find = FindFirstFileA((CoversDir + "*.png").c_str(), &FindData);
+    if (Find == INVALID_HANDLE_VALUE)
+    {
+        return;
+    }
+
+    do
+    {
+        if ((FindData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
+        {
+            continue;
+        }
+        std::string FileName = FindData.cFileName;
+        std::string Stem = FileName;
+        size_t Dot = Stem.find_last_of('.');
+        if (Dot != std::string::npos)
+        {
+            Stem.erase(Dot);
+        }
+        AddCoverIndexKeys(m_CoverFiles, FileName, Stem);
+    } while (FindNextFileA(Find, &FindData) != 0);
+
+    FindClose(Find);
+}
+
+HBITMAP CXboxShell::LoadCover(const CRomList::ROM_INFO * Info)
+{
+    if (Info == nullptr)
     {
         return nullptr;
     }
 
+    std::string FullFileName = Info->szFullFileName != nullptr ? Info->szFullFileName : "";
     std::string Base = FullFileName;
     size_t Slash = Base.find_last_of("\\/");
     if (Slash != std::string::npos)
@@ -961,30 +1344,68 @@ HBITMAP CXboxShell::LoadCover(const char * FullFileName, const char * CartID)
     size_t Dot = Base.find_last_of('.');
     if (Dot != std::string::npos)
     {
-        Base = Base.substr(0, Dot);
+        Base.erase(Dot);
     }
 
-    std::string Id = (CartID != nullptr && CartID[0] != 0) ? CartID : Base;
-    std::string Key = Id.empty() ? Base : Id;
-    COVER_MAP::iterator Cached = m_Covers.find(Key);
+    std::string CacheKey = (Info->CartID[0] != 0) ? Info->CartID : Base;
+    if (CacheKey.empty())
+    {
+        CacheKey = Base;
+    }
+    if (CacheKey.empty())
+    {
+        return nullptr;
+    }
+
+    COVER_MAP::iterator Cached = m_Covers.find(CacheKey);
     if (Cached != m_Covers.end())
     {
         return Cached->second;
     }
-
-    CPath CoversPath(g_Settings->LoadStringVal(SupportFile_SettingsDirectory).c_str());
-    CoversPath.AppendDirectory("Covers");
-    std::string CoversDir = CoversPath;
-    if (!CoversDir.empty() && CoversDir[CoversDir.length() - 1] != '\\')
+    if (!m_CoverIndexBuilt)
     {
-        CoversDir += '\\';
+        BuildCoverIndex();
     }
 
-    std::vector<std::string> Candidates;
-    Candidates.push_back(CoversDir + stdstr_f("%s.png", Key.c_str()));
-    if (!Base.empty() && _stricmp(Base.c_str(), Key.c_str()) != 0)
+    std::vector<std::string> Keys;
+    AddCoverKey(Keys, Info->CartID);
+    AddCoverKey(Keys, Base);
+    const char * GoodName = Info->GoodName;
+    if (GoodName == nullptr || GoodName[0] == 0 || strcmp(GoodName, "#340#") == 0)
     {
-        Candidates.push_back(CoversDir + stdstr_f("%s.png", Base.c_str()));
+        GoodName = Info->FileName;
+    }
+    AddCoverKey(Keys, GoodName != nullptr ? GoodName : "");
+    AddCoverKey(Keys, Info->Name);
+    AddCoverKey(Keys, Info->InternalName);
+    AddCoverKey(Keys, Info->FileName);
+
+    std::string CoversDir = CoversDirectory();
+    std::vector<std::string> Candidates;
+    for (size_t i = 0; i < Keys.size(); i++)
+    {
+        if (!Keys[i].empty())
+        {
+            Candidates.push_back(CoversDir + Keys[i] + ".png");
+        }
+
+        std::vector<std::string> CoverKeys = CoverNameKeys(Keys[i]);
+        for (size_t k = 0; k < CoverKeys.size(); k++)
+        {
+            COVER_INDEX::iterator Found = m_CoverFiles.find(CoverKeys[k]);
+            if (Found != m_CoverFiles.end())
+            {
+                Candidates.push_back(CoversDir + Found->second);
+                break;
+            }
+            std::string Sorted = SortedCoverKey(CoverKeys[k]);
+            Found = m_CoverFiles.find(Sorted);
+            if (Found != m_CoverFiles.end())
+            {
+                Candidates.push_back(CoversDir + Found->second);
+                break;
+            }
+        }
     }
 
     std::vector<uint8_t> FileData;
@@ -1008,7 +1429,7 @@ HBITMAP CXboxShell::LoadCover(const char * FullFileName, const char * CartID)
 
     if (FileData.empty())
     {
-        m_Covers.insert(COVER_MAP::value_type(Key, nullptr));
+        m_Covers.insert(COVER_MAP::value_type(CacheKey, nullptr));
         return nullptr;
     }
 
@@ -1017,7 +1438,7 @@ HBITMAP CXboxShell::LoadCover(const char * FullFileName, const char * CartID)
     if (CN64Image::ReadPNG(&FileData[0], FileData.size(), &Width, &Height, Rgba) != N64IMG_OK ||
         Width == 0 || Height == 0 || Rgba.size() < Width * Height * 4)
     {
-        m_Covers.insert(COVER_MAP::value_type(Key, nullptr));
+        m_Covers.insert(COVER_MAP::value_type(CacheKey, nullptr));
         return nullptr;
     }
 
@@ -1036,7 +1457,7 @@ HBITMAP CXboxShell::LoadCover(const char * FullFileName, const char * CartID)
     ReleaseDC(nullptr, ScreenDC);
     if (Bitmap == nullptr || Bits == nullptr)
     {
-        m_Covers.insert(COVER_MAP::value_type(Key, nullptr));
+        m_Covers.insert(COVER_MAP::value_type(CacheKey, nullptr));
         return nullptr;
     }
 
@@ -1050,7 +1471,7 @@ HBITMAP CXboxShell::LoadCover(const char * FullFileName, const char * CartID)
         Dst[i * 4 + 3] = 255;
     }
 
-    m_Covers.insert(COVER_MAP::value_type(Key, Bitmap));
+    m_Covers.insert(COVER_MAP::value_type(CacheKey, Bitmap));
     return Bitmap;
 }
 
@@ -1123,6 +1544,18 @@ LRESULT CALLBACK CXboxShell::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM
         if (Shell != nullptr)
         {
             Shell->OnMouseDown(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam), true);
+        }
+        return 0;
+    case WM_LBUTTONUP:
+        if (Shell != nullptr)
+        {
+            Shell->OnMouseUp();
+        }
+        return 0;
+    case WM_CAPTURECHANGED:
+        if (Shell != nullptr)
+        {
+            Shell->OnMouseUp();
         }
         return 0;
     case WM_MOUSEWHEEL:

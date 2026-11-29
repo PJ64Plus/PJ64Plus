@@ -19,10 +19,11 @@ static bool ParsePNGRow(png_byte * row, png_size_t rowSize, int bitDepth, int co
 
 int CN64Image::ReadPNG(uint8_t * pngData, size_t pngSize, size_t * outWidth, size_t * outHeight, std::vector<uint8_t> & outRGBA32)
 {
-    if (!png_check_sig(pngData, 8))
+    if (pngData == nullptr || pngSize < 8 || !png_check_sig(pngData, 8))
     {
         return N64IMG_PNG_HEADER_MISSING;
     }
+    outRGBA32.clear();
 
     png_structp png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
 
@@ -55,6 +56,16 @@ int CN64Image::ReadPNG(uint8_t * pngData, size_t pngSize, size_t * outWidth, siz
     png_set_read_fn(png_ptr, &readState, PNGReadCallback);
     png_set_sig_bytes(png_ptr, 8);
     png_read_info(png_ptr, info_ptr);
+
+    // Normalize every common PNG variant (palette, grayscale, 16-bit, tRNS)
+    // to 8-bit RGBA before reading rows. Cover art in Config\Covers is
+    // typically palette-based, which the raw parser could not handle.
+    png_set_expand(png_ptr);
+    png_set_strip_16(png_ptr);
+    png_set_gray_to_rgb(png_ptr);
+    png_set_filler(png_ptr, 0xFF, PNG_FILLER_AFTER);
+    png_set_interlace_handling(png_ptr);
+    png_read_update_info(png_ptr, info_ptr);
 
     png_uint_32 width, height;
     int bitDepth, colorType;

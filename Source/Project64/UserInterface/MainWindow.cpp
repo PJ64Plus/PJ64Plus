@@ -26,6 +26,67 @@ const COLORREF ThemeMuted = RGB(0x9B, 0xA3, 0xB0);
 
 typedef HRESULT(WINAPI * DWM_SET_WINDOW_ATTRIBUTE)(HWND, DWORD, const void *, DWORD);
 
+struct THEME_FONT_CHECK
+{
+    const wchar_t * Face;
+    bool Found;
+};
+
+int CALLBACK EnumThemeFontFace(const LOGFONTW * LogFont, const TEXTMETRICW *, DWORD, LPARAM Param)
+{
+    THEME_FONT_CHECK * Check = (THEME_FONT_CHECK *)Param;
+    if (LogFont != nullptr && _wcsicmp(LogFont->lfFaceName, Check->Face) == 0)
+    {
+        Check->Found = true;
+        return 0;
+    }
+    return 1;
+}
+
+bool ThemeFontAvailable(const wchar_t * Face)
+{
+    THEME_FONT_CHECK Check;
+    Check.Face = Face;
+    Check.Found = false;
+
+    LOGFONTW LogFont;
+    memset(&LogFont, 0, sizeof(LogFont));
+    wcscpy_s(LogFont.lfFaceName, LF_FACESIZE, Face);
+
+    HDC hdc = GetDC(nullptr);
+    if (hdc != nullptr)
+    {
+        EnumFontFamiliesExW(hdc, &LogFont, EnumThemeFontFace, (LPARAM)&Check, 0);
+        ReleaseDC(nullptr, hdc);
+    }
+    return Check.Found;
+}
+
+HFONT CreateThemeFont(int Height, int Weight)
+{
+    int ScaledHeight = (int)(Height * DPIScale() + 0.5f);
+    const wchar_t * Face = L"Segoe UI";
+    if (Weight >= FW_SEMIBOLD)
+    {
+        if (ThemeFontAvailable(L"Segoe UI Variable Text Semibold"))
+        {
+            Face = L"Segoe UI Variable Text Semibold";
+        }
+        else if (ThemeFontAvailable(L"Segoe UI Semibold"))
+        {
+            Face = L"Segoe UI Semibold";
+        }
+    }
+    else if (ThemeFontAvailable(L"Segoe UI Variable Text"))
+    {
+        Face = L"Segoe UI Variable Text";
+    }
+
+    return CreateFontW(-ScaledHeight, 0, 0, 0, Weight, FALSE, FALSE, FALSE,
+                       DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                       CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, Face);
+}
+
 bool ApplyDwmTheme(HWND hWnd)
 {
     HMODULE DwmApi = LoadLibraryW(L"dwmapi.dll");
@@ -93,9 +154,7 @@ void PaintWindowFrame(HWND hWnd)
     int TitleLength = GetWindowTextW(hWnd, Title, sizeof(Title) / sizeof(Title[0]));
     if (TitleLength > 0 && CaptionRight > FrameX + 20)
     {
-        HFONT Font = CreateFontW(-14, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
-                                 DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
-                                 CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
+        HFONT Font = CreateThemeFont(13, FW_SEMIBOLD);
         HFONT OldFont = (HFONT)SelectObject(hdc, Font);
         SetBkMode(hdc, TRANSPARENT);
         SetTextColor(hdc, GetForegroundWindow() == hWnd ? ThemeText : ThemeMuted);
@@ -486,7 +545,7 @@ void CMainGui::Caption(LPCWSTR Caption)
 void CMainGui::Create(const char * WindowTitle)
 {
     stdstr_f VersionDisplay("Project64 %s", VER_FILE_VERSION_STR);
-    m_hMainWindow = CreateWindowEx(WS_EX_ACCEPTFILES, VersionDisplay.ToUTF16().c_str(), stdstr(WindowTitle).ToUTF16().c_str(), WS_OVERLAPPED | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | WS_SYSMENU | WS_MINIMIZEBOX, 5, 5, 640, 480,
+    m_hMainWindow = CreateWindowEx(WS_EX_ACCEPTFILES, VersionDisplay.ToUTF16().c_str(), stdstr(WindowTitle).ToUTF16().c_str(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 5, 5, 640, 480,
                                    nullptr, nullptr, GetModuleHandle(nullptr), this);
     m_Created = m_hMainWindow != nullptr;
 }
@@ -715,10 +774,12 @@ void CMainGui::MeasureMenuItem(MEASUREITEMSTRUCT * MeasureItem)
     HDC hdc = GetDC(m_hMainWindow);
     if (hdc != nullptr)
     {
-        HFONT OldFont = (HFONT)SelectObject(hdc, GetStockObject(DEFAULT_GUI_FONT));
+        HFONT Font = CreateThemeFont(13, FW_NORMAL);
+        HFONT OldFont = (HFONT)SelectObject(hdc, Font);
         RECT TextRect = {0, 0, 0, 0};
         DrawTextW(hdc, Label, -1, &TextRect, DT_CALCRECT | DT_SINGLELINE);
         SelectObject(hdc, OldFont);
+        DeleteObject(Font);
         ReleaseDC(m_hMainWindow, hdc);
         MeasureItem->itemWidth = (UINT)(TextRect.right - TextRect.left + 32);
     }
@@ -747,7 +808,8 @@ bool CMainGui::DrawMenuItem(const DRAWITEMSTRUCT * DrawItem)
         DrawEdge(hdc, &Rect, EDGE_ETCHED, BF_RECT);
     }
 
-    HFONT OldFont = (HFONT)SelectObject(hdc, GetStockObject(DEFAULT_GUI_FONT));
+    HFONT Font = CreateThemeFont(13, FW_NORMAL);
+    HFONT OldFont = (HFONT)SelectObject(hdc, Font);
     SetBkMode(hdc, TRANSPARENT);
     SetTextColor(hdc, Disabled ? ThemeMuted : (Selected ? ThemeAccent : ThemeText));
 
@@ -762,6 +824,7 @@ bool CMainGui::DrawMenuItem(const DRAWITEMSTRUCT * DrawItem)
     RECT TextRect = {TextLeft, Rect.top, Rect.right - 4, Rect.bottom};
     DrawTextW(hdc, Label, -1, &TextRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     SelectObject(hdc, OldFont);
+    DeleteObject(Font);
     return true;
 }
 
