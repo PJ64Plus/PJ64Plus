@@ -95,12 +95,19 @@ build-win32.bat
 Met de helper hoef je de clone-opdracht niet zelf te typen:
 
 ```bat
-clone-beta.bat D:\AI\projects\project64 P64Plus_beta_tester
+clone-beta.bat
 ```
 
-Die cloned `beta/p64plus` en stopt daarna; de build start je zelf met
-`build-win32.bat` of `build-x64.bat`. Zonder argumenten gebruikt de bat de
-lokale repo, mapnaam `P64Plus_beta_tester` en branch `beta/p64plus`.
+De bat gebruikt de map waarin hij zelf staat als bron en maakt
+`P64Plus_beta_tester` naast die map aan. Er staan geen vaste schijf- of
+mappaden in; de standaardbranch is `beta/p64plus`. Hij stopt na de clone en
+laat de build aan jou. Alles is te overschrijven met argumenten:
+
+```bat
+clone-beta.bat https://github.com/<owner>/<repo>.git MijnP64Plus beta/p64plus
+```
+
+Let op: de gekozen branch moet in de opgegeven repository bestaan.
 
 `build.bat` controleert de submodules tijdens de build en haalt ze indien nodig op
 met `git submodule update --init --recursive`, op de commits die in de repository
