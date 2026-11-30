@@ -78,7 +78,9 @@ Voorbeeld: `NSME.png` of `Super_Mario_64.png`. Zonder cover toont de tegel een
 voorloopletter. Covers worden aspect-ratio-behoudend en met halftone-filtering
 geschaald. `Config\Covers\convert-to-argb.ps1` zet nieuwe palet-PNG's om naar
 32-bit ARGB; een eventuele backup komt dan in `Config\Covers\_original` terecht.
-Zie ook `Config\Covers\README.txt`.
+De lookup gebruikt de ROM-bestandsnaam als cachekey, zodat een romhack met
+dezelfde CartID niet de cover van het origineel erft. Zie ook
+`Config\Covers\README.txt`.
 
 ## Bouwen (vanuit een git clone)
 

@@ -418,11 +418,45 @@ void AddCoverKey(std::vector<std::string> & Keys, const std::string & Key)
     Keys.push_back(Key);
 }
 
+std::string CollapseRepeatedWords(const std::string & Value)
+{
+    std::string Result;
+    size_t Start = 0;
+    while (Start < Value.length())
+    {
+        size_t End = Value.find(' ', Start);
+        if (End == std::string::npos)
+        {
+            End = Value.length();
+        }
+        std::string Word = Value.substr(Start, End - Start);
+        if (!Word.empty())
+        {
+            size_t LastSpace = Result.find_last_of(' ');
+            std::string Previous = LastSpace == std::string::npos ? Result : Result.substr(LastSpace + 1);
+            if (Previous != Word)
+            {
+                if (!Result.empty())
+                {
+                    Result += ' ';
+                }
+                Result += Word;
+            }
+        }
+        Start = End + 1;
+    }
+    return Result;
+}
+
 std::vector<std::string> CoverNameKeys(const std::string & Value)
 {
     std::vector<std::string> Keys;
     std::string Primary = NormalizeCoverName(Value);
     AddCoverKey(Keys, Primary);
+
+    // Cover packs keep both "The" pieces ("Legend of Zelda, The - The Sealed
+    // Palace"); ROM filenames often drop one. Treat repeated words as aliases.
+    AddCoverKey(Keys, CollapseRepeatedWords(Primary));
 
     // ROM names often start with a release number ("007 - GoldenEye"), while
     // cover packs usually do not. Keep the primary key first so exact matches
@@ -446,11 +480,14 @@ std::vector<std::string> CoverNameKeys(const std::string & Value)
         }
     }
     AddCoverKey(Keys, WithoutNumber);
+    AddCoverKey(Keys, CollapseRepeatedWords(WithoutNumber));
 
     const char * LeadingThe = "the ";
     if (WithoutNumber.compare(0, strlen(LeadingThe), LeadingThe) == 0)
     {
-        AddCoverKey(Keys, WithoutNumber.substr(strlen(LeadingThe)));
+        std::string WithoutLeadingThe = WithoutNumber.substr(strlen(LeadingThe));
+        AddCoverKey(Keys, WithoutLeadingThe);
+        AddCoverKey(Keys, CollapseRepeatedWords(WithoutLeadingThe));
     }
     return Keys;
 }
@@ -3062,10 +3099,12 @@ HBITMAP CShell64::LoadCover(const CRomList::ROM_INFO * Info)
         Base.erase(Dot);
     }
 
-    std::string CacheKey = (Info->CartID[0] != 0) ? Info->CartID : Base;
+    // Cache per ROM file, not per CartID. ROM hacks commonly reuse the retail
+    // CartID; sharing that cache would give every hack the retail game's cover.
+    std::string CacheKey = LowerAscii(Base);
     if (CacheKey.empty())
     {
-        CacheKey = Base;
+        CacheKey = LowerAscii(Info->CartID);
     }
     if (CacheKey.empty())
     {
@@ -3091,7 +3130,10 @@ HBITMAP CShell64::LoadCover(const CRomList::ROM_INFO * Info)
         GoodName = Info->FileName;
     }
     AddCoverKey(Keys, GoodName != nullptr ? GoodName : "");
-    AddCoverKey(Keys, Info->Name);
+    if (Info->Name[0] != 0 && strcmp(Info->Name, "#321#") != 0)
+    {
+        AddCoverKey(Keys, Info->Name);
+    }
     AddCoverKey(Keys, Info->InternalName);
     AddCoverKey(Keys, Info->FileName);
 
