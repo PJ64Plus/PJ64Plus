@@ -63,6 +63,11 @@ void RegisterUISettings(void)
     AddUISetting(DebuggerUI_SymbolsPos, new CSettingTypeApplication("Debugger UI", "Symbols Pos", Default_None));
     AddUISetting(DebuggerUI_TLBPos, new CSettingTypeApplication("Debugger UI", "TLB Pos", Default_None));
     AddUISetting(DebuggerUI_ExceptionBPPos, new CSettingTypeApplication("Debugger UI", "Exception BP Pos", Default_None));
+
+    // Shell64
+    AddUISetting(UserInterface_ShellViewMode, new CSettingTypeApplication("Settings", "Shell64 View Mode", (uint32_t)1));
+    AddUISetting(UserInterface_ShellRegionFilter, new CSettingTypeApplication("Settings", "Shell64 Region Filter", (uint32_t)0));
+    AddUISetting(UserInterface_ShellSection, new CSettingTypeApplication("Settings", "Shell64 Section", (uint32_t)0));
 }
 
 float DPIScale(void)

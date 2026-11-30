@@ -612,6 +612,9 @@
     <Image Include="res\ListItems.bmp">
       <Filter>Resource Files</Filter>
     </Image>
+    <Image Include="UserInterface\Icons\P64Plus_Logo_side.png">
+      <Filter>Resource Files</Filter>
+    </Image>
     <Image Include="UserInterface\Icons\PJ64.ICO">
       <Filter>Resource Files</Filter>
     </Image>

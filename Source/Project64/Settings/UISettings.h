@@ -54,7 +54,12 @@ enum UISettingID
     DebuggerUI_StackTracePos,
     DebuggerUI_SymbolsPos,
     DebuggerUI_TLBPos,
-    DebuggerUI_ExceptionBPPos
+    DebuggerUI_ExceptionBPPos,
+
+    // Shell64
+    UserInterface_ShellViewMode,
+    UserInterface_ShellRegionFilter,
+    UserInterface_ShellSection
 };
 
 float DPIScale(void);

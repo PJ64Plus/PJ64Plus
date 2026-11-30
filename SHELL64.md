@@ -5,24 +5,36 @@ de classic-weergave en alle schakelaars zijn verwijderd.
 
 ## Gedrag
 
+- De shell start met een standaard clientgrootte van 1170x702 (logisch, DPI-schaalbaar); precies genoeg voor twee rijen van vijf grid-tegels.
+- Bij het laden van een game past de GFX-plugin het venster zelf aan; de shell stuurt die resolutie niet aan.
+- Na afsluiten van een game gaat het venster terug naar 1170x702, of naar gemaximaliseerd als het voor de game gemaximaliseerd was. Dit werkt ook via `End Emulation` en `F12`.
 - De shell verschijnt automatisch zodat er geen game draait.
 - Tijdens een game is de shell verborgen en wordt het beeld door de video-plugin getekend.
 - Na afsluiten van een game komt de shell automatisch terug.
 - Er is geen F9/Escape-omschakelaar en geen instelling meer voor de oude browser.
+- De gekozen weergave (grid/tabel), het regiofilter en de sectie (`Library`/`Recent`) worden onthouden in `Project64.cfg`.
 
 ## Weergaven
 
-- **Tabel**: platte tabel met kolommen voor titel, ID, status, genre, spelers en bestandsnaam.
+- **Tabel**: kolommen `Game | ID | Region | Version | Status | Genre | Players | File`. De regiocel toont de code en een kleine GDI-vlag; de versie komt uit `(V1.x)` of de ROM-header (`M4`/`M5` blijven revisiemarkers).
 - **Grid**: de tegels met covers.
-- Schakelen kan met de `Tabel` / `Grid`-knoppen in de topbar, met `Tab` of met `Y` op de gamepad.
-- Beide weergaven gebruiken dezelfde gefilterde ROM-lijst en dezelfde selectie.
+- Schakelen kan met de icoonknoppen voor `Tabel` / `Grid` in de topbar, met `Tab` of met `Y` op de gamepad.
+- Beide weergaven gebruiken dezelfde gefilterde en gesorteerde ROM-lijst en dezelfde selectie.
+- Klik op een kolomkop om te sorteren; nogmaals klikken keert de richting om. Actieve kolom en richting worden met een teal pijl getoond.
 
 ## Zoeken
 
 - Klik op het zoekveld of druk op `/` om te typen.
-- Het filter werkt op titel, bestandsnaam, volledig pad, interne naam, CartID, status, genre en developer.
-- `Backspace` verwijdert tekens. Klik op de `X` in het zoekveld om direct te wissen; `Esc` wist het filter en sluit het zoekveld.
+- Het filter werkt op titel, bestandsnaam, volledig pad, interne naam, CartID, status, genre, developer, versie en regio (code én naam).
+- Zoeken werkt altijd samen met het actieve regiofilter: alleen ROM's die aan beide voldoen worden getoond.
+- `Backspace` verwijdert tekens. Klik op de `X` in het zoekveld om direct te wissen; `Esc` wist het zoekfilter en sluit het zoekveld.
 - Zolang het zoekveld actief is, worden menu-accelerators niet verwerkt, zodat typen geen sneltoets activeert.
+
+## Regiofilter
+
+- De segmented control `ALL | EU | USA | JAPAN` staat tussen `Grid` en het zoekveld.
+- De regio komt uit de bestandsnaam (`(E)/(EU)`, `(U)/(USA)`, `(J)`), met de ROM-header als fallback. Onbekende regio's worden alleen bij `ALL` getoond.
+- `ALL` is de reset; het wissen van de zoektekst laat de gekozen regio staan.
 
 ## Bediening
 
@@ -32,16 +44,20 @@ de classic-weergave en alle schakelaars zijn verwijderd.
 
 ## Theme
 
-De shell, menubalk en Windows-titelbalk gebruiken dezelfde donkere kleuren met
-een teal accent: donker blauwgrijs (`#151D23`), een diepere achtergrond
-(`#0B0F13`) en `#35BDA9` voor actieve elementen.
+De shell, menubalk, popupmenu's, statusbalk en Windows-titelbalk gebruiken
+dezelfde donkere kleuren met een teal accent: donker blauwgrijs (`#151D23`),
+een diepere achtergrond (`#0B0F13`) en `#35BDA9` voor actieve elementen.
+Menubalk, popupmenu's en statusbalk zijn een tint donkerder (`#10161B`).
 
 ## Iconen
 
 De shell gebruikt Lucide-iconen (`search`, `list`, `layout-grid`, `library`,
 `history` en `x`) als 32-bpp ICO-resources, in een teal en een gedempte variant.
 Ze worden met `DrawIconEx` getekend in het zoekveld, de `Tabel`/`Grid`-knoppen
-en de sidebar. Er zijn geen game-, platform- of merkgebonden iconen.
+en de sidebar. De menubalk gebruikt daarnaast eenvoudige, Lucide-achtige iconen
+voor `File`, `System`, `Options`, `Debugger` en `Help`. De menubalk is 40 px
+hoog (software-schaalbaar via DPI) en de iconen zijn 24 px. Er zijn geen game-,
+platform- of merkgebonden iconen.
 
 Lucide is ISC-licentie; `search` en `x` zijn daarnaast afgeleid van Feather
 (MIT). De volledige licentietekst staat in

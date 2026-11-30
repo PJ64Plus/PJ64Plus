@@ -48,7 +48,8 @@ class CMainGui :
 
     enum
     {
-        Timer_SetWindowPos = 1
+        Timer_SetWindowPos = 1,
+        Timer_RestoreShellSize = 2
     };
 
     struct RESET_PLUGIN
@@ -76,6 +77,7 @@ public:
     void BringToTop(void);
     void Caption(LPCWSTR Caption);
     void SaveWindowLoc(void);
+    void RestoreShellWindowSize(void);
 
     void SetWindowMenu(CBaseMenu * Menu);
     void RefreshMenu(void);
@@ -119,11 +121,15 @@ private:
 
     void ApplyWindowTheme(void);
     void ThemeMenu(HMENU hMenu);
-    void ThemeMenuItems(HMENU hMenu);
+    void ThemeMenuItems(HMENU hMenu, bool TopLevel = false);
     bool DrawMenuItem(const DRAWITEMSTRUCT * DrawItem);
     void MeasureMenuItem(MEASUREITEMSTRUCT * MeasureItem);
+    void PaintCustomMenuBar(HWND hWnd, HDC hdc);
+    bool CustomMenuHitTest(HWND hWnd, const POINT & Cursor, int & Index);
+    void ShowTopLevelMenu(HWND hWnd, int Index);
 
     static LRESULT CALLBACK MainGui_Proc(HWND, DWORD, WPARAM, LPARAM);
+    static LRESULT CALLBACK MenuBar_Proc(HWND, DWORD, WPARAM, LPARAM);
 
     friend void RomBrowserListChanged(CMainGui * Gui);
     friend void DiscordRPCChanged(CMainGui * Gui);
@@ -134,12 +140,14 @@ private:
     static void ShowStatusBarChanged(CMainGui * Gui);
 
     CBaseMenu * m_Menu;
+    HMENU m_hMenu;
 
-    HWND m_hMainWindow, m_hStatusWnd;
+    HWND m_hMainWindow, m_hStatusWnd, m_hMenuBarWnd;
     DWORD m_ThreadId;
     CShell64 * m_Shell64;
     HBRUSH m_MenuBrush;
     std::vector<wchar_t *> m_MenuLabels;
+    int m_HotMenuItem;
     CCheatsUI m_CheatsUI;
     CEnhancementUI m_EnhancementUI;
 
@@ -155,4 +163,6 @@ private:
     bool m_SaveMainWindowPos;
     LONG m_SaveMainWindowTop;
     LONG m_SaveMainWindowLeft;
+    bool m_ShellMaximized;
+    bool m_ShellRestorePending;
 };

@@ -9,6 +9,7 @@
 #include "ThemeColors.h"
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
@@ -43,6 +44,28 @@ struct XINPUT_STATE_LEAN
 };
 
 const UINT_PTR XINPUT_TIMER_ID = 1;
+
+const int ShellLogoLeft = 24;
+const int ShellLogoTop = 12;
+const int ShellLogoWidth = 220;
+const int ShellLogoHeight = 56;
+
+// Mirror of the private CShell64 region/column enums for file-local helpers.
+const int RegionAll = 0;
+const int RegionEU = 1;
+const int RegionUSA = 2;
+const int RegionJapan = 3;
+const int RegionCount = 4;
+
+const int ColumnGame = 0;
+const int ColumnID = 1;
+const int ColumnRegion = 2;
+const int ColumnVersion = 3;
+const int ColumnStatus = 4;
+const int ColumnGenre = 5;
+const int ColumnPlayers = 6;
+const int ColumnFile = 7;
+const int ColumnTotal = 8;
 
 HICON LoadShellIcon(UINT ResourceId, int Size)
 {
@@ -500,6 +523,372 @@ std::string SortTitle(const CRomList::ROM_INFO * Info)
     return Key;
 }
 
+// Only whole parenthesised tokens count, so "(Extra)" never reads as region/version data.
+std::vector<std::string> ParenTokens(const char * Text)
+{
+    std::vector<std::string> Tokens;
+    if (Text == nullptr)
+    {
+        return Tokens;
+    }
+    size_t Length = strlen(Text);
+    for (size_t i = 0; i < Length; i++)
+    {
+        if (Text[i] != '(')
+        {
+            continue;
+        }
+        size_t End = i + 1;
+        while (End < Length && Text[End] != ')')
+        {
+            End++;
+        }
+        if (End < Length && End > i + 1)
+        {
+            Tokens.push_back(std::string(Text + i + 1, End - i - 1));
+        }
+        i = End;
+    }
+    return Tokens;
+}
+
+std::string RomVersionText(const CRomList::ROM_INFO * Info)
+{
+    if (Info == nullptr)
+    {
+        return "\xE2\x80\x94";
+    }
+
+    std::vector<std::string> Tokens;
+    const char * Sources[] = {Info->FileName, Info->GoodName, Info->Name};
+    for (size_t i = 0; i < sizeof(Sources) / sizeof(Sources[0]); i++)
+    {
+        std::vector<std::string> Found = ParenTokens(Sources[i]);
+        Tokens.insert(Tokens.end(), Found.begin(), Found.end());
+    }
+
+    std::string Version;
+    bool Ambiguous = false;
+    for (size_t i = 0; i < Tokens.size(); i++)
+    {
+        std::string Token = LowerAscii(Tokens[i]);
+        if (Token == "v1.0" || Token == "v1.1" || Token == "v1.2")
+        {
+            std::string Candidate = Token.substr(1);
+            if (!Version.empty() && Version != Candidate)
+            {
+                Ambiguous = true;
+            }
+            Version = Candidate;
+        }
+    }
+    if (Ambiguous)
+    {
+        Version = "?";
+    }
+    if (Version.empty())
+    {
+        if (Info->Version == 0xFF)
+        {
+            Version = "\xE2\x80\x94";
+        }
+        else if (Info->Version <= 2)
+        {
+            Version = stdstr_f("1.%d", (int)Info->Version);
+        }
+        else
+        {
+            Version = Info->InternalName[0] != 0 ? "?" : "\xE2\x80\x94";
+        }
+    }
+
+    // (M4)/(M5) are revision markers, never numeric versions. Keep the first one.
+    std::string Revision;
+    for (size_t i = 0; i < Tokens.size(); i++)
+    {
+        std::string Token = LowerAscii(Tokens[i]);
+        if ((Token == "m4" || Token == "m5") && Revision.empty())
+        {
+            Revision = Token.substr(1);
+        }
+    }
+    if (!Revision.empty())
+    {
+        if (Version == "\xE2\x80\x94")
+        {
+            Version = Revision;
+        }
+        else if (Version != "?")
+        {
+            Version += " " + Revision;
+        }
+    }
+    if (Version.length() > 8)
+    {
+        Version = Version.substr(0, 8);
+    }
+    return Version;
+}
+
+int DetectRomRegion(const CRomList::ROM_INFO * Info)
+{
+    if (Info == nullptr)
+    {
+        return RegionCount;
+    }
+
+    const char * Sources[] = {Info->FileName, Info->GoodName, Info->Name};
+    int FromName = RegionCount;
+    bool Conflict = false;
+    for (size_t s = 0; s < sizeof(Sources) / sizeof(Sources[0]); s++)
+    {
+        std::vector<std::string> Tokens = ParenTokens(Sources[s]);
+        for (size_t i = 0; i < Tokens.size(); i++)
+        {
+            std::string Token = LowerAscii(Tokens[i]);
+            int Region = RegionCount;
+            if (Token == "e" || Token == "eu" || Token == "europe")
+            {
+                Region = RegionEU;
+            }
+            else if (Token == "u" || Token == "usa")
+            {
+                Region = RegionUSA;
+            }
+            else if (Token == "j" || Token == "japan")
+            {
+                Region = RegionJapan;
+            }
+            if (Region == RegionCount)
+            {
+                continue;
+            }
+            if (FromName != RegionCount && FromName != Region)
+            {
+                Conflict = true;
+            }
+            FromName = Region;
+        }
+        // The first source with a marker wins; later names are only a fallback.
+        if (FromName != RegionCount)
+        {
+            break;
+        }
+    }
+    if (Conflict)
+    {
+        return RegionCount;
+    }
+    if (FromName != RegionCount)
+    {
+        return FromName;
+    }
+
+    switch (Info->Country)
+    {
+    case 'P':
+    case 'D':
+    case 'F':
+    case 'I':
+    case 'S':
+    case 'A':
+    case 'V':
+    case 'X':
+    case 'Y':
+        return RegionEU;
+    case 'E':
+    case 'N':
+        return RegionUSA;
+    case 'J':
+        return RegionJapan;
+    default:
+        return RegionCount;
+    }
+}
+
+std::string RegionCodeText(int Region)
+{
+    switch (Region)
+    {
+    case RegionEU:
+        return "EU";
+    case RegionUSA:
+        return "USA";
+    case RegionJapan:
+        return "JP";
+    default:
+        return "\xE2\x80\x94";
+    }
+}
+
+std::string RegionNameText(int Region)
+{
+    switch (Region)
+    {
+    case RegionEU:
+        return "Europe";
+    case RegionUSA:
+        return "USA";
+    case RegionJapan:
+        return "Japan";
+    default:
+        return "\xE2\x80\x94";
+    }
+}
+
+// EU, USA, JP, unknown: the fixed order used by the Region sort key.
+int RegionRank(int Region)
+{
+    switch (Region)
+    {
+    case RegionEU:
+        return 0;
+    case RegionUSA:
+        return 1;
+    case RegionJapan:
+        return 2;
+    default:
+        return 3;
+    }
+}
+
+// Small GDI-only flags; no external images or game/platform artwork.
+void DrawRegionFlag(HDC hdc, int X, int Y, int Width, int Height, int Region)
+{
+    RECT Frame = {X, Y, X + Width, Y + Height};
+    if (Region != RegionAll && Region != RegionCount &&
+        Region != RegionEU && Region != RegionUSA && Region != RegionJapan)
+    {
+        Region = RegionCount;
+    }
+
+    if (Region == RegionEU)
+    {
+        HBRUSH Field = CreateSolidBrush(RGB(0x25, 0x4E, 0x9E));
+        RECT Area = Frame;
+        FillRect(hdc, &Area, Field);
+        HBRUSH Dot = CreateSolidBrush(RGB(0xFF, 0xD7, 0x4A));
+        HGDIOBJ OldBrush = SelectObject(hdc, Dot);
+        int CenterX = X + Width / 2;
+        int CenterY = Y + Height / 2;
+        int Radius = ShellMax(2, Height / 4);
+        for (int i = 0; i < 6; i++)
+        {
+            double Angle = 3.14159265 * i / 3.0;
+            int DotX = CenterX + (int)(Radius * cos(Angle) + 0.5);
+            int DotY = CenterY + (int)(Radius * sin(Angle) + 0.5);
+            Ellipse(hdc, DotX - 1, DotY - 1, DotX + 1, DotY + 1);
+        }
+        SelectObject(hdc, OldBrush);
+        DeleteObject(Dot);
+        DeleteObject(Field);
+    }
+    else if (Region == RegionUSA)
+    {
+        HBRUSH Red = CreateSolidBrush(RGB(0xB2, 0x2C, 0x37));
+        HBRUSH White = CreateSolidBrush(RGB(0xF2, 0xF2, 0xF2));
+        int StripeHeight = ShellMax(1, Height / 7);
+        for (int i = 0; i < 7; i++)
+        {
+            RECT Stripe = {X, Y + i * StripeHeight, X + Width, Y + (i + 1) * StripeHeight};
+            if (i == 6)
+            {
+                Stripe.bottom = Frame.bottom;
+            }
+            FillRect(hdc, &Stripe, i % 2 == 0 ? Red : White);
+        }
+        RECT Canton = {X, Y, X + ShellMax(3, Width * 2 / 5), Y + ShellMin(Height, StripeHeight * 4)};
+        HBRUSH Blue = CreateSolidBrush(RGB(0x25, 0x3E, 0x82));
+        FillRect(hdc, &Canton, Blue);
+        DeleteObject(Blue);
+        DeleteObject(White);
+        DeleteObject(Red);
+    }
+    else if (Region == RegionJapan)
+    {
+        HBRUSH White = CreateSolidBrush(RGB(0xF2, 0xF2, 0xF2));
+        RECT Area = Frame;
+        FillRect(hdc, &Area, White);
+        int Radius = ShellMax(1, ShellMin(Width, Height) / 3);
+        int CenterX = X + Width / 2;
+        int CenterY = Y + Height / 2;
+        HBRUSH Red = CreateSolidBrush(RGB(0xBC, 0x2B, 0x2B));
+        HGDIOBJ OldBrush = SelectObject(hdc, Red);
+        Ellipse(hdc, CenterX - Radius, CenterY - Radius, CenterX + Radius, CenterY + Radius);
+        SelectObject(hdc, OldBrush);
+        DeleteObject(Red);
+        DeleteObject(White);
+    }
+    else
+    {
+        HBRUSH Gray = CreateSolidBrush(ShellColor_Muted());
+        RECT Dash = {X, Y + Height / 2 - 1, X + Width, Y + Height / 2 + 1};
+        FillRect(hdc, &Dash, Gray);
+        DeleteObject(Gray);
+    }
+
+    HBRUSH Border = CreateSolidBrush(ShellColor_Border());
+    FrameRect(hdc, &Frame, Border);
+    DeleteObject(Border);
+}
+
+std::string VersionSortKey(const CRomList::ROM_INFO * Info)
+{
+    std::string Text = RomVersionText(Info);
+    int Group = 2;
+    int Minor = 0;
+    int Revision = 0;
+    if (Text.length() >= 3 && Text[0] >= '1' && Text[0] <= '3' && Text[1] == '.')
+    {
+        Group = 0;
+        Minor = Text[2] - '0';
+        size_t Marker = Text.find('M');
+        if (Marker != std::string::npos && Marker + 1 < Text.length())
+        {
+            Revision = Text[Marker + 1] - '0';
+        }
+    }
+    else if (Text.length() >= 2 && Text[0] == 'M' && Text[1] >= '0' && Text[1] <= '9')
+    {
+        Group = 1;
+        Revision = Text[1] - '0';
+    }
+    return stdstr_f("%d:%02d:%02d", Group, Minor, Revision);
+}
+
+std::string SortKeyForColumn(const CRomList::ROM_INFO * Info, int Column)
+{
+    if (Info == nullptr)
+    {
+        return std::string();
+    }
+    switch (Column)
+    {
+    case ColumnGame:
+        return SortTitle(Info);
+    case ColumnID:
+        return LowerAscii(Info->CartID);
+    case ColumnRegion:
+        return std::string(1, (char)('0' + RegionRank(DetectRomRegion(Info))));
+    case ColumnVersion:
+        return VersionSortKey(Info);
+    case ColumnStatus:
+        return LowerAscii(Info->Status);
+    case ColumnGenre:
+        return LowerAscii(Info->Genre);
+    case ColumnPlayers:
+    {
+        // Fixed-width keeps numeric order intact (10 must not sort before 2).
+        int Players = Info->Players > 0 ? Info->Players : 0;
+        return stdstr_f("%05d", Players);
+    }
+    case ColumnFile:
+        return LowerAscii(Info->FileName);
+    default:
+        return SortTitle(Info);
+    }
+}
+
 void AddCoverIndexKeys(std::map<std::string, std::string> & Index, const std::string & FileName, const std::string & Stem)
 {
     std::vector<std::string> Keys = CoverNameKeys(Stem);
@@ -527,8 +916,12 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_Cursor(0),
     m_SelectedRom(-1),
     m_HoverTile(-1),
-    m_HoverSidebar(-1),
+    m_HoverSection(-1),
     m_HoverHit(Hit_None),
+    m_HoverRegion(-1),
+    m_RegionFilter(ShellRegion_All),
+    m_SortColumn(Column_Game),
+    m_SortAscending(true),
     m_ScrollY(0),
     m_ContentHeight(0),
     m_ClientWidth(0),
@@ -540,8 +933,12 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_SearchFocused(false),
     m_SearchRect{0, 0, 0, 0},
     m_SearchClearRect{0, 0, 0, 0},
+    m_SectionRects{},
     m_ViewTableRect{0, 0, 0, 0},
     m_ViewGridRect{0, 0, 0, 0},
+    m_RegionRect{0, 0, 0, 0},
+    m_RegionSegments{},
+    m_HeaderRects{},
     m_CoverIndexBuilt(false),
     m_XInputModule(nullptr),
     m_XInputGetState(nullptr),
@@ -550,6 +947,9 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_TitleFont(nullptr),
     m_UiFont(nullptr),
     m_SmallFont(nullptr),
+    m_LogoBitmap(nullptr),
+    m_LogoWidth(0),
+    m_LogoHeight(0),
     m_BackgroundBrush(CreateSolidBrush(ShellColor_Background())),
     m_SurfaceBrush(CreateSolidBrush(ShellColor_Surface())),
     m_WellBrush(CreateSolidBrush(ShellColor_Well())),
@@ -564,6 +964,21 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_TitleFont = CreateThemeFont(Scaled(20, Scale), FW_SEMIBOLD);
     m_UiFont = CreateThemeFont(Scaled(13, Scale), FW_NORMAL);
     m_SmallFont = CreateThemeFont(Scaled(11, Scale), FW_NORMAL);
+    m_LogoBitmap = LoadShellLogo();
+
+    m_ViewMode = (int)UISettingsLoadDword(UserInterface_ShellViewMode);
+    if (m_ViewMode < 0 || m_ViewMode >= ShellView_Count)
+    {
+        m_ViewMode = ShellView_Grid;
+    }
+
+    m_RegionFilter = (int)UISettingsLoadDword(UserInterface_ShellRegionFilter);
+    if (m_RegionFilter < 0 || m_RegionFilter >= ShellRegion_Count)
+    {
+        m_RegionFilter = ShellRegion_All;
+    }
+
+    m_RecentOnly = UISettingsLoadDword(UserInterface_ShellSection) != 0;
 }
 
 CShell64::~CShell64(void)
@@ -653,6 +1068,12 @@ void CShell64::Destroy(void)
         m_hWnd = nullptr;
     }
     ReleaseCovers();
+
+    if (m_LogoBitmap)
+    {
+        DeleteObject(m_LogoBitmap);
+        m_LogoBitmap = nullptr;
+    }
 
     if (m_TitleFont)
     {
@@ -746,25 +1167,20 @@ void CShell64::Refresh(void)
     }
 }
 
-void CShell64::Resize(int Width, int Height)
+void CShell64::Resize(int Width, int Height, int Top)
 {
     m_ClientWidth = Width;
     m_ClientHeight = Height;
     if (m_hWnd != nullptr)
     {
-        MoveWindow(m_hWnd, 0, 0, Width, Height, FALSE);
+        MoveWindow(m_hWnd, 0, Top, Width, Height, FALSE);
         OnSize(Width, Height);
     }
 }
 
-int CShell64::SidebarWidth(void) const
-{
-    return Scaled(220, ShellScale());
-}
-
 int CShell64::TopBarHeight(void) const
 {
-    return Scaled(88, ShellScale());
+    return Scaled(120, ShellScale());
 }
 
 int CShell64::TileColumns(void) const
@@ -773,7 +1189,7 @@ int CShell64::TileColumns(void) const
     int TileWidth = Scaled(210, Scale);
     int Gap = Scaled(18, Scale);
     int Margin = Scaled(24, Scale);
-    int Available = m_ClientWidth - SidebarWidth() - (Margin * 2);
+    int Available = m_ClientWidth - (Margin * 2);
     if (Available < TileWidth)
     {
         return 1;
@@ -803,11 +1219,45 @@ RECT CShell64::ContentRect(const RECT & Client) const
     }
 
     RECT Content;
-    Content.left = SidebarWidth() + Margin;
+    Content.left = Margin;
     Content.top = Top;
     Content.right = ShellMax(Content.left + 1, Client.right - Margin - Gutter);
     Content.bottom = ShellMax(Content.top + 1, Client.bottom - Margin);
     return Content;
+}
+
+void CShell64::ComputeColumnWidths(int Width, int Widths[Column_Count])
+{
+    float Scale = ShellScale();
+    const float Weights[Column_Count] = {0.30f, 0.06f, 0.08f, 0.08f, 0.10f, 0.10f, 0.05f, 0.23f};
+    const int Minimums[Column_Count] = {Scaled(100, Scale), Scaled(48, Scale), Scaled(52, Scale), Scaled(48, Scale),
+                                        Scaled(56, Scale), Scaled(56, Scale), Scaled(44, Scale), Scaled(80, Scale)};
+    int Remaining = Width;
+    for (int i = 0; i < Column_Count - 1; i++)
+    {
+        int ColumnWidth = (int)(Width * Weights[i] + 0.5f);
+        Widths[i] = ShellMax(Minimums[i], ColumnWidth);
+        Remaining -= Widths[i];
+    }
+    // Last column absorbs rounding, as before.
+    Widths[Column_Count - 1] = ShellMax(0, Remaining);
+}
+
+void CShell64::UpdateHeaderRects(const RECT & Client)
+{
+    RECT Content = ContentRect(Client);
+    int Widths[Column_Count];
+    ComputeColumnWidths(Content.right - Content.left, Widths);
+
+    int Left = Content.left;
+    for (int i = 0; i < Column_Count; i++)
+    {
+        m_HeaderRects[i].left = Left;
+        m_HeaderRects[i].top = TopBarHeight();
+        m_HeaderRects[i].right = Left + Widths[i];
+        m_HeaderRects[i].bottom = m_HeaderRects[i].top + TableHeaderHeight();
+        Left = m_HeaderRects[i].right;
+    }
 }
 
 void CShell64::UpdateTopBarRects(const RECT & Client)
@@ -817,36 +1267,86 @@ void CShell64::UpdateTopBarRects(const RECT & Client)
     int Gap = Scaled(10, Scale);
     int Height = Scaled(30, Scale);
     int Top = Scaled(12, Scale);
-    int ButtonWidth = Scaled(68, Scale);
+    int ButtonWidth = Scaled(36, Scale);
     int SearchWidth = Scaled(220, Scale);
-
-    int Right = Client.right - Margin;
-    int TitleRight = SidebarWidth() + Scaled(190, Scale);
-    int Available = Right - TitleRight;
-    int Needed = ButtonWidth * 2 + Gap * 2 + SearchWidth;
-    if (Available < Needed)
+    const int SegmentBasis[ShellRegion_Count] = {52, 52, 52, 52};
+    int SegmentWidths[ShellRegion_Count];
+    int RegionWidth = 0;
+    for (int i = 0; i < ShellRegion_Count; i++)
     {
-        SearchWidth = ShellMax(Scaled(90, Scale), Available - ButtonWidth * 2 - Gap * 2);
-        if (Right - ButtonWidth * 2 - Gap * 2 - SearchWidth < TitleRight)
-        {
-            ButtonWidth = Scaled(52, Scale);
-        }
+        SegmentWidths[i] = Scaled(SegmentBasis[i], Scale);
+        RegionWidth += SegmentWidths[i];
     }
 
-    m_ViewGridRect.left = Right - SearchWidth - Gap - ButtonWidth;
-    m_ViewGridRect.top = Top;
-    m_ViewGridRect.right = m_ViewGridRect.left + ButtonWidth;
-    m_ViewGridRect.bottom = Top + Height;
-
-    m_ViewTableRect.left = m_ViewGridRect.left - Gap - ButtonWidth;
-    m_ViewTableRect.top = Top;
-    m_ViewTableRect.right = m_ViewTableRect.left + ButtonWidth;
-    m_ViewTableRect.bottom = Top + Height;
+    int Right = Client.right - Margin;
+    int TitleRight = Scaled(ShellLogoLeft + ShellLogoWidth, Scale) + Gap;
+    int Available = Right - TitleRight;
+    int Needed = ButtonWidth * 2 + RegionWidth + SearchWidth + Gap * 2;
+    if (Available < Needed)
+    {
+        SearchWidth = ShellMax(Scaled(90, Scale), Available - ButtonWidth * 2 - RegionWidth - Gap * 2);
+        if (Right - ButtonWidth * 2 - RegionWidth - Gap * 2 - SearchWidth < TitleRight)
+        {
+            ButtonWidth = Scaled(32, Scale);
+        }
+        // Narrow fallback: compress the segments instead of hiding the filter.
+        int RegionSpace = Available - ButtonWidth * 2 - SearchWidth - Gap * 2;
+        if (RegionSpace < RegionWidth)
+        {
+            RegionSpace = ShellMax(Scaled(96, Scale), RegionSpace);
+            int BaseWidth = RegionWidth;
+            RegionWidth = 0;
+            for (int i = 0; i < ShellRegion_Count; i++)
+            {
+                SegmentWidths[i] = ShellMax(Scaled(16, Scale), SegmentWidths[i] * RegionSpace / BaseWidth);
+                RegionWidth += SegmentWidths[i];
+            }
+        }
+    }
 
     m_SearchRect.left = Right - SearchWidth;
     m_SearchRect.top = Top;
     m_SearchRect.right = Right;
     m_SearchRect.bottom = Top + Height;
+
+    m_RegionRect.left = m_SearchRect.left - Gap - RegionWidth;
+    m_RegionRect.top = Top;
+    m_RegionRect.right = m_RegionRect.left + RegionWidth;
+    m_RegionRect.bottom = Top + Height;
+    int SegmentLeft = m_RegionRect.left;
+    for (int i = 0; i < ShellRegion_Count; i++)
+    {
+        m_RegionSegments[i].left = SegmentLeft;
+        m_RegionSegments[i].top = Top;
+        m_RegionSegments[i].right = i == ShellRegion_Count - 1 ? m_RegionRect.right : SegmentLeft + SegmentWidths[i];
+        m_RegionSegments[i].bottom = Top + Height;
+        SegmentLeft = m_RegionSegments[i].right;
+    }
+
+    m_ViewTableRect.left = m_RegionRect.left - Gap - ButtonWidth;
+    m_ViewTableRect.top = Top;
+    m_ViewTableRect.right = m_ViewTableRect.left + ButtonWidth;
+    m_ViewTableRect.bottom = Top + Height;
+
+    m_ViewGridRect.left = m_ViewTableRect.left - ButtonWidth;
+    m_ViewGridRect.top = Top;
+    m_ViewGridRect.right = m_ViewGridRect.left + ButtonWidth;
+    m_ViewGridRect.bottom = Top + Height;
+
+    // Library / Recent buttons sit in the empty strip below the search controls.
+    // Same outer margin as the controls above, but adjacent like the other groups.
+    int TabLeft = Margin;
+    int TabRight = Right;
+    int TabBottom = TopBarHeight() - Scaled(12, Scale);
+    int TabTop = TabBottom - Height;
+    int TabWidth = ShellMax((int)Section_Count, (TabRight - TabLeft) / Section_Count);
+    for (int i = 0; i < Section_Count; i++)
+    {
+        m_SectionRects[i].left = TabLeft + i * TabWidth;
+        m_SectionRects[i].top = TabTop;
+        m_SectionRects[i].right = i == Section_Count - 1 ? TabRight : m_SectionRects[i].left + TabWidth;
+        m_SectionRects[i].bottom = TabBottom;
+    }
 
     int ClearSize = Scaled(16, Scale);
     int ClearGap = Scaled(5, Scale);
@@ -862,6 +1362,7 @@ void CShell64::OnSize(int Width, int Height)
     m_ClientHeight = Height;
     RECT Client = {0, 0, Width, Height};
     UpdateTopBarRects(Client);
+    UpdateHeaderRects(Client);
     BuildView();
     if (m_hWnd != nullptr)
     {
@@ -970,9 +1471,14 @@ bool CShell64::MatchesSearch(const CRomList::ROM_INFO * Info) const
         Title = Info->FileName;
     }
 
+    std::string Version = RomVersionText(Info);
+    int RegionId = RomRegion(Info);
+    std::string Region = RegionCodeText(RegionId);
+    std::string RegionName = RegionNameText(RegionId);
     const char * Fields[] = {
         Title, Info->Name, Info->FileName, Info->szFullFileName,
-        Info->InternalName, Info->CartID, Info->Status, Info->Genre, Info->Developer};
+        Info->InternalName, Info->CartID, Info->Status, Info->Genre, Info->Developer,
+        Version.c_str(), Region.c_str(), RegionName.c_str()};
     for (size_t i = 0; i < sizeof(Fields) / sizeof(Fields[0]); i++)
     {
         if (ContainsAscii(Fields[i] == nullptr ? "" : Fields[i], Query))
@@ -981,6 +1487,25 @@ bool CShell64::MatchesSearch(const CRomList::ROM_INFO * Info) const
         }
     }
     return false;
+}
+
+int CShell64::RomRegion(const CRomList::ROM_INFO * Info) const
+{
+    return DetectRomRegion(Info);
+}
+
+bool CShell64::MatchesRegion(const CRomList::ROM_INFO * Info) const
+{
+    if (m_RegionFilter == ShellRegion_All)
+    {
+        return true;
+    }
+    return RomRegion(Info) == m_RegionFilter;
+}
+
+bool CShell64::MatchesFilters(const CRomList::ROM_INFO * Info) const
+{
+    return MatchesSearch(Info) && MatchesRegion(Info);
 }
 
 void CShell64::BuildVisibleRoms(void)
@@ -1006,7 +1531,7 @@ void CShell64::BuildVisibleRoms(void)
     for (size_t i = 0; i < RomCount; i++)
     {
         const CRomList::ROM_INFO * Info = m_RomBrowser.RomInfo(i);
-        if (Info == nullptr || !MatchesSearch(Info))
+        if (Info == nullptr || !MatchesFilters(Info))
         {
             continue;
         }
@@ -1030,10 +1555,16 @@ void CShell64::BuildVisibleRoms(void)
         m_VisibleRoms.push_back((int)i);
     }
 
-    std::sort(m_VisibleRoms.begin(), m_VisibleRoms.end(), [this](int Left, int Right) {
-        std::string A = SortTitle(m_RomBrowser.RomInfo(Left));
-        std::string B = SortTitle(m_RomBrowser.RomInfo(Right));
-        return A < B;
+    // Filter first, then sort: both views consume m_VisibleRoms in this order.
+    std::stable_sort(m_VisibleRoms.begin(), m_VisibleRoms.end(), [this](int Left, int Right) {
+        std::string A = SortKeyForColumn(m_RomBrowser.RomInfo(Left), m_SortColumn);
+        std::string B = SortKeyForColumn(m_RomBrowser.RomInfo(Right), m_SortColumn);
+        if (A != B)
+        {
+            return m_SortAscending ? A < B : A > B;
+        }
+        // Deterministic tie-break keeps equal keys stable across refreshes.
+        return SortTitle(m_RomBrowser.RomInfo(Left)) < SortTitle(m_RomBrowser.RomInfo(Right));
     });
 
     if (m_VisibleRoms.empty())
@@ -1089,7 +1620,7 @@ void CShell64::BuildRows(void)
     int MaxScroll = m_ContentHeight - m_ClientHeight;
     m_ScrollY = ShellMax(0, ShellMin(m_ScrollY, MaxScroll));
 
-    int Left = SidebarWidth() + Margin;
+    int Left = Margin;
     int Right = ShellMax(Left + 1, m_ClientWidth - Margin - Gutter);
 
     for (size_t i = 0; i < m_VisibleRoms.size(); i++)
@@ -1109,6 +1640,10 @@ void CShell64::BuildRows(void)
         Row.RomIndex = m_VisibleRoms[i];
         Row.Title = DisplayTitle(Info);
         Row.CartID = Info->CartID[0] != 0 ? ToWide(Info->CartID) : std::wstring(L"—");
+        int Region = RomRegion(Info);
+        Row.Region = ToWide(RegionNameText(Region).c_str());
+        Row.RegionCode = ToWide(RegionCodeText(Region).c_str());
+        Row.Version = ToWide(RomVersionText(Info).c_str());
         Row.Status = Info->Status[0] != 0 && strcmp(Info->Status, "Unknown") != 0
                          ? ToWide(Info->Status)
                          : std::wstring(L"—");
@@ -1135,10 +1670,14 @@ void CShell64::BuildTiles(void)
     float Scale = ShellScale();
     int Top = TopBarHeight();
     int Margin = Scaled(24, Scale);
-    int TileWidth = Scaled(210, Scale);
     int TileHeight = Scaled(250, Scale);
     int Gap = Scaled(18, Scale);
     int Columns = ShellMax(1, TileColumns());
+
+    // Spread the tiles across the available width instead of leaving a large
+    // empty strip on the right when the shell is maximized.
+    int Available = m_ClientWidth - Margin * 2;
+    int TileWidth = ShellMax(Scaled(120, Scale), (Available - (Columns - 1) * Gap) / Columns);
 
     int Rows = (int)((m_VisibleRoms.size() + (size_t)(Columns - 1)) / (size_t)Columns);
     m_ContentHeight = Rows <= 0 ? m_ClientHeight : Top + Margin + Rows * (TileHeight + Gap) + Margin;
@@ -1158,7 +1697,7 @@ void CShell64::BuildTiles(void)
         memset(&Tile, 0, sizeof(Tile));
         int Column = (int)(Index % (size_t)Columns);
         int Row = (int)(Index / (size_t)Columns);
-        Tile.Rect.left = SidebarWidth() + Margin + Column * (TileWidth + Gap);
+        Tile.Rect.left = Margin + Column * (TileWidth + Gap);
         Tile.Rect.top = Top + Margin + Row * (TileHeight + Gap) - m_ScrollY;
         Tile.Rect.right = Tile.Rect.left + TileWidth;
         Tile.Rect.bottom = Tile.Rect.top + TileHeight;
@@ -1178,15 +1717,8 @@ void CShell64::DrawBackground(HDC hdc, const RECT & rc)
 {
     FillRect(hdc, &rc, m_BackgroundBrush);
 
-    RECT Sidebar;
-    Sidebar.left = 0;
-    Sidebar.top = 0;
-    Sidebar.right = SidebarWidth();
-    Sidebar.bottom = rc.bottom;
-    FillRect(hdc, &Sidebar, m_SurfaceBrush);
-
     RECT Top;
-    Top.left = Sidebar.right;
+    Top.left = 0;
     Top.top = 0;
     Top.right = rc.right;
     Top.bottom = TopBarHeight();
@@ -1194,9 +1726,7 @@ void CShell64::DrawBackground(HDC hdc, const RECT & rc)
 
     HPEN Pen = CreatePen(PS_SOLID, 1, ShellColor_Border());
     HGDIOBJ OldPen = SelectObject(hdc, Pen);
-    MoveToEx(hdc, Sidebar.right - 1, 0, nullptr);
-    LineTo(hdc, Sidebar.right - 1, rc.bottom);
-    MoveToEx(hdc, Sidebar.right, Top.bottom - 1, nullptr);
+    MoveToEx(hdc, 0, Top.bottom - 1, nullptr);
     LineTo(hdc, rc.right, Top.bottom - 1);
     SelectObject(hdc, OldPen);
     DeleteObject(Pen);
@@ -1266,32 +1796,42 @@ void CShell64::DrawSearchBox(HDC hdc, const RECT & rc)
 
 void CShell64::DrawViewButtons(HDC hdc)
 {
-    const wchar_t * Labels[ShellView_Count] = {L"Tabel", L"Grid"};
-    const UINT Icons[ShellView_Count][2] = {{IDI_ListMuted, IDI_ListAccent}, {IDI_GridMuted, IDI_GridAccent}};
-    const RECT * Rects[ShellView_Count] = {&m_ViewTableRect, &m_ViewGridRect};
-    const int Hits[ShellView_Count] = {Hit_ViewTable, Hit_ViewGrid};
+    const UINT Icons[ShellView_Count][2] = {{IDI_GridMuted, IDI_GridAccent}, {IDI_ListMuted, IDI_ListAccent}};
+    const RECT * Rects[ShellView_Count] = {&m_ViewGridRect, &m_ViewTableRect};
+    const int Hits[ShellView_Count] = {Hit_ViewGrid, Hit_ViewTable};
+    const int Views[ShellView_Count] = {ShellView_Grid, ShellView_Table};
 
     float Scale = ShellScale();
     const int IconSize = Scaled(14, Scale);
-    HGDIOBJ OldFont = SelectObject(hdc, m_SmallFont);
-    SetBkMode(hdc, TRANSPARENT);
     for (int i = 0; i < ShellView_Count; i++)
     {
         RECT Button = *Rects[i];
-        bool Active = m_ViewMode == i;
+        bool Active = m_ViewMode == Views[i];
         bool Hovered = m_HoverHit == Hits[i];
-        FillRect(hdc, &Button, Active ? m_AccentTintBrush : m_WellBrush);
-        FrameRect(hdc, &Button, Active ? m_AccentBrush : m_BorderBrush);
+        FillRect(hdc, &Button, Active || Hovered ? m_AccentTintBrush : m_WellBrush);
+        FrameRect(hdc, &Button, Active || Hovered ? m_AccentBrush : m_BorderBrush);
 
-        int IconX = Button.left + Scaled(6, Scale);
+        int IconX = Button.left + (Button.right - Button.left - IconSize) / 2;
         int IconY = Button.top + (Button.bottom - Button.top - IconSize) / 2;
         CIcon Icon = LoadShellIcon(Icons[i][Active || Hovered ? 1 : 0], IconSize);
         DrawShellIcon(hdc, IconX, IconY, Icon, IconSize);
+    }
+}
 
-        RECT Text = Button;
-        Text.left += Scaled(24, Scale);
+void CShell64::DrawRegionFilter(HDC hdc)
+{
+    const wchar_t * Labels[ShellRegion_Count] = {L"ALL", L"EU", L"USA", L"JAPAN"};
+    HGDIOBJ OldFont = SelectObject(hdc, m_SmallFont);
+    SetBkMode(hdc, TRANSPARENT);
+    for (int i = 0; i < ShellRegion_Count; i++)
+    {
+        RECT Segment = m_RegionSegments[i];
+        bool Active = m_RegionFilter == i;
+        bool Hovered = m_HoverHit == Hit_Region && m_HoverRegion == i;
+        FillRect(hdc, &Segment, Active || Hovered ? m_AccentTintBrush : m_WellBrush);
+        FrameRect(hdc, &Segment, Active || Hovered ? m_AccentBrush : m_BorderBrush);
         SetTextColor(hdc, Active || Hovered ? ShellColor_Accent() : ShellColor_Muted());
-        DrawTextW(hdc, Labels[i], (int)wcslen(Labels[i]), &Text,
+        DrawTextW(hdc, Labels[i], (int)wcslen(Labels[i]), &Segment,
                   DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
     }
     SelectObject(hdc, OldFont);
@@ -1302,19 +1842,9 @@ void CShell64::DrawTopBar(HDC hdc, const RECT & rc)
     UpdateTopBarRects(rc);
 
     float Scale = ShellScale();
-    int Left = SidebarWidth() + Scaled(24, Scale);
 
-    SetTextColor(hdc, ShellColor_Text());
     SetBkMode(hdc, TRANSPARENT);
-    HGDIOBJ OldFont = SelectObject(hdc, m_TitleFont);
-    std::wstring Title = L"PROJECT64";
-    TextOutW(hdc, Left, Scaled(14, Scale), Title.c_str(), (int)Title.length());
-
-    SelectObject(hdc, m_SmallFont);
-    SetTextColor(hdc, ShellColor_Accent());
-    std::wstring Sub = L"SHELL64";
-    TextOutW(hdc, Left, Scaled(44, Scale), Sub.c_str(), (int)Sub.length());
-
+    HGDIOBJ OldFont = SelectObject(hdc, m_SmallFont);
     SetTextColor(hdc, ShellColor_Muted());
     std::wstring Count = stdstr_f("%d games", (int)m_VisibleRoms.size()).ToUTF16();
     RECT CountRect;
@@ -1323,71 +1853,47 @@ void CShell64::DrawTopBar(HDC hdc, const RECT & rc)
     CountRect.right = m_SearchRect.right;
     CountRect.bottom = CountRect.top + Scaled(22, Scale);
     DrawTextW(hdc, Count.c_str(), (int)Count.length(), &CountRect, DT_RIGHT | DT_SINGLELINE | DT_VCENTER);
-
     SelectObject(hdc, OldFont);
 
+    RECT Logo = {Scaled(ShellLogoLeft, Scale), Scaled(ShellLogoTop, Scale),
+                 Scaled(ShellLogoLeft + ShellLogoWidth, Scale), Scaled(ShellLogoTop + ShellLogoHeight, Scale)};
+    DrawShellLogo(hdc, Logo);
+
+    DrawSectionTabs(hdc);
     DrawSearchBox(hdc, m_SearchRect);
     DrawViewButtons(hdc);
+    DrawRegionFilter(hdc);
 }
 
-void CShell64::DrawSidebar(HDC hdc, const RECT & rc)
+void CShell64::DrawSectionTabs(HDC hdc)
 {
+    const wchar_t * Labels[Section_Count] = {L"Library", L"Recent"};
+    const UINT Icons[Section_Count][2] = {{IDI_LibraryMuted, IDI_LibraryAccent}, {IDI_HistoryMuted, IDI_HistoryAccent}};
+
     float Scale = ShellScale();
-    const wchar_t * Items[Sidebar_Count] = {L"Library", L"Recent"};
-    const UINT Icons[Sidebar_Count][2] = {{IDI_LibraryMuted, IDI_LibraryAccent}, {IDI_HistoryMuted, IDI_HistoryAccent}};
-    int ItemHeight = Scaled(52, Scale);
-    int Top = TopBarHeight() + Scaled(24, Scale);
-    int Left = Scaled(18, Scale);
-    int Width = SidebarWidth() - (Left * 2);
-
-    SetBkMode(hdc, TRANSPARENT);
-    for (int i = 0; i < Sidebar_Count; i++)
-    {
-        RECT Item;
-        Item.left = Left;
-        Item.top = Top + i * ItemHeight;
-        Item.right = Left + Width;
-        Item.bottom = Item.top + ItemHeight - Scaled(6, Scale);
-
-        bool Active = false;
-        if (i == Sidebar_Library)
-        {
-            Active = !m_RecentOnly;
-        }
-        if (i == Sidebar_Recent)
-        {
-            Active = m_RecentOnly;
-        }
-
-        if (Active)
-        {
-            FillRect(hdc, &Item, Active ? m_AccentTintBrush : m_WellBrush);
-            RECT Bar = Item;
-            Bar.right = Bar.left + Scaled(4, Scale);
-            FillRect(hdc, &Bar, m_AccentBrush);
-        }
-
-        const int IconSize = Scaled(18, Scale);
-        CIcon Icon = LoadShellIcon(Icons[i][Active || m_HoverSidebar == i ? 1 : 0], IconSize);
-        DrawShellIcon(hdc, Item.left + Scaled(7, Scale), Item.top + (Item.bottom - Item.top - IconSize) / 2, Icon, IconSize);
-
-        HGDIOBJ OldFont = SelectObject(hdc, m_UiFont);
-        SetTextColor(hdc, Active || m_HoverSidebar == i ? ShellColor_Text() : ShellColor_Muted());
-        RECT Text = Item;
-        Text.left += Scaled(33, Scale);
-        DrawTextW(hdc, Items[i], (int)wcslen(Items[i]), &Text, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
-        SelectObject(hdc, OldFont);
-    }
-
+    const int IconSize = Scaled(14, Scale);
     HGDIOBJ OldFont = SelectObject(hdc, m_SmallFont);
-    SetTextColor(hdc, ShellColor_Muted());
-    std::wstring Hint = L"/ or click: search\nTab / Y: switch view\nEnter / A: launch";
-    RECT HintRect;
-    HintRect.left = Left;
-    HintRect.top = rc.bottom - Scaled(54, Scale);
-    HintRect.right = SidebarWidth() - Left;
-    HintRect.bottom = rc.bottom - Scaled(10, Scale);
-    DrawTextW(hdc, Hint.c_str(), (int)Hint.length(), &HintRect, DT_LEFT | DT_WORDBREAK);
+    SetBkMode(hdc, TRANSPARENT);
+
+    for (int i = 0; i < Section_Count; i++)
+    {
+        RECT Tab = m_SectionRects[i];
+        bool Active = i == Section_Library ? !m_RecentOnly : m_RecentOnly;
+        bool Hovered = m_HoverHit == Hit_Section && m_HoverSection == i;
+        FillRect(hdc, &Tab, Active || Hovered ? m_AccentTintBrush : m_WellBrush);
+        FrameRect(hdc, &Tab, Active || Hovered ? m_AccentBrush : m_BorderBrush);
+
+        int IconX = Tab.left + Scaled(8, Scale);
+        int IconY = Tab.top + (Tab.bottom - Tab.top - IconSize) / 2;
+        CIcon Icon = LoadShellIcon(Icons[i][Active || Hovered ? 1 : 0], IconSize);
+        DrawShellIcon(hdc, IconX, IconY, Icon, IconSize);
+
+        RECT Text = Tab;
+        Text.left += Scaled(26, Scale);
+        SetTextColor(hdc, Active || Hovered ? ShellColor_Accent() : ShellColor_Muted());
+        DrawTextW(hdc, Labels[i], (int)wcslen(Labels[i]), &Text,
+                  DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+    }
     SelectObject(hdc, OldFont);
 }
 
@@ -1407,24 +1913,11 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
 {
     float Scale = ShellScale();
     RECT Content = ContentRect(rc);
-    int Width = Content.right - Content.left;
-    float Weights[6] = {0.40f, 0.07f, 0.11f, 0.11f, 0.05f, 0.26f};
-    int ColumnWidths[6];
-    int Remaining = Width;
-    for (int i = 0; i < 6; i++)
-    {
-        if (i == 5)
-        {
-            ColumnWidths[i] = Remaining;
-        }
-        else
-        {
-            ColumnWidths[i] = (int)(Width * Weights[i] + 0.5f);
-            Remaining -= ColumnWidths[i];
-        }
-    }
+    UpdateHeaderRects(rc);
+    int ColumnWidths[Column_Count];
+    ComputeColumnWidths(Content.right - Content.left, ColumnWidths);
 
-    const wchar_t * Headers[6] = {L"Game", L"ID", L"Status", L"Genre", L"Players", L"File"};
+    const wchar_t * Headers[Column_Count] = {L"Game", L"ID", L"Region", L"Version", L"Status", L"Genre", L"Players", L"File"};
     RECT Header = Content;
     Header.top = TopBarHeight();
     Header.bottom = Header.top + TableHeaderHeight();
@@ -1432,14 +1925,46 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
 
     HGDIOBJ OldFont = SelectObject(hdc, m_SmallFont);
     SetBkMode(hdc, TRANSPARENT);
-    RECT Cell = Header;
-    for (int i = 0; i < 6; i++)
+    for (int i = 0; i < Column_Count; i++)
     {
-        Cell.right = Cell.left + ColumnWidths[i];
+        RECT Cell = m_HeaderRects[i];
         SetTextColor(hdc, ShellColor_Accent());
-        DrawTextW(hdc, Headers[i], (int)wcslen(Headers[i]), &Cell,
+        RECT Text = Cell;
+        int ArrowX = Cell.right - Scaled(9, Scale);
+        if (i == m_SortColumn)
+        {
+            int LabelLength = (int)wcslen(Headers[i]);
+            SIZE LabelSize;
+            memset(&LabelSize, 0, sizeof(LabelSize));
+            GetTextExtentPoint32W(hdc, Headers[i], LabelLength, &LabelSize);
+            ArrowX = ShellMin(Text.left + (int)LabelSize.cx + Scaled(12, Scale), Cell.right - Scaled(9, Scale));
+            Text.right = (LONG)ShellMax((int)Text.left, ShellMin((int)Text.right, ArrowX - Scaled(6, Scale)));
+        }
+        DrawTextW(hdc, Headers[i], (int)wcslen(Headers[i]), &Text,
                   DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
-        Cell.left = Cell.right;
+
+        if (i == m_SortColumn)
+        {
+            int CenterX = ArrowX;
+            int CenterY = (Cell.top + Cell.bottom) / 2;
+            int Size = Scaled(4, Scale);
+            POINT Arrow[3];
+            if (m_SortAscending)
+            {
+                Arrow[0] = {CenterX, CenterY - Size};
+                Arrow[1] = {CenterX - Size, CenterY + Size};
+                Arrow[2] = {CenterX + Size, CenterY + Size};
+            }
+            else
+            {
+                Arrow[0] = {CenterX, CenterY + Size};
+                Arrow[1] = {CenterX - Size, CenterY - Size};
+                Arrow[2] = {CenterX + Size, CenterY - Size};
+            }
+            HGDIOBJ OldBrush = SelectObject(hdc, m_AccentBrush);
+            Polygon(hdc, Arrow, 3);
+            SelectObject(hdc, OldBrush);
+        }
     }
     SelectObject(hdc, OldFont);
 
@@ -1454,6 +1979,8 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
     IntersectClipRect(hdc, Content.left, Content.top, Content.right, Content.bottom);
 
     OldFont = SelectObject(hdc, m_UiFont);
+    int FlagWidth = Scaled(16, Scale);
+    int FlagHeight = Scaled(11, Scale);
     for (size_t i = 0; i < m_Rows.size(); i++)
     {
         const SHELL_ROW & Row = m_Rows[i];
@@ -1471,7 +1998,7 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
         }
 
         RECT Logo = Row.Rect;
-        Logo.right = Row.Rect.left + ColumnWidths[0];
+        Logo.right = Row.Rect.left + ColumnWidths[Column_Game];
         int Pad = Scaled(4, Scale);
         Logo.left += Pad;
         Logo.right -= Pad;
@@ -1498,24 +2025,30 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
                       DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
         }
 
-        const std::wstring Values[6] = {
-            Row.Title, Row.CartID, Row.Status, Row.Genre, Row.Players, Row.FileName};
+        const std::wstring Values[Column_Count] = {
+            Row.Title, Row.CartID, Row.RegionCode, Row.Version, Row.Status, Row.Genre, Row.Players, Row.FileName};
         RECT RowCell = Row.Rect;
-        for (int c = 0; c < 6; c++)
+        for (int c = 0; c < Column_Count; c++)
         {
             RowCell.right = RowCell.left + ColumnWidths[c];
             RECT TextCell = RowCell;
-            if (c == 0)
+            if (c == Column_Game)
             {
                 TextCell.left = Logo.right + Scaled(8, Scale);
             }
-            if (Focused && c == 0)
+            if (c == Column_Region)
+            {
+                DrawRegionFlag(hdc, RowCell.left + Pad, RowCell.top + (Row.Rect.bottom - Row.Rect.top - FlagHeight) / 2,
+                               FlagWidth, FlagHeight, RomRegion(Info));
+                TextCell.left += Pad + FlagWidth + Scaled(5, Scale);
+            }
+            if (Focused && c == Column_Game)
             {
                 SetTextColor(hdc, ShellColor_Accent());
             }
             else
             {
-                SetTextColor(hdc, c == 0 ? ShellColor_Text() : ShellColor_Muted());
+                SetTextColor(hdc, c == Column_Game ? ShellColor_Text() : ShellColor_Muted());
             }
             DrawTextW(hdc, Values[c].c_str(), (int)Values[c].length(), &TextCell,
                       DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
@@ -1532,7 +2065,7 @@ void CShell64::DrawTiles(HDC hdc, const RECT & rc)
 {
     float Scale = ShellScale();
     int ClipTop = TopBarHeight();
-    int ClipLeft = SidebarWidth();
+    int ClipLeft = 0;
 
     SaveDC(hdc);
     IntersectClipRect(hdc, ClipLeft, ClipTop, rc.right - Scaled(12, Scale), rc.bottom);
@@ -1698,7 +2231,6 @@ void CShell64::OnPaint(HDC hdc)
 
     DrawBackground(MemDC, rc);
     DrawTopBar(MemDC, rc);
-    DrawSidebar(MemDC, rc);
     DrawContent(MemDC, rc);
 
     BitBlt(hdc, 0, 0, rc.right, rc.bottom, MemDC, 0, 0, SRCCOPY);
@@ -1734,6 +2266,14 @@ int CShell64::RowAt(int X, int Y) const
 
 CShell64::SHELL_HIT CShell64::HitTest(int X, int Y, const RECT & Client) const
 {
+    if (m_ViewMode == ShellView_Table && HeaderAt(X, Y) >= 0)
+    {
+        return Hit_Header;
+    }
+    if (RegionAt(X, Y) >= 0)
+    {
+        return Hit_Region;
+    }
     if (!m_SearchText.empty() && PtInRect(&m_SearchClearRect, POINT{X, Y}))
     {
         return Hit_SearchClear;
@@ -1763,30 +2303,49 @@ CShell64::SHELL_HIT CShell64::HitTest(int X, int Y, const RECT & Client) const
         break;
     }
 
-    if (SidebarAt(X, Y) >= 0)
+    if (SectionAt(X, Y) >= 0)
     {
-        return Hit_Sidebar;
+        return Hit_Section;
     }
 
     int Item = m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y);
     return Item >= 0 ? Hit_Item : Hit_None;
 }
 
-int CShell64::SidebarAt(int X, int Y) const
+int CShell64::SectionAt(int X, int Y) const
 {
-    if (X < 0 || X > SidebarWidth())
+    for (int i = 0; i < Section_Count; i++)
     {
-        return -1;
+        if (PtInRect(&m_SectionRects[i], POINT{X, Y}))
+        {
+            return i;
+        }
     }
-    float Scale = ShellScale();
-    int ItemHeight = Scaled(52, Scale);
-    int Top = TopBarHeight() + Scaled(24, Scale);
-    if (Y < Top || Y > Top + Sidebar_Count * ItemHeight)
+    return -1;
+}
+
+int CShell64::RegionAt(int X, int Y) const
+{
+    for (int i = 0; i < ShellRegion_Count; i++)
     {
-        return -1;
+        if (PtInRect(&m_RegionSegments[i], POINT{X, Y}))
+        {
+            return i;
+        }
     }
-    int Index = (Y - Top) / ItemHeight;
-    return Index >= 0 && Index < Sidebar_Count ? Index : -1;
+    return -1;
+}
+
+int CShell64::HeaderAt(int X, int Y) const
+{
+    for (int i = 0; i < Column_Count; i++)
+    {
+        if (PtInRect(&m_HeaderRects[i], POINT{X, Y}))
+        {
+            return i;
+        }
+    }
+    return -1;
 }
 
 void CShell64::SetViewMode(int View)
@@ -1796,8 +2355,9 @@ void CShell64::SetViewMode(int View)
         return;
     }
     m_ViewMode = View;
+    UISettingsSaveDword(UserInterface_ShellViewMode, (uint32_t)View);
     m_HoverTile = -1;
-    m_HoverSidebar = -1;
+    m_HoverSection = -1;
     m_HoverHit = Hit_None;
     SetSearchFocus(false);
     BuildView();
@@ -1820,16 +2380,58 @@ void CShell64::SetSearchFocus(bool Focus)
     }
 }
 
-void CShell64::ClearSearch(void)
+void CShell64::SetRegionFilter(int Region)
 {
-    m_SearchText.clear();
-    m_Caret = 0;
+    if (Region < 0 || Region >= ShellRegion_Count)
+    {
+        return;
+    }
+    m_RegionFilter = Region;
+    UISettingsSaveDword(UserInterface_ShellRegionFilter, (uint32_t)Region);
+}
+
+void CShell64::SetSortColumn(int Column)
+{
+    if (Column < 0 || Column >= Column_Count)
+    {
+        return;
+    }
+    if (Column == m_SortColumn)
+    {
+        m_SortAscending = !m_SortAscending;
+    }
+    else
+    {
+        m_SortColumn = Column;
+        m_SortAscending = true;
+    }
     m_ScrollY = 0;
     BuildView();
     if (m_hWnd != nullptr)
     {
         InvalidateRect(m_hWnd, nullptr, TRUE);
     }
+}
+
+void CShell64::ApplyFilters(bool ResetScroll)
+{
+    if (ResetScroll)
+    {
+        m_ScrollY = 0;
+    }
+    BuildView();
+    if (m_hWnd != nullptr)
+    {
+        InvalidateRect(m_hWnd, nullptr, TRUE);
+    }
+}
+
+void CShell64::ClearSearch(void)
+{
+    m_SearchText.clear();
+    m_Caret = 0;
+    // The region filter is deliberately left alone; ALL is the region reset.
+    ApplyFilters();
 }
 
 void CShell64::SelectCursor(int Index)
@@ -1905,12 +2507,7 @@ void CShell64::OnChar(WPARAM wParam)
     }
     m_SearchText.insert(m_Caret, 1, (wchar_t)wParam);
     m_Caret++;
-    m_ScrollY = 0;
-    BuildView();
-    if (m_hWnd != nullptr)
-    {
-        InvalidateRect(m_hWnd, nullptr, TRUE);
-    }
+    ApplyFilters();
 }
 
 void CShell64::OnKeyDown(WPARAM wParam)
@@ -1928,12 +2525,7 @@ void CShell64::OnKeyDown(WPARAM wParam)
             {
                 m_Caret--;
                 m_SearchText.erase(m_Caret, 1);
-                m_ScrollY = 0;
-                BuildView();
-                if (m_hWnd != nullptr)
-                {
-                    InvalidateRect(m_hWnd, nullptr, TRUE);
-                }
+                ApplyFilters();
             }
             break;
         case VK_LEFT:
@@ -2031,14 +2623,18 @@ void CShell64::OnMouseMove(int X, int Y)
     }
 
     RECT Client = {0, 0, m_ClientWidth, m_ClientHeight};
+    UpdateTopBarRects(Client);
+    UpdateHeaderRects(Client);
     SHELL_HIT Hit = HitTest(X, Y, Client);
     int Item = Hit == Hit_Item ? (m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y)) : -1;
-    int SidebarItem = Hit == Hit_Sidebar ? SidebarAt(X, Y) : -1;
-    if (Hit != m_HoverHit || Item != m_HoverTile || SidebarItem != m_HoverSidebar)
+    int Section = Hit == Hit_Section ? SectionAt(X, Y) : -1;
+    int Region = Hit == Hit_Region ? RegionAt(X, Y) : -1;
+    if (Hit != m_HoverHit || Item != m_HoverTile || Section != m_HoverSection || Region != m_HoverRegion)
     {
         m_HoverHit = Hit;
         m_HoverTile = Item;
-        m_HoverSidebar = SidebarItem;
+        m_HoverSection = Section;
+        m_HoverRegion = Region;
         InvalidateRect(m_hWnd, nullptr, TRUE);
     }
 }
@@ -2048,10 +2644,33 @@ void CShell64::OnMouseDown(int X, int Y, bool DoubleClick)
     SetFocus(m_hWnd);
 
     RECT Client = {0, 0, m_ClientWidth, m_ClientHeight};
+    UpdateTopBarRects(Client);
+    UpdateHeaderRects(Client);
     SHELL_HIT Hit = HitTest(X, Y, Client);
 
     switch (Hit)
     {
+    case Hit_Region:
+    {
+        int Region = RegionAt(X, Y);
+        if (Region >= 0)
+        {
+            SetSearchFocus(false);
+            SetRegionFilter(Region);
+            ApplyFilters();
+        }
+        return;
+    }
+    case Hit_Header:
+    {
+        int Column = HeaderAt(X, Y);
+        if (Column >= 0)
+        {
+            SetSearchFocus(false);
+            SetSortColumn(Column);
+        }
+        return;
+    }
     case Hit_Search:
         m_Caret = m_SearchText.length();
         SetSearchFocus(true);
@@ -2086,12 +2705,13 @@ void CShell64::OnMouseDown(int X, int Y, bool DoubleClick)
         }
         return;
     }
-    case Hit_Sidebar:
+    case Hit_Section:
     {
-        int SidebarItem = SidebarAt(X, Y);
-        if (SidebarItem >= 0)
+        int Section = SectionAt(X, Y);
+        if (Section >= 0)
         {
-            m_RecentOnly = SidebarItem == Sidebar_Recent;
+            m_RecentOnly = Section == Section_Recent;
+            UISettingsSaveDword(UserInterface_ShellSection, m_RecentOnly ? 1u : 0u);
             m_Cursor = 0;
             m_ScrollY = 0;
             SetSearchFocus(false);
@@ -2327,6 +2947,99 @@ void CShell64::BuildCoverIndex(void)
     } while (FindNextFileA(Find, &FindData) != 0);
 
     FindClose(Find);
+}
+
+HBITMAP CShell64::LoadShellLogo(void)
+{
+    HINSTANCE Instance = GetModuleHandle(nullptr);
+    HRSRC Resource = FindResource(Instance, MAKEINTRESOURCE(IDR_SHELL64_LOGO), RT_RCDATA);
+    if (Resource == nullptr)
+    {
+        return nullptr;
+    }
+
+    HGLOBAL Global = LoadResource(Instance, Resource);
+    LPVOID Data = Global == nullptr ? nullptr : LockResource(Global);
+    DWORD Size = SizeofResource(Instance, Resource);
+    if (Data == nullptr || Size == 0)
+    {
+        return nullptr;
+    }
+
+    size_t Width = 0, Height = 0;
+    std::vector<uint8_t> Rgba;
+    if (CN64Image::ReadPNG((uint8_t *)Data, Size, &Width, &Height, Rgba) != N64IMG_OK ||
+        Width == 0 || Height == 0 || Rgba.size() < Width * Height * 4)
+    {
+        return nullptr;
+    }
+
+    BITMAPINFO bi;
+    memset(&bi, 0, sizeof(bi));
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = (LONG)Width;
+    bi.bmiHeader.biHeight = -(LONG)Height;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+
+    HDC ScreenDC = GetDC(nullptr);
+    void * Bits = nullptr;
+    HBITMAP Bitmap = CreateDIBSection(ScreenDC, &bi, DIB_RGB_COLORS, &Bits, nullptr, 0);
+    ReleaseDC(nullptr, ScreenDC);
+    if (Bitmap == nullptr || Bits == nullptr)
+    {
+        return nullptr;
+    }
+
+    // The top bar is a solid Well colour, so composite the logo onto it once
+    // instead of adding an AlphaBlend dependency.
+    COLORREF Back = ShellColor_Well();
+    const uint8_t BackR = (uint8_t)GetRValue(Back);
+    const uint8_t BackG = (uint8_t)GetGValue(Back);
+    const uint8_t BackB = (uint8_t)GetBValue(Back);
+
+    uint8_t * Dst = (uint8_t *)Bits;
+    for (size_t i = 0; i < Width * Height; i++)
+    {
+        const uint8_t * Src = &Rgba[i * 4];
+        uint8_t Alpha = Src[3];
+        if (Alpha < 24)
+        {
+            Alpha = 0;
+        }
+        Dst[i * 4 + 0] = (uint8_t)((Src[2] * Alpha + BackB * (255 - Alpha)) / 255);
+        Dst[i * 4 + 1] = (uint8_t)((Src[1] * Alpha + BackG * (255 - Alpha)) / 255);
+        Dst[i * 4 + 2] = (uint8_t)((Src[0] * Alpha + BackR * (255 - Alpha)) / 255);
+        Dst[i * 4 + 3] = 255;
+    }
+
+    m_LogoWidth = (int)Width;
+    m_LogoHeight = (int)Height;
+    return Bitmap;
+}
+
+void CShell64::DrawShellLogo(HDC hdc, const RECT & rc)
+{
+    if (m_LogoBitmap == nullptr)
+    {
+        return;
+    }
+
+    HDC MemDC = CreateCompatibleDC(hdc);
+    if (MemDC == nullptr)
+    {
+        return;
+    }
+
+    HGDIOBJ OldBitmap = SelectObject(MemDC, m_LogoBitmap);
+    int OldMode = SetStretchBltMode(hdc, HALFTONE);
+    SetBrushOrgEx(hdc, 0, 0, nullptr);
+    StretchBlt(hdc, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top, MemDC, 0, 0, m_LogoWidth, m_LogoHeight,
+               SRCCOPY);
+    SetStretchBltMode(hdc, OldMode);
+    SelectObject(MemDC, OldBitmap);
+    DeleteDC(MemDC);
 }
 
 HBITMAP CShell64::LoadCover(const CRomList::ROM_INFO * Info)

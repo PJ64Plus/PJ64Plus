@@ -19,6 +19,12 @@
 #define IDI_HistoryMuted                40210
 #define IDI_ClearAccent                 40211
 #define IDI_ClearMuted                  40212
+#define IDI_MenuFile                    40213
+#define IDI_MenuSystem                  40217
+#define IDI_MenuOptions                 40214
+#define IDI_MenuDebugger                40215
+#define IDI_MenuHelp                    40216
+#define IDR_SHELL64_LOGO                40218
 #define IDB_TRI_STATE                   113
 #define IDD_Cheats_DumpMemory           117
 #define IDD_Debugger_Memory             118

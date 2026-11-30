@@ -91,6 +91,18 @@ IDI_HistoryMuted        ICON                    "Icons\\history-muted.ico"
 IDI_ClearAccent         ICON                    "Icons\\x-accent.ico"
 
 IDI_ClearMuted          ICON                    "Icons\\x-muted.ico"
+IDI_MenuFile            ICON                    "Icons\\menu-file.ico"
+
+IDI_MenuSystem          ICON                    "Icons\\menu-system.ico"
+
+IDI_MenuOptions         ICON                    "Icons\\menu-options.ico"
+
+IDI_MenuDebugger        ICON                    "Icons\\menu-debugger.ico"
+
+IDI_MenuHelp            ICON                    "Icons\\menu-help.ico"
+
+IDR_SHELL64_LOGO        RCDATA                  "Icons\\P64Plus_Logo_side.png"
+
 
 
 /////////////////////////////////////////////////////////////////////////////

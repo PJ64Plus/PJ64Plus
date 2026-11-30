@@ -27,7 +27,7 @@ public:
         return m_SearchFocused;
     }
     void Refresh(void);
-    void Resize(int Width, int Height);
+    void Resize(int Width, int Height, int Top = 0);
     std::string SelectedRomPath(void) const;
     HWND Handle(void) const
     {
@@ -49,6 +49,9 @@ private:
         int RomIndex;
         std::wstring Title;
         std::wstring CartID;
+        std::wstring Region;
+        std::wstring RegionCode;
+        std::wstring Version;
         std::wstring Status;
         std::wstring Genre;
         std::wstring Players;
@@ -57,9 +60,9 @@ private:
 
     enum
     {
-        Sidebar_Library = 0,
-        Sidebar_Recent = 1,
-        Sidebar_Count = 2
+        Section_Library = 0,
+        Section_Recent = 1,
+        Section_Count = 2
     };
 
     enum
@@ -77,6 +80,28 @@ private:
         ShellView_Count = 2
     };
 
+    enum
+    {
+        ShellRegion_All = 0,
+        ShellRegion_EU,
+        ShellRegion_USA,
+        ShellRegion_Japan,
+        ShellRegion_Count
+    };
+
+    enum
+    {
+        Column_Game = 0,
+        Column_ID,
+        Column_Region,
+        Column_Version,
+        Column_Status,
+        Column_Genre,
+        Column_Players,
+        Column_File,
+        Column_Count
+    };
+
     enum SHELL_HIT
     {
         Hit_None = 0,
@@ -84,10 +109,12 @@ private:
         Hit_SearchClear,
         Hit_ViewTable,
         Hit_ViewGrid,
+        Hit_Region,
+        Hit_Header,
         Hit_ScrollThumb,
         Hit_ScrollAbove,
         Hit_ScrollBelow,
-        Hit_Sidebar,
+        Hit_Section,
         Hit_Item
     };
 
@@ -115,23 +142,26 @@ private:
 
     void DrawBackground(HDC hdc, const RECT & rc);
     void DrawTopBar(HDC hdc, const RECT & rc);
-    void DrawSidebar(HDC hdc, const RECT & rc);
+    void DrawShellLogo(HDC hdc, const RECT & rc);
+    void DrawSectionTabs(HDC hdc);
     void DrawContent(HDC hdc, const RECT & rc);
     void DrawTiles(HDC hdc, const RECT & rc);
     void DrawTable(HDC hdc, const RECT & rc);
     void DrawSearchBox(HDC hdc, const RECT & rc);
     void DrawViewButtons(HDC hdc);
+    void DrawRegionFilter(HDC hdc);
     void DrawScrollBar(HDC hdc, const RECT & rc);
 
     SHELL_HIT HitTest(int X, int Y, const RECT & Client) const;
     int TileAt(int X, int Y) const;
     int RowAt(int X, int Y) const;
-    int SidebarAt(int X, int Y) const;
+    int SectionAt(int X, int Y) const;
+    int RegionAt(int X, int Y) const;
+    int HeaderAt(int X, int Y) const;
     int ScrollBarHitTest(int X, int Y, const RECT & Client) const;
     RECT ScrollBarTrack(const RECT & Client) const;
     RECT ScrollBarThumb(const RECT & Client) const;
     RECT ContentRect(const RECT & Client) const;
-    int SidebarWidth(void) const;
     int TopBarHeight(void) const;
     int TileColumns(void) const;
     int TableRowHeight(void) const;
@@ -141,17 +171,26 @@ private:
     void MoveCursor(int Delta);
     void SetViewMode(int View);
     void SetSearchFocus(bool Focus);
+    void SetRegionFilter(int Region);
+    void SetSortColumn(int Column);
+    void ApplyFilters(bool ResetScroll = true);
     void ClearSearch(void);
     void LaunchSelected(void);
     void ScrollTo(int Offset);
 
     bool MatchesSearch(const CRomList::ROM_INFO * Info) const;
+    int RomRegion(const CRomList::ROM_INFO * Info) const;
+    bool MatchesRegion(const CRomList::ROM_INFO * Info) const;
+    bool MatchesFilters(const CRomList::ROM_INFO * Info) const;
     std::wstring DisplayTitle(const CRomList::ROM_INFO * Info) const;
     std::wstring MetaLine(const CRomList::ROM_INFO * Info) const;
 
     void UpdateTopBarRects(const RECT & Client);
+    void UpdateHeaderRects(const RECT & Client);
+    static void ComputeColumnWidths(int Width, int Widths[Column_Count]);
 
     HBITMAP LoadCover(const CRomList::ROM_INFO * Info);
+    HBITMAP LoadShellLogo(void);
     void BuildCoverIndex(void);
     void ReleaseCovers(void);
     std::string CoversDirectory(void) const;
@@ -164,8 +203,12 @@ private:
     int m_Cursor;
     int m_SelectedRom;
     int m_HoverTile;
-    int m_HoverSidebar;
+    int m_HoverSection;
     int m_HoverHit;
+    int m_HoverRegion;
+    int m_RegionFilter;
+    int m_SortColumn;
+    bool m_SortAscending;
     int m_ScrollY;
     int m_ContentHeight;
     int m_ClientWidth;
@@ -181,8 +224,12 @@ private:
     bool m_SearchFocused;
     RECT m_SearchRect;
     RECT m_SearchClearRect;
+    RECT m_SectionRects[Section_Count];
     RECT m_ViewTableRect;
     RECT m_ViewGridRect;
+    RECT m_RegionRect;
+    RECT m_RegionSegments[ShellRegion_Count];
+    RECT m_HeaderRects[Column_Count];
     COVER_MAP m_Covers;
     COVER_INDEX m_CoverFiles;
     bool m_CoverIndexBuilt;
@@ -193,6 +240,9 @@ private:
     HFONT m_TitleFont;
     HFONT m_UiFont;
     HFONT m_SmallFont;
+    HBITMAP m_LogoBitmap;
+    int m_LogoWidth;
+    int m_LogoHeight;
     HBRUSH m_BackgroundBrush;
     HBRUSH m_SurfaceBrush;
     HBRUSH m_WellBrush;

@@ -310,6 +310,7 @@
     <Image Include="UserInterface\Icons\history-muted.ico" />
     <Image Include="UserInterface\Icons\x-accent.ico" />
     <Image Include="UserInterface\Icons\x-muted.ico" />
+    <Image Include="UserInterface\Icons\P64Plus_Logo_side.png" />
     <Image Include="UserInterface\Icons\PJ64.ICO" />
     <Image Include="UserInterface\Icons\right.ico" />
   </ItemGroup>

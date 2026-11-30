@@ -3,6 +3,7 @@
 #include "Debugger/Breakpoints.h"
 #include "Debugger/ScriptSystem.h"
 #include "DiscordRPC.h"
+#include "MainWindow.h"
 #include "RomInformation.h"
 #include <Project64-core/N64System/N64Disk.h>
 #include <Project64\UserInterface\About.h>
@@ -204,6 +205,10 @@ void CMainMenu::OnEndEmulation(void)
     {
         g_BaseSystem->CloseCpu();
     }
+    // CloseCpu pumps messages while the emulation thread shuts down, so the
+    // first restore can run before the GFX plugin released the window. Apply
+    // the shell size again now that everything is finished (menu and F12).
+    m_Gui->RestoreShellWindowSize();
     m_Gui->SaveWindowLoc();
 
     if (UISettingsLoadBool(Setting_EnableDiscordRPC))
