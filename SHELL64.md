@@ -84,7 +84,7 @@ dezelfde CartID niet de cover van het origineel erft. Zie ook
 
 ## Bouwen (vanuit een git clone)
 
-Een gewone clone is genoeg; `--recursive` is niet verplicht:
+Een gewone clone is genoeg; er zijn geen submodules:
 
 ```bat
 git clone https://github.com/<owner>/<repo>.git P64Plus
@@ -109,9 +109,10 @@ clone-beta.bat https://github.com/<owner>/<repo>.git MijnP64Plus beta/p64plus
 
 Let op: de gekozen branch moet in de opgegeven repository bestaan.
 
-`build.bat` controleert de submodules tijdens de build en haalt ze indien nodig op
-met `git submodule update --init --recursive`, op de commits die in de repository
-vastliggen. `--recursive` bij de clone is dus alleen een versnelling, geen eis.
+`build.bat` controleert of de GLideN64- en SDL-broncode aanwezig is. Die zit
+gewoon in de repository, dus er wordt niets gedownload en `git submodule` is
+niet meer nodig. Ontbreekt de map toch, dan stopt de build met een duidelijke
+melding; clone de repository dan opnieuw.
 
 Vereisten: Git en Visual Studio met de workload `Desktop development with C++`
 (plus de Windows 10 SDK). De bats draaien een volledige `rebuild -allplugins`;

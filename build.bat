@@ -7,7 +7,6 @@ set "ROOT=%CD%"
 set "BUILDCONFIG=Release"
 set "BUILDPLATFORM=Win32"
 set "ACTION=Build"
-set "INIT_SUBMODULES=1"
 set "BUILD_INSTALLER=0"
 set "BUILD_ALLPLUGINS=0"
 set "BUILD_INPUT=0"
@@ -26,7 +25,6 @@ if /I "%ARG%"=="win32"         (set "BUILDPLATFORM=Win32"       & set "KNOWN=1")
 if /I "%ARG%"=="x64"           (set "BUILDPLATFORM=x64"         & set "KNOWN=1")
 if /I "%ARG%"=="rebuild"       (set "ACTION=Rebuild"       & set "KNOWN=1")
 if /I "%ARG%"=="clean"         (set "ACTION=Clean"         & set "KNOWN=1")
-if /I "%ARG%"=="-nosubmodules" (set "INIT_SUBMODULES=0"    & set "KNOWN=1")
 if /I "%ARG%"=="-installer"    (set "BUILD_INSTALLER=1"    & set "KNOWN=1")
 if /I "%ARG%"=="-allplugins"   (set "BUILD_ALLPLUGINS=1"   & set "KNOWN=1")
 if /I "%ARG%"=="-input"        (set "BUILD_INPUT=1"        & set "KNOWN=1")
@@ -134,32 +132,20 @@ for %%F in (Project64.sln Source\Project64\Project64.vcxproj Source\Project64-in
 )
 if "!MISSING!"=="1" goto fail
 
-echo [4/7] Checking git submodules...
-if "%INIT_SUBMODULES%"=="1" (
-    set "NEED_SUBMODULES=0"
-    if not exist "external\sdl\include\SDL.h" set "NEED_SUBMODULES=1"
-    if not exist "Source\GLideN64\Source\src\GLideN64.cpp" set "NEED_SUBMODULES=1"
-    if "!NEED_SUBMODULES!"=="1" (
-        echo   Fetching submodules: GLideN64 and SDL...
-        git submodule update --init --recursive
-        if errorlevel 1 (
-            echo [ERROR] Could not initialize the git submodules. Check your network/proxy and retry.
-            goto fail
-        )
-    ) else (
-        echo   Submodules are present.
-    )
-) else (
-    echo   Skipped ^(-nosubmodules^).
+echo [4/7] Checking bundled dependencies...
+set "NEED_DEPENDENCIES=0"
+if not exist "external\sdl\include\SDL.h" set "NEED_DEPENDENCIES=1"
+if not exist "Source\GLideN64\Source\src\GLideN64.cpp" set "NEED_DEPENDENCIES=1"
+if "!NEED_DEPENDENCIES!"=="1" (
+    echo [ERROR] Bundled GLideN64/SDL sources are missing.
+    echo         This source tree is incomplete; clone the repository again.
+    goto fail
 )
+echo   GLideN64 and SDL sources are present.
 
 echo [5/7] Checking optional tools...
 if "%BUILD_INSTALLER%"=="1" if not exist "Bin\Inno Setup\ISCC.exe" (
     echo [ERROR] Inno Setup not found: "%ROOT%\Bin\Inno Setup\ISCC.exe"
-    goto fail
-)
-if "%BUILD_GLIDEN64%"=="1" if not exist "Source\GLideN64\Source\src\GLideN64.cpp" (
-    echo [ERROR] GLideN64 submodule is missing. Run without -nosubmodules.
     goto fail
 )
 if "%MAKE_PACKAGE%"=="1" (
@@ -291,7 +277,6 @@ echo.
 echo Usage: build.bat [Release^|Debug] [Win32^|x64] [rebuild^|clean] [options]
 echo.
 echo Options:
-echo   -nosubmodules   Do not fetch GLideN64/SDL submodules
 echo   -installer      Also build the Inno Setup installer ^(Win32 only; adds -allplugins^)
 echo   -allplugins     Build all required plugins ^(audio, video, RSP, input, GLideN64^)
 echo   -input          Also build the Project64-Input plugin
