@@ -65,17 +65,38 @@ Lucide is ISC-licentie; `search` en `x` zijn daarnaast afgeleid van Feather
 
 ## Covers
 
-PNG-covers gaan in de Project64-configmap:
+De beta-source bevat een set PNG-covers in `Config\Covers\`, met No-Intro-
+bestandsnamen. `build.bat` kopieert die map tijdens elke build naar:
 
 ```text
 Bin\Win32\Release\Config\Covers\<CartID>.png
 Bin\Win32\Release\Config\Covers\<ROM-bestandsnaam>.png
+Bin\x64\Release\Config\Covers\...
 ```
 
 Voorbeeld: `NSME.png` of `Super_Mario_64.png`. Zonder cover toont de tegel een
 voorloopletter. Covers worden aspect-ratio-behoudend en met halftone-filtering
-geschaald. `Config\Covers\convert-to-argb.ps1` zet palet-PNG's om naar 32-bit ARGB;
-originalen staan in `Config\Covers\_original`. Zie ook `Config\Covers\README.txt`.
+geschaald. `Config\Covers\convert-to-argb.ps1` zet nieuwe palet-PNG's om naar
+32-bit ARGB; een eventuele backup komt dan in `Config\Covers\_original` terecht.
+Zie ook `Config\Covers\README.txt`.
+
+## Bouwen (vanuit een git clone)
+
+Een gewone clone is genoeg; `--recursive` is niet verplicht:
+
+```bat
+git clone https://github.com/<owner>/<repo>.git P64Plus
+cd P64Plus
+build-win32.bat
+```
+
+`build.bat` controleert de submodules tijdens de build en haalt ze indien nodig op
+met `git submodule update --init --recursive`, op de commits die in de repository
+vastliggen. `--recursive` bij de clone is dus alleen een versnelling, geen eis.
+
+Vereisten: Git en Visual Studio met de workload `Desktop development with C++`
+(plus de Windows 10 SDK). De bats draaien een volledige `rebuild -allplugins`;
+de uitvoer staat in `Bin\<platform>\Release\Project64.exe`.
 
 ## Revertpunt
 

@@ -27,8 +27,7 @@ Thumbs.db
 /Bin/x64/Release
 /build
 /Config/Cheats-User
-/Config/Covers/*
-!/Config/Covers/README.txt
+/Config/Covers/_tmp_*.png
 /Config/Enhancements-User
 /Config/Project64.cache3
 /Config/Project64.cfg

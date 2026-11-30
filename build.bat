@@ -174,8 +174,8 @@ if "%MAKE_PACKAGE%"=="1" (
 
 if /I "%BUILDPLATFORM%"=="x64" (set "VCARCH=amd64") else (set "VCARCH=x86")
 
-set "MSBOPTS=/nologo /m /clp:ErrorsOnly;Summary /p:Configuration=%BUILDCONFIG% /p:Platform=%BUILDPLATFORM% /p:SolutionDir=%ROOT%\"
-if "%VERBOSE%"=="1" set "MSBOPTS=/nologo /m /v:normal /p:Configuration=%BUILDCONFIG% /p:Platform=%BUILDPLATFORM% /p:SolutionDir=%ROOT%\"
+set "MSBOPTS=/nologo /m:1 /clp:ErrorsOnly;Summary /p:Configuration=%BUILDCONFIG% /p:Platform=%BUILDPLATFORM% /p:SolutionDir=%ROOT%\"
+if "%VERBOSE%"=="1" set "MSBOPTS=/nologo /m:1 /v:normal /p:Configuration=%BUILDCONFIG% /p:Platform=%BUILDPLATFORM% /p:SolutionDir=%ROOT%\"
 
 echo [6/7] Initializing Visual Studio environment ^(%VCARCH%^)...
 call "%VCVARSALL%" %VCARCH%
@@ -237,6 +237,7 @@ if "%BUILD_INSTALLER%"=="1" (
 echo   - Covers
 set "RUNTIMECONFIG=%ROOT%\Bin\%BUILDPLATFORM%\%BUILDCONFIG%\Config"
 if not exist "%RUNTIMECONFIG%" mkdir "%RUNTIMECONFIG%"
+if exist "%RUNTIMECONFIG%\Covers" rmdir /S /Q "%RUNTIMECONFIG%\Covers"
 if exist "%ROOT%\Config\Covers" (
     xcopy /E /Y /I /Q "%ROOT%\Config\Covers\*" "%RUNTIMECONFIG%\Covers\" >nul
     if errorlevel 1 (
