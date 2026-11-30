@@ -92,6 +92,16 @@ cd P64Plus
 build-win32.bat
 ```
 
+Met de helper hoef je de clone-opdracht niet zelf te typen:
+
+```bat
+clone-beta.bat D:\AI\projects\project64 P64Plus_beta_tester
+```
+
+Die cloned `beta/p64plus` en stopt daarna; de build start je zelf met
+`build-win32.bat` of `build-x64.bat`. Zonder argumenten gebruikt de bat de
+lokale repo, mapnaam `P64Plus_beta_tester` en branch `beta/p64plus`.
+
 `build.bat` controleert de submodules tijdens de build en haalt ze indien nodig op
 met `git submodule update --init --recursive`, op de commits die in de repository
 vastliggen. `--recursive` bij de clone is dus alleen een versnelling, geen eis.
