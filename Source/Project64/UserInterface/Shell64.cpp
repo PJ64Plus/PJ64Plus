@@ -67,6 +67,173 @@ const int ColumnPlayers = 6;
 const int ColumnFile = 7;
 const int ColumnTotal = 8;
 
+// Cover thumbnails are generated once and cached on disk. The source PNGs are
+// never modified; this is only an in-memory/persisted preview at a size large
+// enough for the biggest grid tile at 200% DPI.
+const UINT WM_COVER_READY = WM_APP + 1;
+const int CoverThumbMaxWidth = 400;
+const int CoverThumbMaxHeight = 250;
+const uint32_t CoverCacheVersion = 3;
+const char CoverCacheMagic[8] = {'P', '6', '4', 'T', 'H', 'M', 'B', '1'};
+
+void PutCacheU32(std::vector<uint8_t> & Data, uint32_t Value)
+{
+    Data.push_back((uint8_t)(Value & 0xFF));
+    Data.push_back((uint8_t)((Value >> 8) & 0xFF));
+    Data.push_back((uint8_t)((Value >> 16) & 0xFF));
+    Data.push_back((uint8_t)((Value >> 24) & 0xFF));
+}
+
+bool GetCacheU32(const std::vector<uint8_t> & Data, size_t & Pos, uint32_t & Value)
+{
+    if (Pos + 4 > Data.size())
+    {
+        return false;
+    }
+    Value = (uint32_t)Data[Pos] | ((uint32_t)Data[Pos + 1] << 8) | ((uint32_t)Data[Pos + 2] << 16) |
+            ((uint32_t)Data[Pos + 3] << 24);
+    Pos += 4;
+    return true;
+}
+
+HBITMAP CreateThumbBitmap(const std::vector<uint8_t> & Bytes, int Width, int Height)
+{
+    if (Bytes.size() < (size_t)Width * Height * 4 || Width <= 0 || Height <= 0)
+    {
+        return nullptr;
+    }
+
+    BITMAPINFO bi;
+    memset(&bi, 0, sizeof(bi));
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = Width;
+    bi.bmiHeader.biHeight = -Height;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+
+    HDC ScreenDC = GetDC(nullptr);
+    void * Bits = nullptr;
+    HBITMAP Bitmap = CreateDIBSection(ScreenDC, &bi, DIB_RGB_COLORS, &Bits, nullptr, 0);
+    ReleaseDC(nullptr, ScreenDC);
+    if (Bitmap == nullptr || Bits == nullptr)
+    {
+        if (Bitmap != nullptr)
+        {
+            DeleteObject(Bitmap);
+        }
+        return nullptr;
+    }
+    memcpy(Bits, &Bytes[0], (size_t)Width * Height * 4);
+    return Bitmap;
+}
+
+bool ReadBitmapBytes(HBITMAP Bitmap, int Width, int Height, std::vector<uint8_t> & Bytes)
+{
+    if (Bitmap == nullptr || Width <= 0 || Height <= 0)
+    {
+        return false;
+    }
+
+    BITMAPINFO bi;
+    memset(&bi, 0, sizeof(bi));
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = Width;
+    bi.bmiHeader.biHeight = -Height;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+
+    Bytes.assign((size_t)Width * Height * 4, 0);
+    HDC ScreenDC = GetDC(nullptr);
+    int Lines = GetDIBits(ScreenDC, Bitmap, 0, (UINT)Height, &Bytes[0], &bi, DIB_RGB_COLORS);
+    ReleaseDC(nullptr, ScreenDC);
+    return Lines == Height;
+}
+
+// Decode, alpha-blend and box-filter down to the preview size in one pass.
+// This replaces a full-size 2500x1042 DIB (~10 MB) with a ~400x167 DIB (~260 KB).
+bool MakeCoverThumb(const std::vector<uint8_t> & Png, std::vector<uint8_t> & Bytes, int & Width,
+                    int & Height)
+{
+    size_t SourceWidth = 0, SourceHeight = 0;
+    std::vector<uint8_t> Rgba;
+    if (CN64Image::ReadPNG((uint8_t *)Png.data(), Png.size(), &SourceWidth, &SourceHeight, Rgba) !=
+            N64IMG_OK ||
+        SourceWidth == 0 || SourceHeight == 0 ||
+        Rgba.size() < SourceWidth * SourceHeight * 4)
+    {
+        return false;
+    }
+
+    float FitWidth = (float)CoverThumbMaxWidth / (float)SourceWidth;
+    float FitHeight = (float)CoverThumbMaxHeight / (float)SourceHeight;
+    float Fit = FitWidth < FitHeight ? FitWidth : FitHeight;
+    Width = (int)(SourceWidth * Fit + 0.5f);
+    Height = (int)(SourceHeight * Fit + 0.5f);
+    if (Width < 1)
+    {
+        Width = 1;
+    }
+    if (Height < 1)
+    {
+        Height = 1;
+    }
+    Bytes.assign((size_t)Width * Height * 4, 0);
+    uint8_t * Dst = &Bytes[0];
+
+    const int BackR = 0x13;
+    const int BackG = 0x15;
+    const int BackB = 0x18;
+    for (int y = 0; y < Height; y++)
+    {
+        int Y0 = y * (int)SourceHeight / Height;
+        int Y1 = (y + 1) * (int)SourceHeight / Height;
+        if (Y1 <= Y0)
+        {
+            Y1 = Y0 + 1;
+        }
+        for (int x = 0; x < Width; x++)
+        {
+            int X0 = x * (int)SourceWidth / Width;
+            int X1 = (x + 1) * (int)SourceWidth / Width;
+            if (X1 <= X0)
+            {
+                X1 = X0 + 1;
+            }
+            uint64_t SumR = 0, SumG = 0, SumB = 0;
+            uint64_t Count = 0;
+            for (int sy = Y0; sy < Y1; sy++)
+            {
+                const uint8_t * Src = &Rgba[(sy * SourceWidth + X0) * 4];
+                for (int sx = X0; sx < X1; sx++)
+                {
+                    // Blend each source pixel exactly like the previous
+                    // full-size path did, then average the composited result.
+                    // Averaging alpha first shifted the colour of translucent
+                    // artwork; this keeps the original per-pixel colours.
+                    uint8_t Alpha = Src[3];
+                    if (Alpha < 24)
+                    {
+                        Alpha = 0;
+                    }
+                    SumR += (Src[0] * Alpha + BackR * (255 - Alpha)) / 255;
+                    SumG += (Src[1] * Alpha + BackG * (255 - Alpha)) / 255;
+                    SumB += (Src[2] * Alpha + BackB * (255 - Alpha)) / 255;
+                    Src += 4;
+                    Count++;
+                }
+            }
+            uint8_t * Out = &Dst[(y * Width + x) * 4];
+            Out[0] = (uint8_t)(SumB / Count);
+            Out[1] = (uint8_t)(SumG / Count);
+            Out[2] = (uint8_t)(SumR / Count);
+            Out[3] = 255;
+        }
+    }
+    return true;
+}
+
 HICON LoadShellIcon(UINT ResourceId, int Size)
 {
     HICON Icon = (HICON)::LoadImage(GetModuleHandle(nullptr), MAKEINTRESOURCE(ResourceId), IMAGE_ICON, Size, Size, LR_DEFAULTCOLOR);
@@ -977,6 +1144,11 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_RegionSegments{},
     m_HeaderRects{},
     m_CoverIndexBuilt(false),
+    m_CoverWakeEvent(nullptr),
+    m_CoverThread(nullptr),
+    m_CoverStop(false),
+    m_CoverLoaderStarted(false),
+    m_CoverCacheDirty(false),
     m_XInputModule(nullptr),
     m_XInputGetState(nullptr),
     m_PrevButtons(0),
@@ -996,6 +1168,9 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_TextBrush(CreateSolidBrush(ShellColor_Text())),
     m_MutedTextBrush(CreateSolidBrush(ShellColor_Muted()))
 {
+    InitializeCriticalSection(&m_CoverLock);
+    m_CoverWakeEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+
     float Scale = ShellScale();
 
     m_TitleFont = CreateThemeFont(Scaled(20, Scale), FW_SEMIBOLD);
@@ -1021,6 +1196,13 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
 CShell64::~CShell64(void)
 {
     Destroy();
+    StopCoverLoader();
+    if (m_CoverWakeEvent != nullptr)
+    {
+        CloseHandle(m_CoverWakeEvent);
+        m_CoverWakeEvent = nullptr;
+    }
+    DeleteCriticalSection(&m_CoverLock);
 }
 
 bool CShell64::RegisterShellClass(void)
@@ -1068,6 +1250,7 @@ bool CShell64::Create(void)
 
     SetWindowLongPtr(m_hWnd, GWLP_USERDATA, (LONG_PTR)this);
     ShowWindow(m_hWnd, SW_HIDE);
+    StartCoverLoader();
 
     m_XInputModule = LoadLibraryW(L"xinput1_3.dll");
     if (m_XInputModule == nullptr)
@@ -1087,6 +1270,8 @@ bool CShell64::Create(void)
 
 void CShell64::Destroy(void)
 {
+    StopCoverLoader();
+
     if (m_PollTimer != 0 && m_hWnd != nullptr)
     {
         KillTimer(m_hWnd, m_PollTimer);
@@ -1193,10 +1378,25 @@ void CShell64::Show(bool ShowWindowFlag)
 
 void CShell64::Refresh(void)
 {
-    // Drop cached cover lookups so covers added while the shell was hidden
-    // are picked up on the next refresh.
+    // Rebuild the filename index and re-queue failed lookups so covers added
+    // while the shell was hidden are picked up. Successful thumbnails stay
+    // cached; throwing them away here made every show stutter again.
     m_CoverIndexBuilt = false;
-    ReleaseCovers();
+    EnterCriticalSection(&m_CoverLock);
+    for (COVER_MAP::iterator itr = m_Covers.begin(); itr != m_Covers.end();)
+    {
+        if (itr->second.Bitmap == nullptr)
+        {
+            m_Covers.erase(itr++);
+            m_CoverCacheDirty = true;
+        }
+        else
+        {
+            ++itr;
+        }
+    }
+    LeaveCriticalSection(&m_CoverLock);
+    QueueAllCovers();
     BuildView();
     if (m_hWnd != nullptr)
     {
@@ -3079,15 +3279,24 @@ void CShell64::DrawShellLogo(HDC hdc, const RECT & rc)
     DeleteDC(MemDC);
 }
 
-HBITMAP CShell64::LoadCover(const CRomList::ROM_INFO * Info)
+std::string CShell64::CoverCacheFile(void) const
+{
+    std::string SettingsDir = g_Settings->LoadStringVal(SupportFile_SettingsDirectory);
+    if (!SettingsDir.empty() && SettingsDir[SettingsDir.length() - 1] != '\\')
+    {
+        SettingsDir += '\\';
+    }
+    return SettingsDir + "Covers.cache";
+}
+
+std::string CShell64::CoverKey(const CRomList::ROM_INFO * Info) const
 {
     if (Info == nullptr)
     {
-        return nullptr;
+        return std::string();
     }
 
-    std::string FullFileName = Info->szFullFileName != nullptr ? Info->szFullFileName : "";
-    std::string Base = FullFileName;
+    std::string Base = Info->szFullFileName;
     size_t Slash = Base.find_last_of("\\/");
     if (Slash != std::string::npos)
     {
@@ -3101,35 +3310,55 @@ HBITMAP CShell64::LoadCover(const CRomList::ROM_INFO * Info)
 
     // Cache per ROM file, not per CartID. ROM hacks commonly reuse the retail
     // CartID; sharing that cache would give every hack the retail game's cover.
-    std::string CacheKey = LowerAscii(Base);
-    if (CacheKey.empty())
+    std::string Key = LowerAscii(Base);
+    if (Key.empty())
     {
-        CacheKey = LowerAscii(Info->CartID);
+        Key = LowerAscii(Info->CartID);
     }
-    if (CacheKey.empty())
-    {
-        return nullptr;
-    }
+    return Key;
+}
 
-    COVER_MAP::iterator Cached = m_Covers.find(CacheKey);
-    if (Cached != m_Covers.end())
+bool CShell64::ResolveCoverPaths(const CRomList::ROM_INFO * Info, std::string & Key,
+                                 std::vector<std::string> & Paths)
+{
+    if (Info == nullptr)
     {
-        return Cached->second;
+        return false;
+    }
+    if (Key.empty())
+    {
+        Key = CoverKey(Info);
+    }
+    if (Key.empty())
+    {
+        return false;
     }
     if (!m_CoverIndexBuilt)
     {
         BuildCoverIndex();
     }
 
+    std::string Base = Info->szFullFileName;
+    size_t Slash = Base.find_last_of("\\/");
+    if (Slash != std::string::npos)
+    {
+        Base = Base.substr(Slash + 1);
+    }
+    size_t Dot = Base.find_last_of('.');
+    if (Dot != std::string::npos)
+    {
+        Base.erase(Dot);
+    }
+
     std::vector<std::string> Keys;
     AddCoverKey(Keys, Info->CartID);
     AddCoverKey(Keys, Base);
     const char * GoodName = Info->GoodName;
-    if (GoodName == nullptr || GoodName[0] == 0 || strcmp(GoodName, "#340#") == 0)
+    if (GoodName[0] == 0 || strcmp(GoodName, "#340#") == 0)
     {
         GoodName = Info->FileName;
     }
-    AddCoverKey(Keys, GoodName != nullptr ? GoodName : "");
+    AddCoverKey(Keys, GoodName);
     if (Info->Name[0] != 0 && strcmp(Info->Name, "#321#") != 0)
     {
         AddCoverKey(Keys, Info->Name);
@@ -3138,9 +3367,9 @@ HBITMAP CShell64::LoadCover(const CRomList::ROM_INFO * Info)
     AddCoverKey(Keys, Info->FileName);
 
     std::string CoversDir = CoversDirectory();
-    std::vector<std::string> Candidates;
     for (size_t i = 0; i < Keys.size(); i++)
     {
+        std::vector<std::string> Candidates;
         if (!Keys[i].empty())
         {
             Candidates.push_back(CoversDir + Keys[i] + ".png");
@@ -3163,99 +3392,509 @@ HBITMAP CShell64::LoadCover(const CRomList::ROM_INFO * Info)
                 break;
             }
         }
+
+        for (size_t c = 0; c < Candidates.size(); c++)
+        {
+            bool Duplicate = false;
+            for (size_t p = 0; p < Paths.size(); p++)
+            {
+                if (Paths[p] == Candidates[c])
+                {
+                    Duplicate = true;
+                    break;
+                }
+            }
+            if (!Duplicate)
+            {
+                Paths.push_back(Candidates[c]);
+            }
+        }
+    }
+    return !Paths.empty();
+}
+
+void CShell64::QueueCover(const std::string & Key, const std::vector<std::string> & Paths)
+{
+    if (Key.empty() || Paths.empty())
+    {
+        return;
     }
 
-    std::vector<uint8_t> FileData;
-    for (size_t i = 0; i < Candidates.size(); i++)
+    EnterCriticalSection(&m_CoverLock);
+    bool Queued = m_CoverRequests.find(Key) != m_CoverRequests.end();
+    COVER_MAP::iterator Cached = m_Covers.find(Key);
+    bool Done = Cached != m_Covers.end() && (Cached->second.Bitmap != nullptr || Cached->second.Failed);
+    if (!Queued && !Done)
     {
-        std::ifstream File(Candidates[i].c_str(), std::ios::binary | std::ios::ate);
-        if (!File.good())
+        COVER_REQUEST Request;
+        Request.Key = Key;
+        Request.Paths = Paths;
+        m_CoverRequests.insert(COVER_REQUEST_MAP::value_type(Key, Request));
+    }
+    LeaveCriticalSection(&m_CoverLock);
+
+    if (!Queued && !Done && m_CoverWakeEvent != nullptr)
+    {
+        SetEvent(m_CoverWakeEvent);
+    }
+}
+
+void CShell64::QueueAllCovers(void)
+{
+    if (!m_CoverIndexBuilt)
+    {
+        BuildCoverIndex();
+    }
+
+    size_t Count = m_RomBrowser.RomInfoCount();
+    for (size_t i = 0; i < Count; i++)
+    {
+        const CRomList::ROM_INFO * Info = m_RomBrowser.RomInfo(i);
+        std::string Key = CoverKey(Info);
+        std::vector<std::string> Paths;
+        if (ResolveCoverPaths(Info, Key, Paths))
+        {
+            QueueCover(Key, Paths);
+        }
+    }
+}
+
+void CShell64::StartCoverLoader(void)
+{
+    if (m_CoverLoaderStarted)
+    {
+        return;
+    }
+
+    m_CoverStop = false;
+    if (m_CoverWakeEvent != nullptr)
+    {
+        ResetEvent(m_CoverWakeEvent);
+    }
+
+    // Loading the cache reads ~100 MB and creates hundreds of DIBs. Doing
+    // that here blocked window creation; the worker does it instead.
+    m_CoverThread = CreateThread(nullptr, 0, CoverThreadProc, this, 0, nullptr);
+    if (m_CoverThread == nullptr)
+    {
+        return;
+    }
+    m_CoverLoaderStarted = true;
+    QueueAllCovers();
+}
+
+void CShell64::StopCoverLoader(void)
+{
+    if (!m_CoverLoaderStarted)
+    {
+        return;
+    }
+
+    m_CoverStop = true;
+    if (m_CoverWakeEvent != nullptr)
+    {
+        SetEvent(m_CoverWakeEvent);
+    }
+    if (m_CoverThread != nullptr)
+    {
+        WaitForSingleObject(m_CoverThread, INFINITE);
+        CloseHandle(m_CoverThread);
+        m_CoverThread = nullptr;
+    }
+    m_CoverLoaderStarted = false;
+}
+
+void CShell64::CoverDirectoryStamp(DWORD & Count, ULARGE_INTEGER & LatestWrite) const
+{
+    Count = 0;
+    LatestWrite.QuadPart = 0;
+
+    std::string CoversDir = CoversDirectory();
+    WIN32_FIND_DATAA FindData;
+    memset(&FindData, 0, sizeof(FindData));
+    HANDLE Find = FindFirstFileA((CoversDir + "*.png").c_str(), &FindData);
+    if (Find == INVALID_HANDLE_VALUE)
+    {
+        return;
+    }
+
+    do
+    {
+        if ((FindData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
         {
             continue;
         }
-        std::streamsize Size = File.tellg();
-        if (Size <= 8)
+        Count++;
+        ULARGE_INTEGER WriteTime;
+        WriteTime.LowPart = FindData.ftLastWriteTime.dwLowDateTime;
+        WriteTime.HighPart = FindData.ftLastWriteTime.dwHighDateTime;
+        if (WriteTime.QuadPart > LatestWrite.QuadPart)
+        {
+            LatestWrite = WriteTime;
+        }
+    } while (FindNextFileA(Find, &FindData) != 0);
+    FindClose(Find);
+}
+
+void CShell64::LoadCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite)
+{
+    COVER_MAP Loaded;
+    std::ifstream File(CoverCacheFile().c_str(), std::ios::binary | std::ios::ate);
+    if (!File.good())
+    {
+        return;
+    }
+    std::streamsize Size = File.tellg();
+    if (Size < 28)
+    {
+        return;
+    }
+    File.seekg(0, std::ios::beg);
+    std::vector<uint8_t> Data((size_t)Size);
+    File.read((char *)&Data[0], Size);
+    if (!File.good())
+    {
+        return;
+    }
+
+    size_t Pos = 0;
+    if (Data.size() < 8 || memcmp(&Data[0], CoverCacheMagic, sizeof(CoverCacheMagic)) != 0)
+    {
+        return;
+    }
+    Pos = 8;
+    uint32_t Version = 0, Count = 0, DirectoryCount = 0, Low = 0, High = 0;
+    if (!GetCacheU32(Data, Pos, Version) || !GetCacheU32(Data, Pos, Count) ||
+        !GetCacheU32(Data, Pos, DirectoryCount) || !GetCacheU32(Data, Pos, Low) ||
+        !GetCacheU32(Data, Pos, High))
+    {
+        return;
+    }
+    ULARGE_INTEGER StoredWrite;
+    StoredWrite.LowPart = Low;
+    StoredWrite.HighPart = High;
+    if (Version != CoverCacheVersion || DirectoryCount != CoverCount ||
+        StoredWrite.QuadPart != LatestWrite.QuadPart)
+    {
+        return;
+    }
+
+    for (uint32_t i = 0; i < Count; i++)
+    {
+        uint32_t KeyLength = 0, Width = 0, Height = 0, BytesLength = 0;
+        if (!GetCacheU32(Data, Pos, KeyLength) || KeyLength == 0 || KeyLength > 512 ||
+            Pos + KeyLength > Data.size())
+        {
+            return;
+        }
+        std::string Key((const char *)&Data[Pos], KeyLength);
+        Pos += KeyLength;
+        if (!GetCacheU32(Data, Pos, Width) || !GetCacheU32(Data, Pos, Height) ||
+            !GetCacheU32(Data, Pos, BytesLength) || Width == 0 || Height == 0 ||
+            Width > CoverThumbMaxWidth * 2 || Height > CoverThumbMaxHeight * 2)
+        {
+            return;
+        }
+        uint64_t Expected = (uint64_t)Width * Height * 4;
+        if (BytesLength != Expected || Pos + BytesLength > Data.size())
+        {
+            return;
+        }
+
+        std::vector<uint8_t> Bytes(&Data[Pos], &Data[Pos] + BytesLength);
+        Pos += BytesLength;
+        HBITMAP Bitmap = CreateThumbBitmap(Bytes, (int)Width, (int)Height);
+        if (Bitmap == nullptr)
         {
             continue;
         }
-        File.seekg(0, std::ios::beg);
-        FileData.resize((size_t)Size);
-        File.read((char *)&FileData[0], Size);
-        break;
+        COVER_ITEM Item;
+        Item.Bitmap = Bitmap;
+        Item.Width = (int)Width;
+        Item.Height = (int)Height;
+        Loaded[Key] = Item;
     }
 
-    if (FileData.empty())
+    EnterCriticalSection(&m_CoverLock);
+    for (COVER_MAP::iterator itr = Loaded.begin(); itr != Loaded.end(); itr++)
     {
-        m_Covers.insert(COVER_MAP::value_type(CacheKey, nullptr));
-        return nullptr;
+        m_Covers[itr->first] = itr->second;
     }
+    m_CoverCacheDirty = false;
+    LeaveCriticalSection(&m_CoverLock);
+}
 
-    size_t Width = 0, Height = 0;
-    std::vector<uint8_t> Rgba;
-    if (CN64Image::ReadPNG(&FileData[0], FileData.size(), &Width, &Height, Rgba) != N64IMG_OK ||
-        Width == 0 || Height == 0 || Rgba.size() < Width * Height * 4)
+void CShell64::SaveCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite)
+{
+    struct CACHE_ENTRY
     {
-        m_Covers.insert(COVER_MAP::value_type(CacheKey, nullptr));
-        return nullptr;
+        std::string Key;
+        HBITMAP Bitmap;
+        std::vector<uint8_t> Bytes;
+        uint32_t Width;
+        uint32_t Height;
+    };
+
+    std::vector<CACHE_ENTRY> Entries;
+    EnterCriticalSection(&m_CoverLock);
+    if (!m_CoverCacheDirty)
+    {
+        LeaveCriticalSection(&m_CoverLock);
+        return;
     }
-
-    BITMAPINFO bi;
-    memset(&bi, 0, sizeof(bi));
-    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bi.bmiHeader.biWidth = (LONG)Width;
-    bi.bmiHeader.biHeight = -(LONG)Height;
-    bi.bmiHeader.biPlanes = 1;
-    bi.bmiHeader.biBitCount = 32;
-    bi.bmiHeader.biCompression = BI_RGB;
-
-    HDC ScreenDC = GetDC(nullptr);
-    void * Bits = nullptr;
-    HBITMAP Bitmap = CreateDIBSection(ScreenDC, &bi, DIB_RGB_COLORS, &Bits, nullptr, 0);
-    ReleaseDC(nullptr, ScreenDC);
-    if (Bitmap == nullptr || Bits == nullptr)
+    for (COVER_MAP::iterator itr = m_Covers.begin(); itr != m_Covers.end(); itr++)
     {
-        m_Covers.insert(COVER_MAP::value_type(CacheKey, nullptr));
-        return nullptr;
-    }
-
-    // Many cover packs store transparent pixels with arbitrary RGB values
-    // (often green). Blend onto the shell surface instead of forcing alpha
-    // to 255, otherwise those pixels show up as solid green.
-    const uint8_t BackR = 0x13;
-    const uint8_t BackG = 0x15;
-    const uint8_t BackB = 0x18;
-
-    uint8_t * Dst = (uint8_t *)Bits;
-    for (size_t i = 0; i < Width * Height; i++)
-    {
-        const uint8_t * Src = &Rgba[i * 4];
-        uint8_t Alpha = Src[3];
-        // Transparent pixels often carry arbitrary green RGB values; discard
-        // very low alpha so it cannot bleed into the edges as a green halo.
-        if (Alpha < 24)
+        if (itr->second.Bitmap != nullptr && !itr->second.Failed)
         {
-            Alpha = 0;
+            CACHE_ENTRY Entry;
+            Entry.Key = itr->first;
+            Entry.Bitmap = itr->second.Bitmap;
+            Entry.Width = (uint32_t)itr->second.Width;
+            Entry.Height = (uint32_t)itr->second.Height;
+            Entries.push_back(Entry);
         }
-        Dst[i * 4 + 0] = (uint8_t)((Src[2] * Alpha + BackB * (255 - Alpha)) / 255);
-        Dst[i * 4 + 1] = (uint8_t)((Src[1] * Alpha + BackG * (255 - Alpha)) / 255);
-        Dst[i * 4 + 2] = (uint8_t)((Src[0] * Alpha + BackR * (255 - Alpha)) / 255);
-        Dst[i * 4 + 3] = 255;
+    }
+    LeaveCriticalSection(&m_CoverLock);
+
+    for (size_t i = 0; i < Entries.size();)
+    {
+        if (ReadBitmapBytes(Entries[i].Bitmap, (int)Entries[i].Width, (int)Entries[i].Height,
+                            Entries[i].Bytes))
+        {
+            i++;
+        }
+        else
+        {
+            Entries.erase(Entries.begin() + i);
+        }
+    }
+    if (Entries.empty())
+    {
+        EnterCriticalSection(&m_CoverLock);
+        m_CoverCacheDirty = false;
+        LeaveCriticalSection(&m_CoverLock);
+        return;
     }
 
-    m_Covers.insert(COVER_MAP::value_type(CacheKey, Bitmap));
-    return Bitmap;
+    std::vector<uint8_t> Data;
+    Data.insert(Data.end(), CoverCacheMagic, CoverCacheMagic + sizeof(CoverCacheMagic));
+    PutCacheU32(Data, CoverCacheVersion);
+    PutCacheU32(Data, (uint32_t)Entries.size());
+    PutCacheU32(Data, CoverCount);
+    PutCacheU32(Data, LatestWrite.LowPart);
+    PutCacheU32(Data, LatestWrite.HighPart);
+    for (size_t i = 0; i < Entries.size(); i++)
+    {
+        const CACHE_ENTRY & Entry = Entries[i];
+        PutCacheU32(Data, (uint32_t)Entry.Key.length());
+        Data.insert(Data.end(), Entry.Key.begin(), Entry.Key.end());
+        PutCacheU32(Data, Entry.Width);
+        PutCacheU32(Data, Entry.Height);
+        PutCacheU32(Data, (uint32_t)Entry.Bytes.size());
+        Data.insert(Data.end(), Entry.Bytes.begin(), Entry.Bytes.end());
+    }
+
+    std::string FileName = CoverCacheFile();
+    std::string TempFile = FileName + ".tmp";
+    bool Saved = false;
+    {
+        std::ofstream File(TempFile.c_str(), std::ios::binary | std::ios::trunc);
+        if (File.good())
+        {
+            File.write((const char *)&Data[0], Data.size());
+            File.close();
+            Saved = !File.fail();
+        }
+    }
+    if (Saved)
+    {
+        DeleteFileA(FileName.c_str());
+        Saved = MoveFileA(TempFile.c_str(), FileName.c_str()) != FALSE;
+    }
+    if (!Saved)
+    {
+        DeleteFileA(TempFile.c_str());
+    }
+
+    EnterCriticalSection(&m_CoverLock);
+    if (Saved)
+    {
+        m_CoverCacheDirty = false;
+    }
+    LeaveCriticalSection(&m_CoverLock);
+}
+
+void CShell64::NotifyCoverReady(void)
+{
+    if (m_hWnd != nullptr)
+    {
+        InvalidateRect(m_hWnd, nullptr, FALSE);
+    }
+}
+
+DWORD WINAPI CShell64::CoverThreadProc(LPVOID Parameter)
+{
+    CShell64 * Shell = (CShell64 *)Parameter;
+
+    // Do the blocking disk work off the UI thread so the window appears
+    // immediately. Cached covers become visible after this one notification.
+    DWORD CoverCount = 0;
+    ULARGE_INTEGER LatestWrite;
+    Shell->CoverDirectoryStamp(CoverCount, LatestWrite);
+    Shell->LoadCoverCache(CoverCount, LatestWrite);
+    if (Shell->m_hWnd != nullptr)
+    {
+        PostMessage(Shell->m_hWnd, WM_COVER_READY, 0, 0);
+    }
+
+    for (;;)
+    {
+        std::string Key;
+        std::vector<std::string> Paths;
+
+        EnterCriticalSection(&Shell->m_CoverLock);
+        if (Shell->m_CoverStop)
+        {
+            LeaveCriticalSection(&Shell->m_CoverLock);
+            break;
+        }
+        if (Shell->m_CoverRequests.empty())
+        {
+            bool Dirty = Shell->m_CoverCacheDirty;
+            LeaveCriticalSection(&Shell->m_CoverLock);
+            if (Dirty)
+            {
+                DWORD CoverCount = 0;
+                ULARGE_INTEGER LatestWrite;
+                Shell->CoverDirectoryStamp(CoverCount, LatestWrite);
+                Shell->SaveCoverCache(CoverCount, LatestWrite);
+            }
+            WaitForSingleObject(Shell->m_CoverWakeEvent, INFINITE);
+            continue;
+        }
+
+        COVER_REQUEST Request = Shell->m_CoverRequests.begin()->second;
+        Shell->m_CoverRequests.erase(Shell->m_CoverRequests.begin());
+        LeaveCriticalSection(&Shell->m_CoverLock);
+        Key = Request.Key;
+        Paths = Request.Paths;
+
+        EnterCriticalSection(&Shell->m_CoverLock);
+        COVER_MAP::iterator Existing = Shell->m_Covers.find(Key);
+        bool AlreadyDone = Existing != Shell->m_Covers.end() &&
+                           (Existing->second.Bitmap != nullptr || Existing->second.Failed);
+        LeaveCriticalSection(&Shell->m_CoverLock);
+        if (AlreadyDone)
+        {
+            continue;
+        }
+
+        std::vector<uint8_t> Png;
+        for (size_t i = 0; i < Paths.size(); i++)
+        {
+            std::ifstream File(Paths[i].c_str(), std::ios::binary | std::ios::ate);
+            if (!File.good())
+            {
+                continue;
+            }
+            std::streamsize Size = File.tellg();
+            if (Size <= 8)
+            {
+                continue;
+            }
+            File.seekg(0, std::ios::beg);
+            Png.resize((size_t)Size);
+            File.read((char *)&Png[0], Size);
+            if (File.good())
+            {
+                break;
+            }
+            Png.clear();
+        }
+
+        std::vector<uint8_t> Bytes;
+        int Width = 0, Height = 0;
+        bool Decoded = !Png.empty() && MakeCoverThumb(Png, Bytes, Width, Height);
+        HBITMAP Bitmap = Decoded ? CreateThumbBitmap(Bytes, Width, Height) : nullptr;
+        if (Bitmap == nullptr)
+        {
+            Bytes.clear();
+            Width = 0;
+            Height = 0;
+        }
+
+        EnterCriticalSection(&Shell->m_CoverLock);
+        if (Shell->m_CoverStop)
+        {
+            LeaveCriticalSection(&Shell->m_CoverLock);
+            if (Bitmap != nullptr)
+            {
+                DeleteObject(Bitmap);
+            }
+            break;
+        }
+        COVER_ITEM & Item = Shell->m_Covers[Key];
+        Item.Bitmap = Bitmap;
+        Item.Width = Width;
+        Item.Height = Height;
+        Item.Failed = Bitmap == nullptr;
+        if (Bitmap != nullptr)
+        {
+            Shell->m_CoverCacheDirty = true;
+        }
+        LeaveCriticalSection(&Shell->m_CoverLock);
+
+        if (Shell->m_hWnd != nullptr)
+        {
+            PostMessage(Shell->m_hWnd, WM_COVER_READY, 0, 0);
+        }
+    }
+    return 0;
+}
+
+HBITMAP CShell64::LoadCover(const CRomList::ROM_INFO * Info)
+{
+    std::string Key = CoverKey(Info);
+    if (Key.empty())
+    {
+        return nullptr;
+    }
+    if (!m_CoverIndexBuilt)
+    {
+        BuildCoverIndex();
+    }
+
+    EnterCriticalSection(&m_CoverLock);
+    COVER_MAP::iterator Cached = m_Covers.find(Key);
+    HBITMAP Bitmap = Cached != m_Covers.end() ? Cached->second.Bitmap : nullptr;
+    bool Failed = Cached != m_Covers.end() && Cached->second.Failed;
+    LeaveCriticalSection(&m_CoverLock);
+    if (Bitmap != nullptr || Failed)
+    {
+        return Bitmap;
+    }
+
+    std::vector<std::string> Paths;
+    if (ResolveCoverPaths(Info, Key, Paths))
+    {
+        QueueCover(Key, Paths);
+    }
+    return nullptr;
 }
 
 void CShell64::ReleaseCovers(void)
 {
+    EnterCriticalSection(&m_CoverLock);
     for (COVER_MAP::iterator itr = m_Covers.begin(); itr != m_Covers.end(); itr++)
     {
-        if (itr->second != nullptr)
+        if (itr->second.Bitmap != nullptr)
         {
-            DeleteObject(itr->second);
+            DeleteObject(itr->second.Bitmap);
         }
     }
     m_Covers.clear();
+    m_CoverRequests.clear();
+    LeaveCriticalSection(&m_CoverLock);
 }
 
 LRESULT CALLBACK CShell64::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
@@ -3284,6 +3923,12 @@ LRESULT CALLBACK CShell64::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
         }
         return 0;
     }
+    case WM_COVER_READY:
+        if (Shell != nullptr)
+        {
+            Shell->NotifyCoverReady();
+        }
+        return 0;
     case WM_SIZE:
         if (Shell != nullptr)
         {

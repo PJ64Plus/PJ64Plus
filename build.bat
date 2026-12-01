@@ -13,6 +13,9 @@ set "BUILD_INPUT=0"
 set "BUILD_GLIDEN64=0"
 set "MAKE_PACKAGE=0"
 set "VERBOSE=0"
+set "FAST=0"
+set "THREADS=1"
+set "PLATFORM_SPECIFIED=0"
 
 :parse_args
 if "%~1"=="" goto args_done
@@ -21,8 +24,8 @@ set "ARG=%~1"
 
 if /I "%ARG%"=="debug"         (set "BUILDCONFIG=Debug"         & set "KNOWN=1")
 if /I "%ARG%"=="release"       (set "BUILDCONFIG=Release"       & set "KNOWN=1")
-if /I "%ARG%"=="win32"         (set "BUILDPLATFORM=Win32"       & set "KNOWN=1")
-if /I "%ARG%"=="x64"           (set "BUILDPLATFORM=x64"         & set "KNOWN=1")
+if /I "%ARG%"=="win32"         (set "BUILDPLATFORM=Win32"       & set "KNOWN=1" & set "PLATFORM_SPECIFIED=1")
+if /I "%ARG%"=="x64"           (set "BUILDPLATFORM=x64"         & set "KNOWN=1" & set "PLATFORM_SPECIFIED=1")
 if /I "%ARG%"=="rebuild"       (set "ACTION=Rebuild"       & set "KNOWN=1")
 if /I "%ARG%"=="clean"         (set "ACTION=Clean"         & set "KNOWN=1")
 if /I "%ARG%"=="-installer"    (set "BUILD_INSTALLER=1"    & set "KNOWN=1")
@@ -31,6 +34,7 @@ if /I "%ARG%"=="-input"        (set "BUILD_INPUT=1"        & set "KNOWN=1")
 if /I "%ARG%"=="-gliden64"     (set "BUILD_GLIDEN64=1"     & set "KNOWN=1")
 if /I "%ARG%"=="-package"      (set "MAKE_PACKAGE=1"       & set "KNOWN=1")
 if /I "%ARG%"=="-verbose"      (set "VERBOSE=1"            & set "KNOWN=1")
+if /I "%ARG%"=="-fast"         (set "FAST=1"               & set "KNOWN=1")
 if /I "%ARG%"=="-help"         goto usage
 if /I "%ARG%"=="/?"            goto usage
 
@@ -50,23 +54,47 @@ if "%BUILD_ALLPLUGINS%"=="1" (
     set "BUILD_GLIDEN64=1"
 )
 
+rem Without an explicit platform, build both targets with all plugins.
+if "%PLATFORM_SPECIFIED%"=="0" (
+    echo No platform specified: building Win32 and x64 ^(Release, all plugins^).
+    echo.
+    call "%~dp0build.bat" %* win32 -allplugins
+    if errorlevel 1 goto fail
+    call "%~dp0build.bat" %* x64 -allplugins
+    if errorlevel 1 goto fail
+    echo.
+    echo BOTH BUILDS OK:
+    echo   "%ROOT%\Bin\Win32\%BUILDCONFIG%\Project64.exe"
+    echo   "%ROOT%\Bin\x64\%BUILDCONFIG%\Project64.exe"
+    endlocal & exit /B 0
+)
+
+rem -fast uses every logical core. The default stays serial so release builds
+rem are reproducible and easy to diagnose.
+if "%FAST%"=="1" (
+    set "THREADS=%NUMBER_OF_PROCESSORS%"
+    if not defined THREADS set "THREADS=4"
+)
+
 echo Project64 build script
 echo   Config:      %BUILDCONFIG%
 echo   Platform:    %BUILDPLATFORM%
 echo   Action:      %ACTION%
+echo   Threads:     %THREADS%
 echo.
 
 echo [1/7] Checking Git...
 set "GIT="
 for /f "delims=" %%I in ('where git 2^>nul') do if not defined GIT set "GIT=%%I"
 if not defined GIT (
-    echo [ERROR] Git was not found in PATH. Install Git: https://git-scm.com/downloads
-    goto fail
-)
-git rev-parse --is-inside-work-tree >nul 2>&1
-if errorlevel 1 (
-    echo [ERROR] "%ROOT%" is not a Git work tree. Clone the repository first.
-    goto fail
+    echo   Git was not found; building from the bundled sources.
+) else (
+    git rev-parse --is-inside-work-tree >nul 2>&1
+    if errorlevel 1 (
+        echo   Not a Git work tree; building from the bundled sources.
+    ) else (
+        echo   Git work tree detected.
+    )
 )
 
 echo [2/7] Locating Visual Studio / MSBuild...
@@ -160,8 +188,18 @@ if "%MAKE_PACKAGE%"=="1" (
 
 if /I "%BUILDPLATFORM%"=="x64" (set "VCARCH=amd64") else (set "VCARCH=x86")
 
-set "MSBOPTS=/nologo /m:1 /clp:ErrorsOnly;Summary /p:Configuration=%BUILDCONFIG% /p:Platform=%BUILDPLATFORM% /p:SolutionDir=%ROOT%\"
-if "%VERBOSE%"=="1" set "MSBOPTS=/nologo /m:1 /v:normal /p:Configuration=%BUILDCONFIG% /p:Platform=%BUILDPLATFORM% /p:SolutionDir=%ROOT%\"
+set "MSBCOMMON=/p:Configuration=%BUILDCONFIG% /p:Platform=%BUILDPLATFORM% /p:SolutionDir=%ROOT%\"
+set "MSBOPTS=/nologo /m:1 /clp:ErrorsOnly;Summary %MSBCOMMON%"
+if "%VERBOSE%"=="1" set "MSBOPTS=/nologo /m:1 /v:normal %MSBCOMMON%"
+rem /MP compiles files inside one project in parallel; it cannot be combined
+rem with MinimalRebuild, hence the override. Projects stay sequential (/m:1)
+rem because several pre-build steps run UpdateVersion.exe, and a parallel
+rem project build can relink that exe while it is in use (LNK1104).
+if "%FAST%"=="1" (
+    set "MSBFAST=/nologo /m:1 /p:MultiProcessorCompilation=true /p:MinimalRebuild=false /p:CL_MPCount=!THREADS!"
+    set "MSBOPTS=!MSBFAST! /clp:ErrorsOnly;Summary %MSBCOMMON%"
+    if "%VERBOSE%"=="1" set "MSBOPTS=!MSBFAST! /v:normal %MSBCOMMON%"
+)
 
 echo [6/7] Initializing Visual Studio environment ^(%VCARCH%^)...
 call "%VCVARSALL%" %VCARCH%
@@ -283,10 +321,11 @@ echo   -input          Also build the Project64-Input plugin
 echo   -gliden64       Also build the GLideN64 plugin
 echo   -package        Create a ZIP after a successful Release build ^(needs 7z; adds -allplugins^)
 echo   -verbose        Show full MSBuild output
+echo   -fast           Compile on all CPU cores ^(default: serial^)
 echo   -help           Show this help
 echo.
 echo Examples:
-echo   build.bat
+echo   build.bat                       ^(both Win32 and x64, Release, all plugins^)
 echo   build.bat Debug Win32
 echo   build.bat Release x64 rebuild
 echo   build.bat Release Win32 -installer -package

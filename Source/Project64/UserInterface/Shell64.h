@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
@@ -118,7 +119,26 @@ private:
         Hit_Item
     };
 
-    typedef std::map<std::string, HBITMAP> COVER_MAP;
+    struct COVER_ITEM
+    {
+        HBITMAP Bitmap;
+        int Width;
+        int Height;
+        bool Failed;
+        COVER_ITEM(void) :
+            Bitmap(nullptr), Width(0), Height(0), Failed(false)
+        {
+        }
+    };
+
+    struct COVER_REQUEST
+    {
+        std::string Key;
+        std::vector<std::string> Paths;
+    };
+
+    typedef std::map<std::string, COVER_ITEM> COVER_MAP;
+    typedef std::map<std::string, COVER_REQUEST> COVER_REQUEST_MAP;
     typedef std::map<std::string, std::string> COVER_INDEX;
 
     static LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
@@ -194,6 +214,19 @@ private:
     void BuildCoverIndex(void);
     void ReleaseCovers(void);
     std::string CoversDirectory(void) const;
+    std::string CoverCacheFile(void) const;
+    std::string CoverKey(const CRomList::ROM_INFO * Info) const;
+    bool ResolveCoverPaths(const CRomList::ROM_INFO * Info, std::string & Key,
+                           std::vector<std::string> & Paths);
+    void QueueCover(const std::string & Key, const std::vector<std::string> & Paths);
+    void QueueAllCovers(void);
+    void StartCoverLoader(void);
+    void StopCoverLoader(void);
+    void NotifyCoverReady(void);
+    void LoadCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite);
+    void SaveCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite);
+    void CoverDirectoryStamp(DWORD & Count, ULARGE_INTEGER & LatestWrite) const;
+    static DWORD WINAPI CoverThreadProc(LPVOID Parameter);
 
     CRomBrowser & m_RomBrowser;
     HWND m_Parent;
@@ -233,6 +266,13 @@ private:
     COVER_MAP m_Covers;
     COVER_INDEX m_CoverFiles;
     bool m_CoverIndexBuilt;
+    COVER_REQUEST_MAP m_CoverRequests;
+    CRITICAL_SECTION m_CoverLock;
+    HANDLE m_CoverWakeEvent;
+    HANDLE m_CoverThread;
+    volatile bool m_CoverStop;
+    bool m_CoverLoaderStarted;
+    bool m_CoverCacheDirty;
     HMODULE m_XInputModule;
     SHELL64_XINPUTGETSTATE m_XInputGetState;
     WORD m_PrevButtons;

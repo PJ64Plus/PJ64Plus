@@ -82,6 +82,18 @@ De lookup gebruikt de ROM-bestandsnaam als cachekey, zodat een romhack met
 dezelfde CartID niet de cover van het origineel erft. Zie ook
 `Config\Covers\README.txt`.
 
+Bij het openen van de shell start één achtergrondthread die eerst de cache
+inleest en daarna alle covers decodeert. De UI-thread decodeert daardoor niet
+meer tijdens elke paint bij het scrollen, en het venster opent niet pas nadat
+~100 MB aan cache is gelezen. Alleen een preview op twee keer het grootste
+tegelformaat wordt in het geheugen gehouden en weggeschreven naar
+`Config\Covers.cache`; de originele PNG's blijven onaangeraakt. De cache bevat een versienummer, het aantal
+opgeslagen previews en het aantal plus de laatste schrijftijd van
+`Config\Covers\*.png`, en wordt bij een wijziging automatisch opnieuw
+opgebouwd. Doordat de preview al op de uiteindelijke
+weergavegrootte is voorbereid, is het resultaat scherper dan de eerdere
+halftone-schaal van de volledige afbeelding.
+
 ## Bouwen (vanuit een git clone)
 
 Een gewone clone is genoeg; er zijn geen submodules:
@@ -114,9 +126,23 @@ gewoon in de repository, dus er wordt niets gedownload en `git submodule` is
 niet meer nodig. Ontbreekt de map toch, dan stopt de build met een duidelijke
 melding; clone de repository dan opnieuw.
 
-Vereisten: Git en Visual Studio met de workload `Desktop development with C++`
-(plus de Windows 10 SDK). De bats draaien een volledige `rebuild -allplugins`;
-de uitvoer staat in `Bin\<platform>\Release\Project64.exe`.
+Vereisten: Visual Studio met de workload `Desktop development with C++` (plus
+de Windows 10 SDK). Git is niet nodig om te bouwen: de broncode van GLideN64 en
+SDL zit in de repository, dus ook een gedownloade zip (zonder `.git`) bouwt.
+Git heb je alleen nodig om te klonen of bij te werken. De bats draaien een
+volledige `rebuild -allplugins`; de uitvoer staat in
+`Bin\<platform>\Release\Project64.exe`.
+
+Zonder platformargument bouwt `build.bat` zowel Win32 als x64 (Release, alle
+plugins); met `Win32` of `x64` bouw je één platform. Standaard gebeurt dat
+serieel (`/m:1`), zodat een release reproduceerbaar blijft en fouten
+makkelijk te herleiden zijn. Met `-fast` gebruikt de build alle logische cores,
+zowel over projecten als binnen een project (`/MP`):
+
+```bat
+build.bat -fast
+build.bat Release Win32 -allplugins -fast
+```
 
 ## Revertpunt
 

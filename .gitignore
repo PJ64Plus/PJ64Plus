@@ -28,6 +28,8 @@ Thumbs.db
 /build
 /Config/Cheats-User
 /Config/Covers/_tmp_*.png
+/Config/Covers.cache
+/Config/Covers.cache.tmp
 /Config/Enhancements-User
 /Config/Project64.cache3
 /Config/Project64.cfg
