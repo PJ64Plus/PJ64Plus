@@ -57,9 +57,12 @@ klikbaar. Het venster reserveert daarvoor ruimte boven het spelbeeld, zodat de
 menubalk het spel nooit overlapt. In fullscreen wordt de menubalk verborgen.
 
 Maximaliseren tijdens een spel laat het beeld het beschikbare venster vullen
-met behoud van de aspect ratio uit de graphics-instellingen. Bij terugkeren naar
-een gewoon venster herstelt Shell64 de ingestelde windowed-resolutie; de
-menubalk en statusbalk blijven daarbij op hun plaats.
+met behoud van de aspect ratio uit de graphics-instellingen. Start een spel
+terwijl het shell-venster al gemaximaliseerd is, dan blijft het gemaximaliseerd:
+de game vult direct de bestaande clientruimte zonder eerst naar de windowed-maat
+terug te springen. Bij terugkeren naar een gewoon venster herstelt Shell64 de
+ingestelde windowed-resolutie; de menubalk en statusbalk blijven daarbij op hun
+plaats.
 
 ## Iconen
 
@@ -199,6 +202,18 @@ Zonder argument worden beide platformen verpakt. Het resultaat staat in
 `Package\Shell64-<platform>.zip` en kan direct naar iemand anders worden
 gestuurd. Zip je handmatig, pak dan de inhoud van de losstaande map in, niet de
 `Bin`-map.
+
+## Licenties
+
+Shell64/Project64 valt onder de GNU GPL v2 (`license.md`). De ingebouwde
+GLideN64-plugin is ook GPLv2 en wordt door dit project aangepast; de vendored
+revisie en de lokale wijzigingen staan in `Source\GLideN64\VENDORED.md`. SDL
+valt onder de zlib-licentie.
+
+`package.bat` neemt de licentiebestanden mee naar `licenses\` in de draagbare
+map en de ZIP, samen met een korte bronverwijzing. Deel je een ZIP met iemand
+anders, zorg dan dat de bijbehorende broncode van de meegeleverde binaries
+beschikbaar is; de GPLv2 vraagt dat bij verspreiding.
 
 ## Revertpunt
 

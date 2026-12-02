@@ -308,6 +308,11 @@ bool DisplayWindowWindows::_resizeWindow()
 		return (SetWindowPos(hWnd, NULL, 0, 0, m_screenWidth, m_screenHeight, SWP_NOACTIVATE | SWP_NOZORDER | SWP_SHOWWINDOW) == TRUE);
     }
 
+    // A maximized shell window stays maximized: the game fills the existing
+    // client area instead of shrinking back to the configured windowed size.
+    if (hWnd != nullptr && IsZoomed(hWnd))
+        m_bUseConfiguredWindowSize = false;
+
     if (!m_bUseConfiguredWindowSize)
     {
         // Windowed runtime resize: use the real client area without moving or

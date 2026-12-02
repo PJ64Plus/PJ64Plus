@@ -74,7 +74,7 @@ if exist "%OUT%" (
     exit /B 1
 )
 
-for %%D in ("Config" "Config\Cheats" "Config\Enhancements" "Config\Covers" "Config\Cheats-User" "Config\Enhancements-User" "Lang" "Plugin" "Plugin\Audio" "Plugin\GFX" "Plugin\GFX\GLideN64" "Plugin\Input" "Plugin\RSP" "Save" "Screenshots" "Logs" "Textures" "Scripts") do mkdir "%OUT%\%%~D" >nul 2>&1
+for %%D in ("Config" "Config\Cheats" "Config\Enhancements" "Config\Covers" "Config\Cheats-User" "Config\Enhancements-User" "Lang" "licenses" "Plugin" "Plugin\Audio" "Plugin\GFX" "Plugin\GFX\GLideN64" "Plugin\Input" "Plugin\RSP" "Save" "Screenshots" "Logs" "Textures" "Scripts") do mkdir "%OUT%\%%~D" >nul 2>&1
 
 call :CopyRequired "%EXE%" "%OUT%\"
 if errorlevel 1 exit /B 1
@@ -130,12 +130,34 @@ if exist "%ROOT%\Plugin\%PLATFORM%\GFX\GLideN64\translations" (
 if exist "%ROOT%\JS-API-Documentation.html" copy /Y "%ROOT%\JS-API-Documentation.html" "%OUT%\" >nul
 if exist "%ROOT%\license.md" copy /Y "%ROOT%\license.md" "%OUT%\license.md" >nul
 
+call :CopyRequired "%ROOT%\Source\GLideN64\Source\LICENSE" "%OUT%\licenses\GLideN64-LICENSE.txt"
+if errorlevel 1 exit /B 1
+call :CopyRequired "%ROOT%\external\sdl\LICENSE.txt" "%OUT%\licenses\SDL-LICENSE.txt"
+if errorlevel 1 exit /B 1
+
+(
+    echo Third-party licenses
+    echo.
+    echo GLideN64 is licensed under the GNU General Public License version 2
+    echo and is modified for Shell64. See GLideN64-LICENSE.txt here and
+    echo Source\GLideN64\VENDORED.md in the Shell64 source tree.
+    echo SDL is licensed under the zlib license. See SDL-LICENSE.txt here.
+    echo Shell64/Project64 itself is licensed under the GPLv2; see license.md
+    echo in the package root.
+    echo.
+    echo The complete corresponding source code for this package, including
+    echo the Shell64 modifications to GLideN64, is available from the Shell64
+    echo source tree used to build this package. Contact the distributor if
+    echo you need a copy of that source.
+) > "%OUT%\licenses\README.txt"
+
 (
     echo Shell64 portable
     echo.
     echo Run Project64.exe.
     echo Settings, covers, saves and logs stay inside this folder.
     echo This build was packaged for %PLATFORM%.
+    echo Third-party licenses are in the licenses folder.
 ) > "%OUT%\README.txt"
 
 echo   Creating ZIP...

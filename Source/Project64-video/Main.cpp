@@ -110,7 +110,9 @@ void ChangeSize()
         // Once the plugin is initialized, follow the real client area instead of
         // the configured size. This makes maximize, restore and manual resizes
         // fill the available space while the aspect logic below still applies.
-        if (GfxInitDone && gfx.hWnd != nullptr)
+        // Also honor an already-maximized shell window on first init so the
+        // game does not shrink the window before immediately filling it again.
+        if (gfx.hWnd != nullptr && (GfxInitDone || IsZoomed((HWND)gfx.hWnd)))
         {
             int windowWidth = 0, windowHeight = 0, viewportOffset = 0;
             if (GetGameAreaFromWindow((HWND)gfx.hWnd, windowWidth, windowHeight, viewportOffset))
@@ -471,6 +473,21 @@ void SetWindowDisplaySize(HWND hWnd)
     }
     else
     {
+        if (IsZoomed(hWnd))
+        {
+            // The shell window is already maximized; keep it that way so the
+            // game fills the available client area instead of shrinking to the
+            // configured windowed resolution.
+            int windowWidth = 0, windowHeight = 0, viewportOffset = 0;
+            if (GetGameAreaFromWindow(hWnd, windowWidth, windowHeight, viewportOffset))
+            {
+                g_width = windowWidth;
+                g_height = windowHeight;
+                g_viewport_offset = viewportOffset;
+            }
+            g_fullscreen = false;
+            return;
+        }
         RECT clientRect = { 0 }, toolbarRect = { 0 }, statusbarRect = { 0 }, windowedRect = { 0 };
         HWND hToolBar = FindWindowEx(hWnd, nullptr, REBARCLASSNAME, nullptr);
         HWND hStatusBar = FindWindowEx(hWnd, nullptr, STATUSCLASSNAME, nullptr);

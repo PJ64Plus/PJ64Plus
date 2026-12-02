@@ -499,6 +499,9 @@ CMainGui::CMainGui(bool bMainWindow, const char * WindowTitle) :
     m_SaveMainWindowLeft = 0;
     m_ShellMaximized = false;
     m_ShellRestorePending = false;
+    memset(&m_ShellPlacement, 0, sizeof(m_ShellPlacement));
+    m_ShellPlacement.length = sizeof(m_ShellPlacement);
+    m_ShellPlacementValid = false;
 
     if (m_bMainWindow)
     {
@@ -681,9 +684,9 @@ void CMainGui::LoadingInProgressChanged(CMainGui * Gui)
     {
         // Authoritative snapshot: taken before any plugin can resize/unmaximize
         // the window, so the shell can return to exactly this state afterwards.
-        if (!Gui->m_ShellRestorePending && Gui->m_hMainWindow != nullptr)
+        if (!Gui->m_ShellRestorePending)
         {
-            Gui->m_ShellMaximized = IsZoomed(Gui->m_hMainWindow) != FALSE;
+            Gui->CaptureShellWindowState();
         }
         Gui->m_ShellRestorePending = true;
         return;
@@ -825,6 +828,25 @@ void CMainGui::ChangeWinSize(long width, long height)
     MoveWindow(m_hMainWindow, wndpl.rcNormalPosition.left, wndpl.rcNormalPosition.top, rc1.right - rc1.left, rc1.bottom - rc1.top, TRUE);
 }
 
+void CMainGui::CaptureShellWindowState(void)
+{
+    if (m_hMainWindow == nullptr || !IsWindow(m_hMainWindow))
+    {
+        return;
+    }
+
+    m_ShellMaximized = IsZoomed(m_hMainWindow) != FALSE;
+
+    WINDOWPLACEMENT placement;
+    memset(&placement, 0, sizeof(placement));
+    placement.length = sizeof(placement);
+    if (GetWindowPlacement(m_hMainWindow, &placement))
+    {
+        m_ShellPlacement = placement;
+        m_ShellPlacementValid = true;
+    }
+}
+
 void CMainGui::RestoreShellWindowSize(void)
 {
     if (m_hMainWindow == nullptr || !IsWindow(m_hMainWindow))
@@ -838,16 +860,53 @@ void CMainGui::RestoreShellWindowSize(void)
         return;
     }
 
+    if (m_ShellPlacementValid)
+    {
+        const bool WantMaximized = m_ShellPlacement.showCmd == SW_SHOWMAXIMIZED;
+        WINDOWPLACEMENT Current;
+        memset(&Current, 0, sizeof(Current));
+        Current.length = sizeof(Current);
+        if (GetWindowPlacement(m_hMainWindow, &Current))
+        {
+            const bool IsMaximized = Current.showCmd == SW_SHOWMAXIMIZED;
+            if (WantMaximized)
+            {
+                // Restoring a maximized placement on an already maximized
+                // window makes it visibly restore and maximize again, so skip
+                // that second pass.
+                if (IsMaximized)
+                {
+                    return;
+                }
+            }
+            else if (!IsMaximized && EqualRect(&Current.rcNormalPosition, &m_ShellPlacement.rcNormalPosition))
+            {
+                // Already back at the exact pre-game size and position.
+                return;
+            }
+        }
+
+        // One call restores the exact pre-game geometry, including a maximized
+        // window. Using the captured placement instead of the default client
+        // size also brings back a manually resized shell window.
+        WINDOWPLACEMENT Target = m_ShellPlacement;
+        Target.length = sizeof(Target);
+        Target.flags = 0;
+        Target.showCmd = WantMaximized ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+        if (!WantMaximized && IsZoomed(m_hMainWindow))
+        {
+            // Clear the maximized style explicitly first; SetWindowPlacement
+            // already does this, but a stale WS_MAXIMIZE must never survive.
+            ShowWindow(m_hMainWindow, SW_RESTORE);
+        }
+        SetWindowPlacement(m_hMainWindow, &Target);
+        return;
+    }
+
+    // No snapshot available (for example when a game was started from the
+    // command line); fall back to the default shell size.
     if (m_ShellMaximized)
     {
-        // RestoreShellWindowSize runs twice: once on WM_GAME_CLOSED and once
-        // from the delayed timer that catches plugin resize during shutdown.
-        // Re-applying maximize when the window already is maximized makes it
-        // visibly restore and maximize a second time, so skip that pass.
-        if (IsZoomed(m_hMainWindow) && !IsIconic(m_hMainWindow))
-        {
-            return;
-        }
         // SW_RESTORE first also recovers a minimized or fullscreen-style window
         // before re-applying the maximized shell state.
         ShowWindow(m_hMainWindow, SW_RESTORE);
@@ -1649,7 +1708,7 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
             if (!_this->m_ShellRestorePending && !g_Settings->LoadBool(GameRunning_CPU_Running) &&
                 !g_Settings->LoadBool(GameRunning_LoadingInProgress))
             {
-                _this->m_ShellMaximized = IsZoomed(hWnd) != FALSE;
+                _this->CaptureShellWindowState();
             }
         }
     }

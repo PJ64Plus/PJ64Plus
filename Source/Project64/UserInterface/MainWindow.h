@@ -112,6 +112,7 @@ private:
 
     bool RegisterWinClass(void);
     void ChangeWinSize(long width, long height);
+    void CaptureShellWindowState(void);
     void Create(const char * WindowTitle);
     void CreateStatusBar(void);
     void Resize(WPARAM fwSizeType, WORD nWidth, WORD nHeight); // Responding to WM_SIZE
@@ -166,4 +167,6 @@ private:
     LONG m_SaveMainWindowLeft;
     bool m_ShellMaximized;
     bool m_ShellRestorePending;
+    WINDOWPLACEMENT m_ShellPlacement;
+    bool m_ShellPlacementValid;
 };
