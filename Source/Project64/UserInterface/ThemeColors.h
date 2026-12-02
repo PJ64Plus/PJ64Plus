@@ -10,7 +10,7 @@ const COLORREF Background = RGB(0x0B, 0x0F, 0x13);
 const COLORREF Surface = RGB(0x15, 0x1D, 0x23);
 const COLORREF Border = RGB(0x2D, 0x34, 0x38);
 const COLORREF Accent = RGB(0x35, 0xBD, 0xA9);
-const COLORREF AccentTint = RGB(0x12, 0x31, 0x2D);
+const COLORREF Selection = RGB(0x20, 0x2B, 0x34);
 const COLORREF Text = RGB(0xDC, 0xE4, 0xE6);
 const COLORREF Muted = RGB(0x8C, 0x99, 0x9E);
 
@@ -135,7 +135,7 @@ inline LRESULT CALLBACK ButtonProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
         const bool Checked = ::SendMessage(hWnd, BM_GETCHECK, 0, 0) == BST_CHECKED;
         const bool Focused = ::GetFocus() == hWnd;
 
-        HBRUSH Fill = ::CreateSolidBrush(Checked ? AccentTint : Surface);
+        HBRUSH Fill = ::CreateSolidBrush(Checked ? Selection : Surface);
         ::FillRect(hdc, &Rect, Fill);
         ::DeleteObject(Fill);
 

@@ -22,7 +22,7 @@ const COLORREF ThemeSurface = RGB(0x15, 0x1D, 0x23);
 const COLORREF ThemeMenuSurface = RGB(0x10, 0x16, 0x1B);
 const COLORREF ThemeBorder = RGB(0x2D, 0x34, 0x38);
 const COLORREF ThemeAccent = RGB(0x35, 0xBD, 0xA9);
-const COLORREF ThemeAccentTint = RGB(0x12, 0x31, 0x2D);
+const COLORREF ThemeSelection = RGB(0x20, 0x2B, 0x34);
 const COLORREF ThemeText = RGB(0xDC, 0xE4, 0xE6);
 const COLORREF ThemeMuted = RGB(0x8C, 0x99, 0x9E);
 const wchar_t MenuSeparatorMarker = (wchar_t)0xE000;
@@ -510,6 +510,7 @@ CMainGui::CMainGui(bool bMainWindow, const char * WindowTitle) :
         g_Settings->RegisterChangeCB(GameRunning_CPU_Paused, this, (CSettings::SettingChangedFunc)GamePaused);
         g_Settings->RegisterChangeCB(Game_File, this, (CSettings::SettingChangedFunc)GameLoaded);
         g_Settings->RegisterChangeCB((SettingID)UserInterface_ShowStatusBar, this, (CSettings::SettingChangedFunc)ShowStatusBarChanged);
+        g_Settings->RegisterChangeCB((SettingID)UserInterface_InFullScreen, this, (CSettings::SettingChangedFunc)FullScreenChanged);
 
         if (UISettingsLoadBool(Setting_EnableDiscordRPC))
         {
@@ -536,6 +537,7 @@ CMainGui::~CMainGui(void)
         g_Settings->UnregisterChangeCB(GameRunning_CPU_Paused, this, (CSettings::SettingChangedFunc)GamePaused);
         g_Settings->UnregisterChangeCB(Game_File, this, (CSettings::SettingChangedFunc)GameLoaded);
         g_Settings->UnregisterChangeCB((SettingID)UserInterface_ShowStatusBar, this, (CSettings::SettingChangedFunc)ShowStatusBarChanged);
+        g_Settings->UnregisterChangeCB((SettingID)UserInterface_InFullScreen, this, (CSettings::SettingChangedFunc)FullScreenChanged);
 
         if (UISettingsLoadBool(Setting_EnableDiscordRPC))
         {
@@ -658,7 +660,18 @@ void CMainGui::UpdateShellVisibility(void)
 
     // The shell is the only ROM browser. It stays visible whenever no game is
     // running; there is no classic list and no user toggle anymore.
-    m_Shell64->Show(!g_Settings->LoadBool(GameRunning_CPU_Running));
+    const bool ShowShell = !g_Settings->LoadBool(GameRunning_CPU_Running);
+    m_Shell64->Show(ShowShell);
+
+    // The custom menu bar is a separate child window. Keep it available while a
+    // game runs in a window so Options/System/Debugger/Help stay reachable; the
+    // graphics plugins reserve room for it above the game image. In fullscreen
+    // the menu bar must stay hidden so it never covers the game.
+    const bool ShowMenuBar = ShowShell || !UISettingsLoadBool(UserInterface_InFullScreen);
+    if (m_hMenuBarWnd != nullptr)
+    {
+        ShowWindow(m_hMenuBarWnd, ShowMenuBar ? SW_SHOW : SW_HIDE);
+    }
 }
 
 void CMainGui::LoadingInProgressChanged(CMainGui * Gui)
@@ -743,6 +756,16 @@ void CMainGui::GameCpuRunning(CMainGui * Gui)
     }
 }
 
+void CMainGui::FullScreenChanged(CMainGui * Gui)
+{
+    // Entering or leaving fullscreen changes whether the custom menu bar must
+    // be shown while a game is running.
+    if (Gui != nullptr)
+    {
+        Gui->UpdateShellVisibility();
+    }
+}
+
 void CMainGui::ShowStatusBarChanged(CMainGui * Gui)
 {
     if (!Gui->bCPURunning())
@@ -817,6 +840,14 @@ void CMainGui::RestoreShellWindowSize(void)
 
     if (m_ShellMaximized)
     {
+        // RestoreShellWindowSize runs twice: once on WM_GAME_CLOSED and once
+        // from the delayed timer that catches plugin resize during shutdown.
+        // Re-applying maximize when the window already is maximized makes it
+        // visibly restore and maximize a second time, so skip that pass.
+        if (IsZoomed(m_hMainWindow) && !IsIconic(m_hMainWindow))
+        {
+            return;
+        }
         // SW_RESTORE first also recovers a minimized or fullscreen-style window
         // before re-applying the maximized shell state.
         ShowWindow(m_hMainWindow, SW_RESTORE);
@@ -1245,7 +1276,7 @@ bool CMainGui::DrawMenuItem(const DRAWITEMSTRUCT * DrawItem)
     bool Selected = (DrawItem->itemState & (ODS_SELECTED | ODS_HOTLIGHT)) != 0;
     bool Disabled = (DrawItem->itemState & ODS_DISABLED) != 0;
 
-    HBRUSH Background = CreateSolidBrush(Selected ? ThemeAccentTint : ThemeMenuSurface);
+    HBRUSH Background = CreateSolidBrush(Selected ? ThemeSelection : ThemeMenuSurface);
     FillRect(hdc, &Rect, Background);
     DeleteObject(Background);
 
@@ -1323,7 +1354,7 @@ void CMainGui::PaintCustomMenuBar(HWND hWnd, HDC hdc)
         bool Hot = (int)i == m_HotMenuItem && Item.Enabled;
         if (Hot)
         {
-            HBRUSH Highlight = CreateSolidBrush(ThemeAccentTint);
+            HBRUSH Highlight = CreateSolidBrush(ThemeSelection);
             FillRect(hdc, &Item.Rect, Highlight);
             DeleteObject(Highlight);
             HBRUSH AccentBorder = CreateSolidBrush(ThemeAccent);

@@ -138,6 +138,7 @@ private:
     static void GamePaused(CMainGui * Gui);
     static void GameCpuRunning(CMainGui * Gui);
     static void ShowStatusBarChanged(CMainGui * Gui);
+    static void FullScreenChanged(CMainGui * Gui);
 
     CBaseMenu * m_Menu;
     HMENU m_hMenu;

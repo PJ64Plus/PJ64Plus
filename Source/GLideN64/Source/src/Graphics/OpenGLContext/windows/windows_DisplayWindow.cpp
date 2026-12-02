@@ -31,7 +31,31 @@ private:
 	void _readScreen2(void * _dest, int * _width, int * _height, int _front) override {}
 	graphics::ObjectHandle _getDefaultFramebuffer() override;
 	bool _borderlessDevice();
+    bool _windowMetrics(u32 & _width, u32 & _height, u32 & _heightOffset) const;
+
+    // At game start the plugin sizes the window to the configured resolution.
+    // Later resizes (maximize, restore, drag) must follow the real client area.
+    bool m_bUseConfiguredWindowSize = true;
 };
+
+// The shell paints its own menu bar as a child of the render window. When it is
+// visible the window has to reserve room for it at the top; fullscreen hides the
+// menu bar, so the reserved height is zero there. The game itself stays anchored
+// above the status bar, which keeps it below the menu without moving the viewport.
+static u32 MenuBarHeight(HWND _hWnd)
+{
+    HWND hMenuBar = FindWindowEx(_hWnd, nullptr, L"Shell64MenuBar", nullptr);
+    if (hMenuBar == nullptr || !IsWindowVisible(hMenuBar))
+    {
+        return 0;
+    }
+    RECT rect;
+    if (!GetWindowRect(hMenuBar, &rect))
+    {
+        return 0;
+    }
+    return static_cast<u32>(rect.bottom - rect.top);
+}
 
 DisplayWindow & DisplayWindow::get()
 {
@@ -44,7 +68,10 @@ bool DisplayWindowWindows::_start()
 	FunctionWrapper::setThreadedMode(config.video.threadedVideo);
 
 	FunctionWrapper::windowsStart();
-	return _resizeWindow();
+    // A fresh start is the only moment the window is sized to the resolution
+    // from the graphics settings. Runtime resizes follow the client area.
+    m_bUseConfiguredWindowSize = true;
+    return _resizeWindow();
 }
 
 void DisplayWindowWindows::_stop()
@@ -54,12 +81,27 @@ void DisplayWindowWindows::_stop()
 
 void DisplayWindowWindows::_restart()
 {
-
+    // A plugin restart may come from the graphics settings, so apply the
+    // configured windowed resolution again instead of keeping a user resize.
+    m_bUseConfiguredWindowSize = true;
 }
 
 void DisplayWindowWindows::_swapBuffers()
 {
-	//Don't let the command queue grow too big buy waiting on no more swap buffers being queued
+    // Project64 does not forward window resizes to the video plugin. Watch the
+    // client area here so maximize, restore and manual resizes are picked up on
+    // the next frame instead of leaving the game in a stale viewport.
+    if (!m_bFullscreen)
+    {
+        u32 width = 0, height = 0, heightOffset = 0;
+        if (_windowMetrics(width, height, heightOffset) &&
+            (width != m_screenWidth || height != m_screenHeight || heightOffset != m_heightOffset))
+        {
+            m_bResizeWindow = true;
+        }
+    }
+
+    //Don't let the command queue grow too big buy waiting on no more swap buffers being queued
 	FunctionWrapper::WaitForSwapBuffersQueued();
 
 	FunctionWrapper::windowsSwapBuffers();
@@ -162,7 +204,10 @@ void DisplayWindowWindows::_changeWindow()
 		SetWindowPos( hWnd, NULL, windowedRect.left, windowedRect.top, 0, 0, SWP_NOZORDER | SWP_NOSIZE );
 
 		m_bFullscreen = false;
-		_resizeWindow();
+        // Returning from fullscreen must restore the configured windowed size,
+        // not keep the fullscreen-sized client area.
+        m_bUseConfiguredWindowSize = true;
+        _resizeWindow();
 	}
 }
 
@@ -219,6 +264,32 @@ bool DisplayWindowWindows::_borderlessDevice()
 	return false;
 }
 
+bool DisplayWindowWindows::_windowMetrics(u32 & _width, u32 & _height, u32 & _heightOffset) const
+{
+    RECT clientRect;
+    if (hWnd == nullptr || !GetClientRect(hWnd, &clientRect))
+        return false;
+
+    u32 statusHeight = 0;
+    if (hStatusBar != nullptr && IsWindowVisible(hStatusBar))
+    {
+        RECT statusRect;
+        if (GetWindowRect(hStatusBar, &statusRect))
+            statusHeight = static_cast<u32>(statusRect.bottom - statusRect.top);
+    }
+
+    const u32 menuHeight = MenuBarHeight(hWnd);
+    const u32 clientWidth = static_cast<u32>(clientRect.right - clientRect.left);
+    const u32 clientHeight = static_cast<u32>(clientRect.bottom - clientRect.top);
+    if (clientWidth == 0 || clientHeight <= statusHeight + menuHeight)
+        return false;
+
+    _width = clientWidth;
+    _height = clientHeight - statusHeight - menuHeight;
+    _heightOffset = statusHeight;
+    return true;
+}
+
 bool DisplayWindowWindows::_resizeWindow()
 {
 	RECT windowRect, statusRect, toolRect;
@@ -235,28 +306,60 @@ bool DisplayWindowWindows::_resizeWindow()
 		_setBufferSize();
 
 		return (SetWindowPos(hWnd, NULL, 0, 0, m_screenWidth, m_screenHeight, SWP_NOACTIVATE | SWP_NOZORDER | SWP_SHOWWINDOW) == TRUE);
-	} else {
-		m_screenWidth = m_width = config.video.windowedWidth;
-		m_screenHeight = config.video.windowedHeight;
-		_setBufferSize();
+    }
 
-		GetClientRect( hWnd, &windowRect );
+    if (!m_bUseConfiguredWindowSize)
+    {
+        // Windowed runtime resize: use the real client area without moving or
+        // resizing the window, so maximize and free resizing both work.
+        u32 width = 0, height = 0, heightOffset = 0;
+        if (!_windowMetrics(width, height, heightOffset))
+            return true; // keep the last valid size and try again next frame
 
-		if (hStatusBar)
-			GetWindowRect( hStatusBar, &statusRect );
+        m_screenWidth = width;
+        m_screenHeight = height;
+        m_heightOffset = heightOffset;
+        _setBufferSize();
+        return true;
+    }
 
-		if (hToolBar)
-			GetWindowRect( hToolBar, &toolRect );
+    m_bUseConfiguredWindowSize = false;
+    m_screenWidth = m_width = config.video.windowedWidth;
+    m_screenHeight = config.video.windowedHeight;
+    _setBufferSize();
 
-		m_heightOffset = (statusRect.bottom - statusRect.top);
-		windowRect.right = windowRect.left + config.video.windowedWidth - 1;
-		windowRect.bottom = windowRect.top + config.video.windowedHeight - 1 + m_heightOffset;
+    GetClientRect(hWnd, &windowRect);
 
-		AdjustWindowRect( &windowRect, GetWindowLong( hWnd, GWL_STYLE ), GetMenu( hWnd ) != NULL );
+    if (hStatusBar != nullptr && IsWindowVisible(hStatusBar))
+        GetWindowRect(hStatusBar, &statusRect);
 
-		return (SetWindowPos( hWnd, NULL, 0, 0, windowRect.right - windowRect.left + 1,
-			windowRect.bottom - windowRect.top + 1 + toolRect.bottom - toolRect.top + 1, SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOMOVE ) == TRUE);
-	}
+    if (hToolBar)
+        GetWindowRect(hToolBar, &toolRect);
+
+    m_heightOffset = (statusRect.bottom - statusRect.top);
+    // Grow the window by the shell menu bar height. The game stays anchored
+    // above the status bar, so the extra space at the top is exactly where
+    // the menu bar sits and the image never overlaps it.
+    const u32 menuHeight = MenuBarHeight(hWnd);
+    windowRect.right = windowRect.left + config.video.windowedWidth - 1;
+    windowRect.bottom = windowRect.top + config.video.windowedHeight - 1 + m_heightOffset + menuHeight;
+
+    AdjustWindowRect(&windowRect, GetWindowLong(hWnd, GWL_STYLE), GetMenu(hWnd) != NULL);
+
+    const BOOL result = SetWindowPos(hWnd, NULL, 0, 0, windowRect.right - windowRect.left + 1,
+                                     windowRect.bottom - windowRect.top + 1 + toolRect.bottom - toolRect.top + 1, SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOMOVE);
+
+    // The window manager may round or clamp the requested size, so take the
+    // resulting client area as the truth.
+    u32 width = 0, height = 0, heightOffset = 0;
+    if (_windowMetrics(width, height, heightOffset))
+    {
+        m_screenWidth = width;
+        m_screenHeight = height;
+        m_heightOffset = heightOffset;
+        _setBufferSize();
+    }
+    return result == TRUE;
 }
 
 void DisplayWindowWindows::_readScreen(void **_pDest, long *_pWidth, long *_pHeight)

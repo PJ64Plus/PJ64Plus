@@ -328,9 +328,9 @@ COLORREF ShellColor_Accent(void)
 {
     return RGB(0x35, 0xBD, 0xA9);
 }
-COLORREF ShellColor_AccentTint(void)
+COLORREF ShellColor_Selection(void)
 {
-    return RGB(0x12, 0x31, 0x2D);
+    return RGB(0x20, 0x2B, 0x34);
 }
 COLORREF ShellColor_Text(void)
 {
@@ -1163,7 +1163,7 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_SurfaceBrush(CreateSolidBrush(ShellColor_Surface())),
     m_WellBrush(CreateSolidBrush(ShellColor_Well())),
     m_AccentBrush(CreateSolidBrush(ShellColor_Accent())),
-    m_AccentTintBrush(CreateSolidBrush(ShellColor_AccentTint())),
+    m_SelectionBrush(CreateSolidBrush(ShellColor_Selection())),
     m_BorderBrush(CreateSolidBrush(ShellColor_Border())),
     m_TextBrush(CreateSolidBrush(ShellColor_Text())),
     m_MutedTextBrush(CreateSolidBrush(ShellColor_Muted()))
@@ -1332,10 +1332,10 @@ void CShell64::Destroy(void)
         DeleteObject(m_AccentBrush);
         m_AccentBrush = nullptr;
     }
-    if (m_AccentTintBrush)
+    if (m_SelectionBrush)
     {
-        DeleteObject(m_AccentTintBrush);
-        m_AccentTintBrush = nullptr;
+        DeleteObject(m_SelectionBrush);
+        m_SelectionBrush = nullptr;
     }
     if (m_BorderBrush)
     {
@@ -2021,7 +2021,7 @@ void CShell64::DrawSearchBox(HDC hdc, const RECT & rc)
         bool Hovered = m_HoverHit == Hit_SearchClear;
         if (Hovered)
         {
-            FillRect(hdc, &m_SearchClearRect, m_AccentTintBrush);
+            FillRect(hdc, &m_SearchClearRect, m_SelectionBrush);
         }
 
         const UINT ClearIcon = Hovered ? IDI_ClearAccent : IDI_ClearMuted;
@@ -2045,7 +2045,7 @@ void CShell64::DrawViewButtons(HDC hdc)
         RECT Button = *Rects[i];
         bool Active = m_ViewMode == Views[i];
         bool Hovered = m_HoverHit == Hits[i];
-        FillRect(hdc, &Button, Active || Hovered ? m_AccentTintBrush : m_WellBrush);
+        FillRect(hdc, &Button, Active || Hovered ? m_SelectionBrush : m_WellBrush);
         FrameRect(hdc, &Button, Active || Hovered ? m_AccentBrush : m_BorderBrush);
 
         int IconX = Button.left + (Button.right - Button.left - IconSize) / 2;
@@ -2065,7 +2065,7 @@ void CShell64::DrawRegionFilter(HDC hdc)
         RECT Segment = m_RegionSegments[i];
         bool Active = m_RegionFilter == i;
         bool Hovered = m_HoverHit == Hit_Region && m_HoverRegion == i;
-        FillRect(hdc, &Segment, Active || Hovered ? m_AccentTintBrush : m_WellBrush);
+        FillRect(hdc, &Segment, Active || Hovered ? m_SelectionBrush : m_WellBrush);
         FrameRect(hdc, &Segment, Active || Hovered ? m_AccentBrush : m_BorderBrush);
         SetTextColor(hdc, Active || Hovered ? ShellColor_Accent() : ShellColor_Muted());
         DrawTextW(hdc, Labels[i], (int)wcslen(Labels[i]), &Segment,
@@ -2117,7 +2117,7 @@ void CShell64::DrawSectionTabs(HDC hdc)
         RECT Tab = m_SectionRects[i];
         bool Active = i == Section_Library ? !m_RecentOnly : m_RecentOnly;
         bool Hovered = m_HoverHit == Hit_Section && m_HoverSection == i;
-        FillRect(hdc, &Tab, Active || Hovered ? m_AccentTintBrush : m_WellBrush);
+        FillRect(hdc, &Tab, Active || Hovered ? m_SelectionBrush : m_WellBrush);
         FrameRect(hdc, &Tab, Active || Hovered ? m_AccentBrush : m_BorderBrush);
 
         int IconX = Tab.left + Scaled(8, Scale);
@@ -2228,7 +2228,7 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
 
         bool Focused = (int)i == m_Cursor;
         bool Hovered = (int)i == m_HoverTile;
-        FillRect(hdc, &Row.Rect, Focused || Hovered ? m_AccentTintBrush : m_SurfaceBrush);
+        FillRect(hdc, &Row.Rect, Focused || Hovered ? m_SelectionBrush : m_SurfaceBrush);
         if (Focused)
         {
             FrameRect(hdc, &Row.Rect, m_AccentBrush);
@@ -2321,7 +2321,7 @@ void CShell64::DrawTiles(HDC hdc, const RECT & rc)
         FillRect(hdc, &Tile.Rect, m_SurfaceBrush);
         if (Focused || Hovered)
         {
-            FillRect(hdc, &Tile.Rect, m_AccentTintBrush);
+            FillRect(hdc, &Tile.Rect, m_SelectionBrush);
         }
 
         RECT Border = Tile.Rect;

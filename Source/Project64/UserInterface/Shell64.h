@@ -287,7 +287,7 @@ private:
     HBRUSH m_SurfaceBrush;
     HBRUSH m_WellBrush;
     HBRUSH m_AccentBrush;
-    HBRUSH m_AccentTintBrush;
+    HBRUSH m_SelectionBrush;
     HBRUSH m_BorderBrush;
     HBRUSH m_TextBrush;
     HBRUSH m_MutedTextBrush;

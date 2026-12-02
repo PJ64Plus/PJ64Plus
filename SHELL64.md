@@ -48,6 +48,18 @@ De shell, menubalk, popupmenu's, statusbalk en Windows-titelbalk gebruiken
 dezelfde donkere kleuren met een teal accent: donker blauwgrijs (`#151D23`),
 een diepere achtergrond (`#0B0F13`) en `#35BDA9` voor actieve elementen.
 Menubalk, popupmenu's en statusbalk zijn een tint donkerder (`#10161B`).
+Hover- en selectievlakken in de shell en de menubalk gebruiken `#202B34`.
+
+## Venster en fullscreen
+
+Tijdens een spel in een gewoon venster blijft de Shell64-menubalk zichtbaar en
+klikbaar. Het venster reserveert daarvoor ruimte boven het spelbeeld, zodat de
+menubalk het spel nooit overlapt. In fullscreen wordt de menubalk verborgen.
+
+Maximaliseren tijdens een spel laat het beeld het beschikbare venster vullen
+met behoud van de aspect ratio uit de graphics-instellingen. Bij terugkeren naar
+een gewoon venster herstelt Shell64 de ingestelde windowed-resolutie; de
+menubalk en statusbalk blijven daarbij op hun plaats.
 
 ## Iconen
 
@@ -90,7 +102,13 @@ tegelformaat wordt in het geheugen gehouden en weggeschreven naar
 `Config\Covers.cache`; de originele PNG's blijven onaangeraakt. De cache bevat een versienummer, het aantal
 opgeslagen previews en het aantal plus de laatste schrijftijd van
 `Config\Covers\*.png`, en wordt bij een wijziging automatisch opnieuw
-opgebouwd. Doordat de preview al op de uiteindelijke
+opgebouwd. Een nieuwe of gewijzigde PNG wordt dus bij de volgende start
+opgemerkt; tijdens een draaiende sessie kan daarvoor een herstart nodig zijn.
+Gebruik `rebuild-cover-cache.bat` om de cache handmatig te wissen. Dat script
+verwijdert alleen `Covers.cache` en `Covers.cache.tmp`, nooit de PNG's, en
+sluit geen draaiend Project64-venster. Een PNG die alleen van naam verandert,
+valt niet altijd op omdat het aantal en de schrijftijd gelijk blijven; wis de
+cache dan met dat script. Doordat de preview al op de uiteindelijke
 weergavegrootte is voorbereid, is het resultaat scherper dan de eerdere
 halftone-schaal van de volledige afbeelding.
 
@@ -143,6 +161,44 @@ zowel over projecten als binnen een project (`/MP`):
 build.bat -fast
 build.bat Release Win32 -allplugins -fast
 ```
+
+Is een build afgebroken of blijven er oude objectbestanden staan, gebruik dan
+`clean.bat`. Dat verwijdert de MSBuild-tussenmap, pakket-staging en de
+gegenereerde EXE/DLL-symbolen in `Bin\<platform>\<config>`. Je configuratie,
+covers, saves, logs en de runtime-plugins in `Plugin\` blijven staan. Sluit
+Project64 wel eerst af; het script weigert te draaien zolang dat proces open is.
+
+```bat
+clean.bat
+build.bat
+```
+
+## Draagbare map en ZIP
+
+`Bin\<platform>\Release` is de ontwikkeluitvoer. De `Config\Project64.cfg` daar
+verwijst voor het gemak terug naar de `Config`-map in de repository; daarom
+staan ontwikkelcaches en instellingen tijdens het programmeren nog in de
+source-map. Dat is bewust: je hoeft dan niet bij elke build je eigen
+instellingen en covers te kopiëren.
+
+Voor distributeurs is er `package.bat`. Dat maakt een losstaande map
+`Package\Shell64-<platform>` met daarin de EXE, `Config`, `Plugin`, `Lang`,
+`Scripts` en lege `Save`/`Logs`/`Screenshots`/`Textures`-mappen. De map krijgt
+geen `Project64.cfg` mee; bij de eerste start maakt Shell64 die zelf aan. Alle
+instellingen, covers en caches komen daardoor in `Config` van die draagbare map
+terecht, niet in de repository. De PNG-covers worden meegeleverd;
+`Covers.cache` niet, want die wordt bij de eerste start opnieuw opgebouwd.
+
+```bat
+package.bat x64
+package.bat Win32
+package.bat
+```
+
+Zonder argument worden beide platformen verpakt. Het resultaat staat in
+`Package\Shell64-<platform>.zip` en kan direct naar iemand anders worden
+gestuurd. Zip je handmatig, pak dan de inhoud van de losstaande map in, niet de
+`Bin`-map.
 
 ## Revertpunt
 

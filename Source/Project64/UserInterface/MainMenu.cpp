@@ -417,13 +417,15 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
             WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_FULLSCREEN a");
             m_Gui->MakeWindowOnTop(false);
             Notify().SetGfxPlugin(nullptr);
+            // Restore the status bar and the menu bar before the plugin sizes
+            // the window, so it can reserve room for both.
+            m_Gui->ShowStatusBar(g_Settings->LoadBool((SettingID)UserInterface_ShowStatusBar));
+            UISettingsSaveBool(UserInterface_InFullScreen, (DWORD) false);
             WriteTrace(TraceVideoPlugin, TraceDebug, "ChangeWindow: Starting");
             g_Plugins->Gfx()->ChangeWindow();
             WriteTrace(TraceVideoPlugin, TraceDebug, "ChangeWindow: Done");
             ShowCursor(true);
-            m_Gui->ShowStatusBar(g_Settings->LoadBool((SettingID)UserInterface_ShowStatusBar));
             m_Gui->MakeWindowOnTop(UISettingsLoadBool(UserInterface_AlwaysOnTop));
-            UISettingsSaveBool(UserInterface_InFullScreen, (DWORD) false);
         }
         else
         {
@@ -432,6 +434,8 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
             WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_FULLSCREEN b 1");
             m_Gui->ShowStatusBar(false);
             WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_FULLSCREEN b 2");
+            // Hide the menu bar before the plugin switches to fullscreen.
+            UISettingsSaveBool(UserInterface_InFullScreen, true);
             try
             {
                 WriteTrace(TraceVideoPlugin, TraceDebug, "ChangeWindow: Starting");
@@ -450,7 +454,6 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
             WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_FULLSCREEN b 5");
             Notify().SetGfxPlugin(g_Plugins->Gfx());
             WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_FULLSCREEN b 3");
-            UISettingsSaveBool(UserInterface_InFullScreen, true);
             WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_FULLSCREEN b 6");
         }
         WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_FULLSCREEN 1");
