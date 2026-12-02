@@ -101,6 +101,10 @@ IDI_MenuDebugger        ICON                    "Icons\\menu-debugger.ico"
 
 IDI_MenuHelp            ICON                    "Icons\\menu-help.ico"
 
+IDI_SubmenuBorder       ICON                    "Icons\\submenu-border.ico"
+
+IDI_SubmenuAccent       ICON                    "Icons\\submenu-accent.ico"
+
 IDR_SHELL64_LOGO        RCDATA                  "Icons\\P64Plus_Logo_side.png"
 
 

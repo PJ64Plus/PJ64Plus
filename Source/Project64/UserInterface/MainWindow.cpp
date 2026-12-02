@@ -27,6 +27,11 @@ const COLORREF ThemeText = RGB(0xDC, 0xE4, 0xE6);
 const COLORREF ThemeMuted = RGB(0x8C, 0x99, 0x9E);
 const wchar_t MenuSeparatorMarker = (wchar_t)0xE000;
 const wchar_t MenuIconMarker = (wchar_t)0xE001;
+const wchar_t MenuSubmenuMarker = (wchar_t)0xE002;
+
+const UINT_PTR MenuBarHoverTimer = 0x5348;
+int g_PendingMenuBarIndex = -1;
+int g_OpenMenuBarIndex = -1;
 
 const UINT MenuIconIds[] = {IDI_MenuFile, IDI_MenuSystem, IDI_MenuOptions, IDI_MenuDebugger, IDI_MenuHelp};
 const int MenuIconCount = (int)(sizeof(MenuIconIds) / sizeof(MenuIconIds[0]));
@@ -1236,15 +1241,18 @@ void CMainGui::ThemeMenuItems(HMENU hMenu, bool TopLevel)
         }
 
         std::wstring Text = MenuItemText(hMenu, Position);
-        std::wstring Stored = Text;
+        std::wstring Stored;
+        if (!TopLevel && Info.hSubMenu != nullptr)
+        {
+            Stored += MenuSubmenuMarker;
+        }
         int Icon = TopLevel && Info.hSubMenu != nullptr ? MenuIconForLabel(Text) : -1;
         if (Icon >= 0)
         {
-            Stored.clear();
             Stored += MenuIconMarker;
             Stored += (wchar_t)(L'0' + Icon);
-            Stored += Text;
         }
+        Stored += Text;
 
         wchar_t * Label = new wchar_t[Stored.length() + 1];
         memcpy(Label, Stored.c_str(), (Stored.length() + 1) * sizeof(wchar_t));
@@ -1265,6 +1273,10 @@ void CMainGui::MeasureMenuItem(MEASUREITEMSTRUCT * MeasureItem)
     }
 
     wchar_t * Label = (wchar_t *)MeasureItem->itemData;
+    if (Label[0] == MenuSubmenuMarker)
+    {
+        Label++;
+    }
     UINT IconId = 0;
     if (Label[0] == MenuIconMarker)
     {
@@ -1307,6 +1319,12 @@ bool CMainGui::DrawMenuItem(const DRAWITEMSTRUCT * DrawItem)
     }
 
     wchar_t * Label = (wchar_t *)DrawItem->itemData;
+    bool Submenu = false;
+    if (Label[0] == MenuSubmenuMarker)
+    {
+        Submenu = true;
+        Label++;
+    }
     UINT IconId = 0;
     if (Label[0] == MenuIconMarker)
     {
@@ -1375,8 +1393,33 @@ bool CMainGui::DrawMenuItem(const DRAWITEMSTRUCT * DrawItem)
     }
 
     std::wstring Text = NormalizeMenuLabel(Label);
-    RECT TextRect = {TextLeft, Rect.top, Rect.right - 4, Rect.bottom};
+    int ArrowWidth = GetSystemMetrics(SM_CXMENUCHECK);
+    if (ArrowWidth <= 0)
+    {
+        ArrowWidth = (int)(16 * Scale + 0.5f);
+    }
+    RECT TextRect = {TextLeft, Rect.top, Rect.right - (Submenu ? ArrowWidth : 4), Rect.bottom};
     DrawTextW(hdc, Text.c_str(), -1, &TextRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+
+    if (Submenu)
+    {
+        int IconSize = (int)(16 * Scale + 0.5f);
+        int IconLeft = Rect.right - ArrowWidth + (ArrowWidth - IconSize) / 2;
+        int IconTop = Rect.top + (Rect.bottom - Rect.top - IconSize) / 2;
+        UINT ArrowIcon = Selected && !Disabled ? IDI_SubmenuAccent : IDI_SubmenuBorder;
+        HICON Icon = (HICON)LoadImage(GetModuleHandle(nullptr), MAKEINTRESOURCE(ArrowIcon), IMAGE_ICON,
+                                      IconSize, IconSize, LR_DEFAULTCOLOR);
+        if (Icon != nullptr)
+        {
+            DrawIconEx(hdc, IconLeft, IconTop, Icon, IconSize, IconSize, 0, nullptr, DI_NORMAL);
+            DestroyIcon(Icon);
+        }
+
+        // Windows draws the submenu arrow itself after WM_DRAWITEM, using the
+        // system menu colors. Exclude the item so that only our arrow remains.
+        ExcludeClipRect(hdc, Rect.left, Rect.top, Rect.right, Rect.bottom);
+    }
+
     SelectObject(hdc, OldFont);
     DeleteObject(Font);
     return true;
@@ -1467,50 +1510,62 @@ bool CMainGui::CustomMenuHitTest(HWND hWnd, const POINT & Cursor, int & Index)
 
 void CMainGui::ShowTopLevelMenu(HWND hWnd, int Index)
 {
-    if (m_hMenu == nullptr || Index < 0)
+    while (m_hMenu != nullptr && Index >= 0)
     {
-        return;
-    }
+        MENUITEMINFOW Info;
+        memset(&Info, 0, sizeof(Info));
+        Info.cbSize = sizeof(Info);
+        Info.fMask = MIIM_STATE | MIIM_SUBMENU;
+        if (!GetMenuItemInfoW(m_hMenu, Index, TRUE, &Info) || Info.hSubMenu == nullptr ||
+            (Info.fState & (MFS_DISABLED | MFS_GRAYED)) != 0)
+        {
+            return;
+        }
 
-    MENUITEMINFOW Info;
-    memset(&Info, 0, sizeof(Info));
-    Info.cbSize = sizeof(Info);
-    Info.fMask = MIIM_STATE | MIIM_SUBMENU;
-    if (!GetMenuItemInfoW(m_hMenu, Index, TRUE, &Info) || Info.hSubMenu == nullptr ||
-        (Info.fState & (MFS_DISABLED | MFS_GRAYED)) != 0)
-    {
-        return;
-    }
+        std::vector<CUSTOM_MENU_ITEM> Items = BuildCustomMenuItems(hWnd, m_hMenu);
+        if ((size_t)Index >= Items.size())
+        {
+            return;
+        }
 
-    std::vector<CUSTOM_MENU_ITEM> Items = BuildCustomMenuItems(hWnd, m_hMenu);
-    if ((size_t)Index >= Items.size())
-    {
-        return;
-    }
+        POINT Screen = {Items[Index].Rect.left, CustomMenuHeight(hWnd)};
+        ClientToScreen(hWnd, &Screen);
 
-    POINT Screen = {Items[Index].Rect.left, CustomMenuHeight(hWnd)};
-    ClientToScreen(hWnd, &Screen);
+        m_HotMenuItem = Index;
+        HDC hdc = GetDC(hWnd);
+        PaintCustomMenuBar(hWnd, hdc);
+        if (hdc != nullptr)
+        {
+            ReleaseDC(hWnd, hdc);
+        }
 
-    m_HotMenuItem = Index;
-    HDC hdc = GetDC(hWnd);
-    PaintCustomMenuBar(hWnd, hdc);
-    if (hdc != nullptr)
-    {
-        ReleaseDC(hWnd, hdc);
-    }
+        // TrackPopupMenu runs its own modal loop. A timer watches the cursor so
+        // moving over another top-level item switches menus like a native bar.
+        g_PendingMenuBarIndex = -1;
+        g_OpenMenuBarIndex = Index;
+        SetTimer(hWnd, MenuBarHoverTimer, 40, nullptr);
+        UINT Command = TrackPopupMenu(Info.hSubMenu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD,
+                                      Screen.x, Screen.y, 0, hWnd, nullptr);
+        KillTimer(hWnd, MenuBarHoverTimer);
+        g_OpenMenuBarIndex = -1;
 
-    UINT Command = TrackPopupMenu(Info.hSubMenu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD,
-                                  Screen.x, Screen.y, 0, hWnd, nullptr);
-    m_HotMenuItem = -1;
-    hdc = GetDC(hWnd);
-    PaintCustomMenuBar(hWnd, hdc);
-    if (hdc != nullptr)
-    {
-        ReleaseDC(hWnd, hdc);
-    }
-    if (Command != 0)
-    {
-        PostMessageW(m_hMainWindow, WM_COMMAND, MAKEWPARAM(Command, 0), 0);
+        m_HotMenuItem = -1;
+        hdc = GetDC(hWnd);
+        PaintCustomMenuBar(hWnd, hdc);
+        if (hdc != nullptr)
+        {
+            ReleaseDC(hWnd, hdc);
+        }
+
+        if (Command != 0)
+        {
+            PostMessageW(m_hMainWindow, WM_COMMAND, MAKEWPARAM(Command, 0), 0);
+            return;
+        }
+
+        // The timer asked to switch to another top-level item; reopen it.
+        Index = g_PendingMenuBarIndex;
+        g_PendingMenuBarIndex = -1;
     }
 }
 
@@ -2275,6 +2330,13 @@ LRESULT CALLBACK CMainGui::MenuBar_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
                 _this->m_HotMenuItem = Hot;
                 InvalidateRect(hWnd, nullptr, FALSE);
             }
+            if (g_OpenMenuBarIndex >= 0 && Hot >= 0 && Hot != g_OpenMenuBarIndex)
+            {
+                // The menu bar still receives mouse moves while a popup is open;
+                // switch immediately instead of waiting for the hover timer.
+                g_PendingMenuBarIndex = Hot;
+                EndMenu();
+            }
         }
         return 0;
     }
@@ -2282,10 +2344,60 @@ LRESULT CALLBACK CMainGui::MenuBar_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
     {
         Tracking = false;
         CMainGui * _this = (CMainGui *)GetProp(hWnd, L"Class");
-        if (_this != nullptr && _this->m_HotMenuItem != -1)
+        if (_this != nullptr)
         {
-            _this->m_HotMenuItem = -1;
-            InvalidateRect(hWnd, nullptr, FALSE);
+            // Keep the open top-level item highlighted while its popup owns
+            // the mouse; otherwise the hover color disappears as soon as the
+            // dropdown appears.
+            const int Hot = g_OpenMenuBarIndex >= 0 ? g_OpenMenuBarIndex : -1;
+            if (_this->m_HotMenuItem != Hot)
+            {
+                _this->m_HotMenuItem = Hot;
+                InvalidateRect(hWnd, nullptr, FALSE);
+            }
+        }
+        return 0;
+    }
+    case WM_TIMER:
+    {
+        if (wParam != MenuBarHoverTimer)
+        {
+            break;
+        }
+        CMainGui * _this = (CMainGui *)GetProp(hWnd, L"Class");
+        if (_this == nullptr || g_OpenMenuBarIndex < 0)
+        {
+            return 0;
+        }
+
+        POINT Cursor;
+        if (!GetCursorPos(&Cursor))
+        {
+            return 0;
+        }
+        RECT BarRect;
+        if (!GetWindowRect(hWnd, &BarRect) || !PtInRect(&BarRect, Cursor))
+        {
+            return 0;
+        }
+        ScreenToClient(hWnd, &Cursor);
+
+        int Index = -1;
+        if (!_this->CustomMenuHitTest(hWnd, Cursor, Index) || Index == g_OpenMenuBarIndex)
+        {
+            return 0;
+        }
+
+        MENUITEMINFOW Info;
+        memset(&Info, 0, sizeof(Info));
+        Info.cbSize = sizeof(Info);
+        Info.fMask = MIIM_STATE | MIIM_SUBMENU;
+        if (GetMenuItemInfoW(_this->m_hMenu, Index, TRUE, &Info) && Info.hSubMenu != nullptr &&
+            (Info.fState & (MFS_DISABLED | MFS_GRAYED)) == 0)
+        {
+            // Close the current popup; ShowTopLevelMenu reopens the new item.
+            g_PendingMenuBarIndex = Index;
+            EndMenu();
         }
         return 0;
     }

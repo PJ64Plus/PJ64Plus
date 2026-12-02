@@ -24,6 +24,8 @@
 #define IDI_MenuOptions                 40214
 #define IDI_MenuDebugger                40215
 #define IDI_MenuHelp                    40216
+#define IDI_SubmenuBorder               40219
+#define IDI_SubmenuAccent               40220
 #define IDR_SHELL64_LOGO                40218
 #define IDB_TRI_STATE                   113
 #define IDD_Cheats_DumpMemory           117

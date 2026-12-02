@@ -8,6 +8,7 @@ namespace Shell64Theme
 {
 const COLORREF Background = RGB(0x0B, 0x0F, 0x13);
 const COLORREF Surface = RGB(0x15, 0x1D, 0x23);
+const COLORREF MenuSurface = RGB(0x10, 0x16, 0x1B);
 const COLORREF Border = RGB(0x2D, 0x34, 0x38);
 const COLORREF Accent = RGB(0x35, 0xBD, 0xA9);
 const COLORREF Selection = RGB(0x20, 0x2B, 0x34);
@@ -23,6 +24,12 @@ inline HBRUSH BackgroundBrush(void)
 inline HBRUSH SurfaceBrush(void)
 {
     static HBRUSH Brush = ::CreateSolidBrush(Surface);
+    return Brush;
+}
+
+inline HBRUSH MenuSurfaceBrush(void)
+{
+    static HBRUSH Brush = ::CreateSolidBrush(MenuSurface);
     return Brush;
 }
 
@@ -291,7 +298,7 @@ inline bool ThemePopupMenu(HMENU hMenu)
     memset(&Info, 0, sizeof(Info));
     Info.cbSize = sizeof(Info);
     Info.fMask = MIM_BACKGROUND | MIM_APPLYTOSUBMENUS;
-    Info.hbrBack = BackgroundBrush();
+    Info.hbrBack = MenuSurfaceBrush();
     return ::SetMenuInfo(hMenu, &Info) != FALSE;
 }
 
