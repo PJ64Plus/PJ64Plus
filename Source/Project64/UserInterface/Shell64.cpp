@@ -3211,6 +3211,63 @@ HBITMAP CShell64::LoadShellLogo(void)
         return nullptr;
     }
 
+    // Downscale with a box filter (exact average per destination pixel) instead
+    // of letting GDI's HALFTONE StretchBlt do it: at the 4x reduction used for
+    // the logo the GDI filter softens text noticeably.
+    size_t TargetWidth = (size_t)Scaled(ShellLogoWidth, ShellScale());
+    size_t TargetHeight = (size_t)Scaled(ShellLogoHeight, ShellScale());
+    if (TargetWidth > 0 && TargetHeight > 0 && TargetWidth < Width && TargetHeight < Height)
+    {
+        std::vector<uint8_t> Reduced(TargetWidth * TargetHeight * 4);
+        for (size_t y = 0; y < TargetHeight; y++)
+        {
+            size_t SourceY0 = y * Height / TargetHeight;
+            size_t SourceY1 = (y + 1) * Height / TargetHeight;
+            if (SourceY1 <= SourceY0)
+            {
+                SourceY1 = SourceY0 + 1;
+            }
+            for (size_t x = 0; x < TargetWidth; x++)
+            {
+                size_t SourceX0 = x * Width / TargetWidth;
+                size_t SourceX1 = (x + 1) * Width / TargetWidth;
+                if (SourceX1 <= SourceX0)
+                {
+                    SourceX1 = SourceX0 + 1;
+                }
+
+                uint32_t SumAlpha = 0, SumRed = 0, SumGreen = 0, SumBlue = 0, Count = 0;
+                for (size_t SourceY = SourceY0; SourceY < SourceY1; SourceY++)
+                {
+                    const uint8_t * Row = &Rgba[(SourceY * Width + SourceX0) * 4];
+                    for (size_t SourceX = SourceX0; SourceX < SourceX1; SourceX++, Row += 4)
+                    {
+                        const uint32_t Alpha = Row[3];
+                        SumAlpha += Alpha;
+                        SumRed += Row[0] * Alpha;
+                        SumGreen += Row[1] * Alpha;
+                        SumBlue += Row[2] * Alpha;
+                        Count++;
+                    }
+                }
+
+                uint8_t * Out = &Reduced[(y * TargetWidth + x) * 4];
+                if (SumAlpha == 0)
+                {
+                    Out[0] = Out[1] = Out[2] = Out[3] = 0;
+                    continue;
+                }
+                Out[0] = (uint8_t)(SumRed / SumAlpha);
+                Out[1] = (uint8_t)(SumGreen / SumAlpha);
+                Out[2] = (uint8_t)(SumBlue / SumAlpha);
+                Out[3] = (uint8_t)(SumAlpha / Count);
+            }
+        }
+        Rgba.swap(Reduced);
+        Width = TargetWidth;
+        Height = TargetHeight;
+    }
+
     BITMAPINFO bi;
     memset(&bi, 0, sizeof(bi));
     bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
