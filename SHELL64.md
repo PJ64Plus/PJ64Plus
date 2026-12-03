@@ -80,20 +80,31 @@ Lucide is ISC-licentie; `search` en `x` zijn daarnaast afgeleid van Feather
 
 ## Covers
 
-De beta-source bevat een set PNG-covers in `Config\Covers\`, met No-Intro-
-bestandsnamen. `build.bat` kopieert die map tijdens elke build naar:
+De beta-source bevat twee sets PNG-covers onder `Config\Covers\`, met
+No-Intro-bestandsnamen:
 
 ```text
-Bin\Win32\Release\Config\Covers\<CartID>.png
-Bin\Win32\Release\Config\Covers\<ROM-bestandsnaam>.png
+Config\Covers\title_covers\   titel-logo's / titelcovers
+Config\Covers\box_covers\     doosjes / box-art
+```
+
+`build.bat` kopieert de hele boom tijdens elke build naar:
+
+```text
+Bin\Win32\Release\Config\Covers\title_covers\...
+Bin\Win32\Release\Config\Covers\box_covers\...
 Bin\x64\Release\Config\Covers\...
 ```
 
-Voorbeeld: `NSME.png` of `Super_Mario_64.png`. Zonder cover toont de tegel een
-voorloopletter. Covers worden aspect-ratio-behoudend en met halftone-filtering
-geschaald. `Config\Covers\convert-to-argb.ps1` zet nieuwe palet-PNG's om naar
-32-bit ARGB; een eventuele backup komt dan in `Config\Covers\_original` terecht.
-De lookup gebruikt de ROM-bestandsnaam als cachekey, zodat een romhack met
+In de werkbalk kies je met **TITLE** of **BOX** welke set de tegels gebruiken;
+de keuze wordt onthouden in `Shell64.ini`. Ontbreekt een cover in de gekozen
+set, dan toont de tegel een voorloopletter; er wordt niet teruggevallen op de
+andere set, zodat titelart en box-art nooit door elkaar staan. Voorbeeld:
+`NSME.png` of `Super_Mario_64.png`. Covers worden aspect-ratio-behoudend en
+met halftone-filtering geschaald.
+`Config\Covers\convert-to-argb.ps1` zet nieuwe palet-PNG's om naar 32-bit
+ARGB; een eventuele backup komt dan in `Config\Covers\_original` terecht. De
+lookup gebruikt de ROM-bestandsnaam als cachekey, zodat een romhack met
 dezelfde CartID niet de cover van het origineel erft. Zie ook
 `Config\Covers\README.txt`.
 
@@ -102,13 +113,16 @@ inleest en daarna alle covers decodeert. De UI-thread decodeert daardoor niet
 meer tijdens elke paint bij het scrollen, en het venster opent niet pas nadat
 ~100 MB aan cache is gelezen. Alleen een preview op twee keer het grootste
 tegelformaat wordt in het geheugen gehouden en weggeschreven naar
-`Config\Covers.cache`; de originele PNG's blijven onaangeraakt. De cache bevat een versienummer, het aantal
-opgeslagen previews en het aantal plus de laatste schrijftijd van
-`Config\Covers\*.png`, en wordt bij een wijziging automatisch opnieuw
-opgebouwd. Een nieuwe of gewijzigde PNG wordt dus bij de volgende start
+`Config\Covers.title.cache` of `Config\Covers.box.cache`; de originele PNG's
+blijven onaangeraakt. Elke set heeft dus een eigen cache: wisselen is snel en
+er staat nooit meer dan één set previews in het geheugen, maar op schijf kost
+elke set ongeveer evenveel als de bron-PNG's aan previewdata. De cache bevat
+een versienummer, het aantal opgeslagen previews en het aantal plus de laatste
+schrijftijd van `*.png` in beide sets, en wordt bij een wijziging automatisch
+opnieuw opgebouwd. Een nieuwe of gewijzigde PNG wordt dus bij de volgende start
 opgemerkt; tijdens een draaiende sessie kan daarvoor een herstart nodig zijn.
-Gebruik `rebuild-cover-cache.bat` om de cache handmatig te wissen. Dat script
-verwijdert alleen `Covers.cache` en `Covers.cache.tmp`, nooit de PNG's, en
+Gebruik `rebuild-cover-cache.bat` om beide caches handmatig te wissen. Dat
+script verwijdert alleen de caches en hun `.tmp`-bestanden, nooit de PNG's, en
 sluit geen draaiend Project64-venster. Een PNG die alleen van naam verandert,
 valt niet altijd op omdat het aantal en de schrijftijd gelijk blijven; wis de
 cache dan met dat script. Doordat de preview al op de uiteindelijke
@@ -190,7 +204,8 @@ Voor distributeurs is er `package.bat`. Dat maakt een losstaande map
 geen `Project64.cfg` mee; bij de eerste start maakt Shell64 die zelf aan. Alle
 instellingen, covers en caches komen daardoor in `Config` van die draagbare map
 terecht, niet in de repository. De PNG-covers worden meegeleverd;
-`Covers.cache` niet, want die wordt bij de eerste start opnieuw opgebouwd.
+`Covers.title.cache` en `Covers.box.cache` niet, want die worden bij de eerste
+start opnieuw opgebouwd.
 
 ```bat
 package.bat x64

@@ -92,6 +92,13 @@ private:
 
     enum
     {
+        CoverStyle_Title = 0,
+        CoverStyle_Box,
+        CoverStyle_Count
+    };
+
+    enum
+    {
         Column_Game = 0,
         Column_ID,
         Column_Region,
@@ -111,6 +118,7 @@ private:
         Hit_ViewTable,
         Hit_ViewGrid,
         Hit_Region,
+        Hit_CoverStyle,
         Hit_Header,
         Hit_ScrollThumb,
         Hit_ScrollAbove,
@@ -170,6 +178,7 @@ private:
     void DrawSearchBox(HDC hdc, const RECT & rc);
     void DrawViewButtons(HDC hdc);
     void DrawRegionFilter(HDC hdc);
+    void DrawCoverStyleFilter(HDC hdc);
     void DrawScrollBar(HDC hdc, const RECT & rc);
 
     SHELL_HIT HitTest(int X, int Y, const RECT & Client) const;
@@ -177,6 +186,7 @@ private:
     int RowAt(int X, int Y) const;
     int SectionAt(int X, int Y) const;
     int RegionAt(int X, int Y) const;
+    int CoverStyleAt(int X, int Y) const;
     int HeaderAt(int X, int Y) const;
     int ScrollBarHitTest(int X, int Y, const RECT & Client) const;
     RECT ScrollBarTrack(const RECT & Client) const;
@@ -192,6 +202,7 @@ private:
     void SetViewMode(int View);
     void SetSearchFocus(bool Focus);
     void SetRegionFilter(int Region);
+    void SetCoverStyle(int Style);
     void SetSortColumn(int Column);
     void ApplyFilters(bool ResetScroll = true);
     void ClearSearch(void);
@@ -213,8 +224,11 @@ private:
     HBITMAP LoadShellLogo(void);
     void BuildCoverIndex(void);
     void ReleaseCovers(void);
+    std::string CoversRoot(void) const;
     std::string CoversDirectory(void) const;
+    std::string CoversDirectory(int Style) const;
     std::string CoverCacheFile(void) const;
+    std::string CoverCacheFile(int Style) const;
     std::string CoverKey(const CRomList::ROM_INFO * Info) const;
     bool ResolveCoverPaths(const CRomList::ROM_INFO * Info, std::string & Key,
                            std::vector<std::string> & Paths);
@@ -239,7 +253,9 @@ private:
     int m_HoverSection;
     int m_HoverHit;
     int m_HoverRegion;
+    int m_HoverCoverStyle;
     int m_RegionFilter;
+    int m_CoverStyle;
     int m_SortColumn;
     bool m_SortAscending;
     int m_ScrollY;
@@ -262,17 +278,21 @@ private:
     RECT m_ViewGridRect;
     RECT m_RegionRect;
     RECT m_RegionSegments[ShellRegion_Count];
+    RECT m_CoverRect;
+    RECT m_CoverSegments[CoverStyle_Count];
     RECT m_HeaderRects[Column_Count];
     COVER_MAP m_Covers;
     COVER_INDEX m_CoverFiles;
     bool m_CoverIndexBuilt;
     COVER_REQUEST_MAP m_CoverRequests;
     CRITICAL_SECTION m_CoverLock;
+    CRITICAL_SECTION m_CacheLock;
     HANDLE m_CoverWakeEvent;
     HANDLE m_CoverThread;
     volatile bool m_CoverStop;
     bool m_CoverLoaderStarted;
     bool m_CoverCacheDirty;
+    volatile LONG m_CoverGeneration;
     HMODULE m_XInputModule;
     SHELL64_XINPUTGETSTATE m_XInputGetState;
     WORD m_PrevButtons;

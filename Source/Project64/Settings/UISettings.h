@@ -59,6 +59,7 @@ enum UISettingID
     // Shell64
     UserInterface_ShellViewMode,
     UserInterface_ShellRegionFilter,
+    UserInterface_ShellCoverStyle,
     UserInterface_ShellSection
 };
 

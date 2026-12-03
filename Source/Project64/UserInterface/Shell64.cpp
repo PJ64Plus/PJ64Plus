@@ -73,8 +73,13 @@ const int ColumnTotal = 8;
 const UINT WM_COVER_READY = WM_APP + 1;
 const int CoverThumbMaxWidth = 400;
 const int CoverThumbMaxHeight = 250;
-const uint32_t CoverCacheVersion = 3;
+const uint32_t CoverCacheVersion = 6;
 const char CoverCacheMagic[8] = {'P', '6', '4', 'T', 'H', 'M', 'B', '1'};
+
+// Covers live in Config\Covers\<style>. Both folders sit next to each other so
+// switching styles never touches the files on disk.
+const char * CoverFolderNames[] = {"title_covers", "box_covers"};
+const char * CoverCacheSuffixes[] = {"title", "box"};
 
 void PutCacheU32(std::vector<uint8_t> & Data, uint32_t Value)
 {
@@ -1123,7 +1128,9 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_HoverSection(-1),
     m_HoverHit(Hit_None),
     m_HoverRegion(-1),
+    m_HoverCoverStyle(-1),
     m_RegionFilter(ShellRegion_All),
+    m_CoverStyle(CoverStyle_Title),
     m_SortColumn(Column_Game),
     m_SortAscending(true),
     m_ScrollY(0),
@@ -1142,6 +1149,8 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_ViewGridRect{0, 0, 0, 0},
     m_RegionRect{0, 0, 0, 0},
     m_RegionSegments{},
+    m_CoverRect{0, 0, 0, 0},
+    m_CoverSegments{},
     m_HeaderRects{},
     m_CoverIndexBuilt(false),
     m_CoverWakeEvent(nullptr),
@@ -1149,6 +1158,7 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_CoverStop(false),
     m_CoverLoaderStarted(false),
     m_CoverCacheDirty(false),
+    m_CoverGeneration(0),
     m_XInputModule(nullptr),
     m_XInputGetState(nullptr),
     m_PrevButtons(0),
@@ -1169,6 +1179,7 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_MutedTextBrush(CreateSolidBrush(ShellColor_Muted()))
 {
     InitializeCriticalSection(&m_CoverLock);
+    InitializeCriticalSection(&m_CacheLock);
     m_CoverWakeEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
 
     float Scale = ShellScale();
@@ -1190,6 +1201,12 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
         m_RegionFilter = ShellRegion_All;
     }
 
+    m_CoverStyle = (int)UISettingsLoadDword(UserInterface_ShellCoverStyle);
+    if (m_CoverStyle < 0 || m_CoverStyle >= CoverStyle_Count)
+    {
+        m_CoverStyle = CoverStyle_Title;
+    }
+
     m_RecentOnly = UISettingsLoadDword(UserInterface_ShellSection) != 0;
 }
 
@@ -1203,6 +1220,7 @@ CShell64::~CShell64(void)
         m_CoverWakeEvent = nullptr;
     }
     DeleteCriticalSection(&m_CoverLock);
+    DeleteCriticalSection(&m_CacheLock);
 }
 
 bool CShell64::RegisterShellClass(void)
@@ -1507,27 +1525,36 @@ void CShell64::UpdateTopBarRects(const RECT & Client)
     int ButtonWidth = Scaled(36, Scale);
     int SearchWidth = Scaled(220, Scale);
     const int SegmentBasis[ShellRegion_Count] = {52, 52, 52, 52};
+    const int CoverBasis[CoverStyle_Count] = {46, 46};
     int SegmentWidths[ShellRegion_Count];
+    int CoverWidths[CoverStyle_Count];
     int RegionWidth = 0;
+    int CoverWidth = 0;
     for (int i = 0; i < ShellRegion_Count; i++)
     {
         SegmentWidths[i] = Scaled(SegmentBasis[i], Scale);
         RegionWidth += SegmentWidths[i];
     }
+    for (int i = 0; i < CoverStyle_Count; i++)
+    {
+        CoverWidths[i] = Scaled(CoverBasis[i], Scale);
+        CoverWidth += CoverWidths[i];
+    }
 
     int Right = Client.right - Margin;
     int TitleRight = Scaled(ShellLogoLeft + ShellLogoWidth, Scale) + Gap;
     int Available = Right - TitleRight;
-    int Needed = ButtonWidth * 2 + RegionWidth + SearchWidth + Gap * 2;
+    int Needed = ButtonWidth * 2 + RegionWidth + CoverWidth + SearchWidth + Gap * 3;
     if (Available < Needed)
     {
-        SearchWidth = ShellMax(Scaled(90, Scale), Available - ButtonWidth * 2 - RegionWidth - Gap * 2);
-        if (Right - ButtonWidth * 2 - RegionWidth - Gap * 2 - SearchWidth < TitleRight)
+        SearchWidth = ShellMax(Scaled(90, Scale),
+                               Available - ButtonWidth * 2 - RegionWidth - CoverWidth - Gap * 3);
+        if (Right - ButtonWidth * 2 - RegionWidth - CoverWidth - Gap * 3 - SearchWidth < TitleRight)
         {
             ButtonWidth = Scaled(32, Scale);
         }
         // Narrow fallback: compress the segments instead of hiding the filter.
-        int RegionSpace = Available - ButtonWidth * 2 - SearchWidth - Gap * 2;
+        int RegionSpace = Available - ButtonWidth * 2 - CoverWidth - SearchWidth - Gap * 3;
         if (RegionSpace < RegionWidth)
         {
             RegionSpace = ShellMax(Scaled(96, Scale), RegionSpace);
@@ -1537,6 +1564,18 @@ void CShell64::UpdateTopBarRects(const RECT & Client)
             {
                 SegmentWidths[i] = ShellMax(Scaled(16, Scale), SegmentWidths[i] * RegionSpace / BaseWidth);
                 RegionWidth += SegmentWidths[i];
+            }
+        }
+        int CoverSpace = Available - ButtonWidth * 2 - RegionWidth - SearchWidth - Gap * 3;
+        if (CoverSpace < CoverWidth)
+        {
+            CoverSpace = ShellMax(Scaled(40, Scale), CoverSpace);
+            int BaseWidth = CoverWidth;
+            CoverWidth = 0;
+            for (int i = 0; i < CoverStyle_Count; i++)
+            {
+                CoverWidths[i] = ShellMax(Scaled(20, Scale), CoverWidths[i] * CoverSpace / BaseWidth);
+                CoverWidth += CoverWidths[i];
             }
         }
     }
@@ -1560,7 +1599,21 @@ void CShell64::UpdateTopBarRects(const RECT & Client)
         SegmentLeft = m_RegionSegments[i].right;
     }
 
-    m_ViewTableRect.left = m_RegionRect.left - Gap - ButtonWidth;
+    m_CoverRect.left = m_RegionRect.left - Gap - CoverWidth;
+    m_CoverRect.top = Top;
+    m_CoverRect.right = m_CoverRect.left + CoverWidth;
+    m_CoverRect.bottom = Top + Height;
+    int CoverLeft = m_CoverRect.left;
+    for (int i = 0; i < CoverStyle_Count; i++)
+    {
+        m_CoverSegments[i].left = CoverLeft;
+        m_CoverSegments[i].top = Top;
+        m_CoverSegments[i].right = i == CoverStyle_Count - 1 ? m_CoverRect.right : CoverLeft + CoverWidths[i];
+        m_CoverSegments[i].bottom = Top + Height;
+        CoverLeft = m_CoverSegments[i].right;
+    }
+
+    m_ViewTableRect.left = m_CoverRect.left - Gap - ButtonWidth;
     m_ViewTableRect.top = Top;
     m_ViewTableRect.right = m_ViewTableRect.left + ButtonWidth;
     m_ViewTableRect.bottom = Top + Height;
@@ -2074,6 +2127,25 @@ void CShell64::DrawRegionFilter(HDC hdc)
     SelectObject(hdc, OldFont);
 }
 
+void CShell64::DrawCoverStyleFilter(HDC hdc)
+{
+    const wchar_t * Labels[CoverStyle_Count] = {L"TITLE", L"BOX"};
+    HGDIOBJ OldFont = SelectObject(hdc, m_SmallFont);
+    SetBkMode(hdc, TRANSPARENT);
+    for (int i = 0; i < CoverStyle_Count; i++)
+    {
+        RECT Segment = m_CoverSegments[i];
+        bool Active = m_CoverStyle == i;
+        bool Hovered = m_HoverHit == Hit_CoverStyle && m_HoverCoverStyle == i;
+        FillRect(hdc, &Segment, Active || Hovered ? m_SelectionBrush : m_WellBrush);
+        FrameRect(hdc, &Segment, Active || Hovered ? m_AccentBrush : m_BorderBrush);
+        SetTextColor(hdc, Active || Hovered ? ShellColor_Accent() : ShellColor_Muted());
+        DrawTextW(hdc, Labels[i], (int)wcslen(Labels[i]), &Segment,
+                  DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+    }
+    SelectObject(hdc, OldFont);
+}
+
 void CShell64::DrawTopBar(HDC hdc, const RECT & rc)
 {
     UpdateTopBarRects(rc);
@@ -2100,6 +2172,7 @@ void CShell64::DrawTopBar(HDC hdc, const RECT & rc)
     DrawSearchBox(hdc, m_SearchRect);
     DrawViewButtons(hdc);
     DrawRegionFilter(hdc);
+    DrawCoverStyleFilter(hdc);
 }
 
 void CShell64::DrawSectionTabs(HDC hdc)
@@ -2511,6 +2584,10 @@ CShell64::SHELL_HIT CShell64::HitTest(int X, int Y, const RECT & Client) const
     {
         return Hit_Region;
     }
+    if (CoverStyleAt(X, Y) >= 0)
+    {
+        return Hit_CoverStyle;
+    }
     if (!m_SearchText.empty() && PtInRect(&m_SearchClearRect, POINT{X, Y}))
     {
         return Hit_SearchClear;
@@ -2573,6 +2650,18 @@ int CShell64::RegionAt(int X, int Y) const
     return -1;
 }
 
+int CShell64::CoverStyleAt(int X, int Y) const
+{
+    for (int i = 0; i < CoverStyle_Count; i++)
+    {
+        if (PtInRect(&m_CoverSegments[i], POINT{X, Y}))
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
 int CShell64::HeaderAt(int X, int Y) const
 {
     for (int i = 0; i < Column_Count; i++)
@@ -2625,6 +2714,58 @@ void CShell64::SetRegionFilter(int Region)
     }
     m_RegionFilter = Region;
     UISettingsSaveDword(UserInterface_ShellRegionFilter, (uint32_t)Region);
+}
+
+void CShell64::SetCoverStyle(int Style)
+{
+    if (Style < 0 || Style >= CoverStyle_Count || Style == m_CoverStyle)
+    {
+        return;
+    }
+    SetSearchFocus(false);
+    InterlockedIncrement(&m_CoverGeneration);
+
+    DWORD CoverCount = 0;
+    ULARGE_INTEGER LatestWrite;
+    CoverDirectoryStamp(CoverCount, LatestWrite);
+
+    // Persist the current set first, then release its thumbnails and load the
+    // other cache. Switching is a rare, deliberate action, so the disk read
+    // here is preferable to showing the wrong artwork in the meantime. The
+    // cache lock keeps the worker from reading bitmaps that are being freed.
+    EnterCriticalSection(&m_CacheLock);
+    SaveCoverCache(CoverCount, LatestWrite);
+
+    EnterCriticalSection(&m_CoverLock);
+    for (COVER_MAP::iterator itr = m_Covers.begin(); itr != m_Covers.end(); itr++)
+    {
+        if (itr->second.Bitmap != nullptr)
+        {
+            DeleteObject(itr->second.Bitmap);
+        }
+    }
+    m_Covers.clear();
+    m_CoverRequests.clear();
+    m_CoverCacheDirty = false;
+    m_CoverIndexBuilt = false;
+    LeaveCriticalSection(&m_CoverLock);
+
+    m_CoverStyle = Style;
+    UISettingsSaveDword(UserInterface_ShellCoverStyle, (uint32_t)Style);
+
+    LoadCoverCache(CoverCount, LatestWrite);
+    LeaveCriticalSection(&m_CacheLock);
+
+    if (m_CoverLoaderStarted)
+    {
+        QueueAllCovers();
+    }
+    m_HoverCoverStyle = -1;
+    BuildView();
+    if (m_hWnd != nullptr)
+    {
+        InvalidateRect(m_hWnd, nullptr, TRUE);
+    }
 }
 
 void CShell64::SetSortColumn(int Column)
@@ -2866,12 +3007,15 @@ void CShell64::OnMouseMove(int X, int Y)
     int Item = Hit == Hit_Item ? (m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y)) : -1;
     int Section = Hit == Hit_Section ? SectionAt(X, Y) : -1;
     int Region = Hit == Hit_Region ? RegionAt(X, Y) : -1;
-    if (Hit != m_HoverHit || Item != m_HoverTile || Section != m_HoverSection || Region != m_HoverRegion)
+    int CoverStyle = Hit == Hit_CoverStyle ? CoverStyleAt(X, Y) : -1;
+    if (Hit != m_HoverHit || Item != m_HoverTile || Section != m_HoverSection || Region != m_HoverRegion ||
+        CoverStyle != m_HoverCoverStyle)
     {
         m_HoverHit = Hit;
         m_HoverTile = Item;
         m_HoverSection = Section;
         m_HoverRegion = Region;
+        m_HoverCoverStyle = CoverStyle;
         InvalidateRect(m_hWnd, nullptr, TRUE);
     }
 }
@@ -2895,6 +3039,16 @@ void CShell64::OnMouseDown(int X, int Y, bool DoubleClick)
             SetSearchFocus(false);
             SetRegionFilter(Region);
             ApplyFilters();
+        }
+        return;
+    }
+    case Hit_CoverStyle:
+    {
+        int Style = CoverStyleAt(X, Y);
+        if (Style >= 0)
+        {
+            SetSearchFocus(false);
+            SetCoverStyle(Style);
         }
         return;
     }
@@ -3141,7 +3295,7 @@ void CShell64::OnTimer(void)
     }
 }
 
-std::string CShell64::CoversDirectory(void) const
+std::string CShell64::CoversRoot(void) const
 {
     CPath CoversPath(g_Settings->LoadStringVal(SupportFile_SettingsDirectory).c_str());
     CoversPath.AppendDirectory("Covers");
@@ -3153,11 +3307,28 @@ std::string CShell64::CoversDirectory(void) const
     return CoversDir;
 }
 
+std::string CShell64::CoversDirectory(void) const
+{
+    return CoversDirectory(m_CoverStyle);
+}
+
+std::string CShell64::CoversDirectory(int Style) const
+{
+    if (Style < 0 || Style >= CoverStyle_Count)
+    {
+        Style = CoverStyle_Title;
+    }
+    return CoversRoot() + CoverFolderNames[Style] + "\\";
+}
+
 void CShell64::BuildCoverIndex(void)
 {
     m_CoverFiles.clear();
     m_CoverIndexBuilt = true;
 
+    // Only the active set is indexed. A missing cover deliberately falls back
+    // to the letter placeholder instead of mixing title art into the box grid.
+    // The value keeps its subfolder so the path can be rebuilt without a lookup.
     std::string CoversDir = CoversDirectory();
     WIN32_FIND_DATAA FindData;
     memset(&FindData, 0, sizeof(FindData));
@@ -3167,6 +3338,7 @@ void CShell64::BuildCoverIndex(void)
         return;
     }
 
+    std::string Prefix = std::string(CoverFolderNames[m_CoverStyle]) + "\\";
     do
     {
         if ((FindData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
@@ -3180,7 +3352,7 @@ void CShell64::BuildCoverIndex(void)
         {
             Stem.erase(Dot);
         }
-        AddCoverIndexKeys(m_CoverFiles, FileName, Stem);
+        AddCoverIndexKeys(m_CoverFiles, Prefix + FileName, Stem);
     } while (FindNextFileA(Find, &FindData) != 0);
 
     FindClose(Find);
@@ -3338,12 +3510,21 @@ void CShell64::DrawShellLogo(HDC hdc, const RECT & rc)
 
 std::string CShell64::CoverCacheFile(void) const
 {
+    return CoverCacheFile(m_CoverStyle);
+}
+
+std::string CShell64::CoverCacheFile(int Style) const
+{
+    if (Style < 0 || Style >= CoverStyle_Count)
+    {
+        Style = CoverStyle_Title;
+    }
     std::string SettingsDir = g_Settings->LoadStringVal(SupportFile_SettingsDirectory);
     if (!SettingsDir.empty() && SettingsDir[SettingsDir.length() - 1] != '\\')
     {
         SettingsDir += '\\';
     }
-    return SettingsDir + "Covers.cache";
+    return SettingsDir + "Covers." + CoverCacheSuffixes[Style] + ".cache";
 }
 
 std::string CShell64::CoverKey(const CRomList::ROM_INFO * Info) const
@@ -3423,13 +3604,13 @@ bool CShell64::ResolveCoverPaths(const CRomList::ROM_INFO * Info, std::string & 
     AddCoverKey(Keys, Info->InternalName);
     AddCoverKey(Keys, Info->FileName);
 
-    std::string CoversDir = CoversDirectory();
+    std::string CoversRootDir = CoversRoot();
     for (size_t i = 0; i < Keys.size(); i++)
     {
         std::vector<std::string> Candidates;
         if (!Keys[i].empty())
         {
-            Candidates.push_back(CoversDir + Keys[i] + ".png");
+            Candidates.push_back(CoversRootDir + CoverFolderNames[m_CoverStyle] + "\\" + Keys[i] + ".png");
         }
 
         std::vector<std::string> CoverKeys = CoverNameKeys(Keys[i]);
@@ -3438,14 +3619,14 @@ bool CShell64::ResolveCoverPaths(const CRomList::ROM_INFO * Info, std::string & 
             COVER_INDEX::iterator Found = m_CoverFiles.find(CoverKeys[k]);
             if (Found != m_CoverFiles.end())
             {
-                Candidates.push_back(CoversDir + Found->second);
+                Candidates.push_back(CoversRootDir + Found->second);
                 break;
             }
             std::string Sorted = SortedCoverKey(CoverKeys[k]);
             Found = m_CoverFiles.find(Sorted);
             if (Found != m_CoverFiles.end())
             {
-                Candidates.push_back(CoversDir + Found->second);
+                Candidates.push_back(CoversRootDir + Found->second);
                 break;
             }
         }
@@ -3566,31 +3747,36 @@ void CShell64::CoverDirectoryStamp(DWORD & Count, ULARGE_INTEGER & LatestWrite) 
     Count = 0;
     LatestWrite.QuadPart = 0;
 
-    std::string CoversDir = CoversDirectory();
-    WIN32_FIND_DATAA FindData;
-    memset(&FindData, 0, sizeof(FindData));
-    HANDLE Find = FindFirstFileA((CoversDir + "*.png").c_str(), &FindData);
-    if (Find == INVALID_HANDLE_VALUE)
+    // Both folders are stamped, so adding or replacing art in either set
+    // invalidates the cache even when it only changes the fallback images.
+    for (int Style = 0; Style < CoverStyle_Count; Style++)
     {
-        return;
-    }
-
-    do
-    {
-        if ((FindData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
+        std::string CoversDir = CoversDirectory(Style);
+        WIN32_FIND_DATAA FindData;
+        memset(&FindData, 0, sizeof(FindData));
+        HANDLE Find = FindFirstFileA((CoversDir + "*.png").c_str(), &FindData);
+        if (Find == INVALID_HANDLE_VALUE)
         {
             continue;
         }
-        Count++;
-        ULARGE_INTEGER WriteTime;
-        WriteTime.LowPart = FindData.ftLastWriteTime.dwLowDateTime;
-        WriteTime.HighPart = FindData.ftLastWriteTime.dwHighDateTime;
-        if (WriteTime.QuadPart > LatestWrite.QuadPart)
+
+        do
         {
-            LatestWrite = WriteTime;
-        }
-    } while (FindNextFileA(Find, &FindData) != 0);
-    FindClose(Find);
+            if ((FindData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
+            {
+                continue;
+            }
+            Count++;
+            ULARGE_INTEGER WriteTime;
+            WriteTime.LowPart = FindData.ftLastWriteTime.dwLowDateTime;
+            WriteTime.HighPart = FindData.ftLastWriteTime.dwHighDateTime;
+            if (WriteTime.QuadPart > LatestWrite.QuadPart)
+            {
+                LatestWrite = WriteTime;
+            }
+        } while (FindNextFileA(Find, &FindData) != 0);
+        FindClose(Find);
+    }
 }
 
 void CShell64::LoadCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite)
@@ -3693,10 +3879,12 @@ void CShell64::SaveCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite)
     };
 
     std::vector<CACHE_ENTRY> Entries;
+    EnterCriticalSection(&m_CacheLock);
     EnterCriticalSection(&m_CoverLock);
     if (!m_CoverCacheDirty)
     {
         LeaveCriticalSection(&m_CoverLock);
+        LeaveCriticalSection(&m_CacheLock);
         return;
     }
     for (COVER_MAP::iterator itr = m_Covers.begin(); itr != m_Covers.end(); itr++)
@@ -3730,6 +3918,7 @@ void CShell64::SaveCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite)
         EnterCriticalSection(&m_CoverLock);
         m_CoverCacheDirty = false;
         LeaveCriticalSection(&m_CoverLock);
+        LeaveCriticalSection(&m_CacheLock);
         return;
     }
 
@@ -3779,6 +3968,7 @@ void CShell64::SaveCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite)
         m_CoverCacheDirty = false;
     }
     LeaveCriticalSection(&m_CoverLock);
+    LeaveCriticalSection(&m_CacheLock);
 }
 
 void CShell64::NotifyCoverReady(void)
@@ -3798,7 +3988,9 @@ DWORD WINAPI CShell64::CoverThreadProc(LPVOID Parameter)
     DWORD CoverCount = 0;
     ULARGE_INTEGER LatestWrite;
     Shell->CoverDirectoryStamp(CoverCount, LatestWrite);
+    EnterCriticalSection(&Shell->m_CacheLock);
     Shell->LoadCoverCache(CoverCount, LatestWrite);
+    LeaveCriticalSection(&Shell->m_CacheLock);
     if (Shell->m_hWnd != nullptr)
     {
         PostMessage(Shell->m_hWnd, WM_COVER_READY, 0, 0);
@@ -3832,6 +4024,7 @@ DWORD WINAPI CShell64::CoverThreadProc(LPVOID Parameter)
 
         COVER_REQUEST Request = Shell->m_CoverRequests.begin()->second;
         Shell->m_CoverRequests.erase(Shell->m_CoverRequests.begin());
+        LONG Generation = Shell->m_CoverGeneration;
         LeaveCriticalSection(&Shell->m_CoverLock);
         Key = Request.Key;
         Paths = Request.Paths;
@@ -3889,6 +4082,18 @@ DWORD WINAPI CShell64::CoverThreadProc(LPVOID Parameter)
                 DeleteObject(Bitmap);
             }
             break;
+        }
+        if (Generation != Shell->m_CoverGeneration)
+        {
+            // The cover style changed while this file was being decoded; the
+            // bitmap belongs to the previous set, so drop it instead of mixing
+            // title art into the box grid.
+            LeaveCriticalSection(&Shell->m_CoverLock);
+            if (Bitmap != nullptr)
+            {
+                DeleteObject(Bitmap);
+            }
+            continue;
         }
         COVER_ITEM & Item = Shell->m_Covers[Key];
         Item.Bitmap = Bitmap;

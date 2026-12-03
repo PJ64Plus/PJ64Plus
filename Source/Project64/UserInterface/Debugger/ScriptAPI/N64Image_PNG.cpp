@@ -60,10 +60,13 @@ int CN64Image::ReadPNG(uint8_t * pngData, size_t pngSize, size_t * outWidth, siz
     // Normalize every common PNG variant (palette, grayscale, 16-bit, tRNS)
     // to 8-bit RGBA before reading rows. Cover art in Config\Covers is
     // typically palette-based, which the raw parser could not handle.
+    // png_set_add_alpha (not png_set_filler) also updates the color type, so
+    // ParsePNGRow sees RGBA; filler left it as RGB while rowbytes grew to 4
+    // bytes per pixel, which scrambled truecolor (non-alpha) cover art.
     png_set_expand(png_ptr);
     png_set_strip_16(png_ptr);
     png_set_gray_to_rgb(png_ptr);
-    png_set_filler(png_ptr, 0xFF, PNG_FILLER_AFTER);
+    png_set_add_alpha(png_ptr, 0xFF, PNG_FILLER_AFTER);
     png_set_interlace_handling(png_ptr);
     png_read_update_info(png_ptr, info_ptr);
 

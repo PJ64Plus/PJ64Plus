@@ -67,6 +67,7 @@ void RegisterUISettings(void)
     // Shell64
     AddUISetting(UserInterface_ShellViewMode, new CSettingTypeApplication("Settings", "Shell64 View Mode", (uint32_t)1));
     AddUISetting(UserInterface_ShellRegionFilter, new CSettingTypeApplication("Settings", "Shell64 Region Filter", (uint32_t)0));
+    AddUISetting(UserInterface_ShellCoverStyle, new CSettingTypeApplication("Settings", "Shell64 Cover Style", (uint32_t)0));
     AddUISetting(UserInterface_ShellSection, new CSettingTypeApplication("Settings", "Shell64 Section", (uint32_t)0));
 }
 
