@@ -1,0 +1,2 @@
+#define PLUGIN_REVISION "c8ef81c7"
+#define PLUGIN_REVISION_W L"c8ef81c7"

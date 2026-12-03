@@ -33,12 +33,13 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <PropertyGroup>
     <TargetName Condition="'$(Configuration)'=='Debug'">GLideN64_d</TargetName>
-    <OutDir>$(SolutionDir)Plugin\$(Platform)\GFX\GLideN64\</OutDir>
+    <OutDir>$(SolutionDir)Plugin\GFX\GLideN64\</OutDir>
+    <OutDir Condition="'$(Platform)'=='x64'">$(SolutionDir)Plugin64\GFX\GLideN64\</OutDir>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
       <AdditionalIncludeDirectories>$(ProjectDir)Source\src;$(ProjectDir)Source\src\inc;$(ProjectDir)Source\src\osal;$(ProjectDir)Source\src\inc\freetype\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>_SCL_SECURE_NO_WARNINGS;OS_WINDOWS;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_SCL_SECURE_NO_WARNINGS;OS_WINDOWS;NOMINMAX;LEGACY_ZILMAR_SPEC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PrecompiledHeader />
       <WarningLevel>Level3</WarningLevel>
       <ForcedIncludeFiles>
@@ -50,12 +51,9 @@
       <AdditionalDependencies Condition="'$(Configuration)'=='Release'">freetype253MT.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalDependencies Condition="'$(Configuration)'=='Debug'">freetype253MT_D.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
-    <PreBuildEvent>
-      <Command>call Source\src\getRevision.bat</Command>
-    </PreBuildEvent>
     <PostBuildEvent>
-      <Command>copy /y "$(ProjectDir)Source\ini\GLideN64.ini" "$(SolutionDir)Plugin\$(Platform)\GFX\GLideN64"
-copy /y "$(ProjectDir)Source\ini\GLideN64.custom.ini" "$(SolutionDir)Plugin\$(Platform)\GFX\GLideN64"
+      <Command>copy /y "$(ProjectDir)Source\ini\GLideN64.ini" "$(OutDir)"
+copy /y "$(ProjectDir)Source\ini\GLideN64.custom.ini" "$(OutDir)"
 </Command>
     </PostBuildEvent>
     <ResourceCompile>

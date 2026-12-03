@@ -66,8 +66,8 @@ Thumbs.db
 /Plugin/RSP/RSP_d 1.7.dll
 /Plugin/RSP/RSP-HLE_d.dll
 /Plugin/RSP/RSP-HLE.dll
-/Plugin/Win32/GFX/GLideN64
-/Plugin/x64/GFX/GLideN64
+/Plugin/GFX/GLideN64
+/Plugin64/GFX/GLideN64
 /Plugin64/AndroidAudio
 /Plugin64/Audio/AndroidAudio_d.dll
 /Plugin64/Audio/AndroidAudio.dll
