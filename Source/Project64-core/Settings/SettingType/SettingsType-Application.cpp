@@ -87,6 +87,9 @@ void CSettingTypeApplication::Initialize(void)
         {
             SettingPath.DirectoryCreate();
         }
+        CPath SettingDir(SettingPath);
+        SettingDir.SetNameExtension("");
+        g_Settings->SaveString(SupportFile_SettingsDirectory, (const char *)SettingDir);
 
         m_SettingsIniFile = new CIniFile(SettingPath);
     }

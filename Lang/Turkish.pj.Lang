@@ -454,18 +454,6 @@
 /*********************************************************************************
 * Support Window                                                                 *
 *********************************************************************************/
-#1200#  "Project64'ü Destekle"
-#1201#  "Project64, Microsoft Windows tabanlı bir bilgisayarda Nintendo64 video oyun sistemini emüle etmek için tasarlanmış bir yazılım paketidir. Bu, gerçek N64 yazılımını, orijinal donanım sistemindeki gibi oynatmanızı sağlar.\n\nProject64'ten hoşlanıyorsanız ve onu kullanmaktan zevk alıyorsanız, lütfen project64'ü bir teşekkür olarak veya sürekli olarak iyileştirilme arzusuyla destekleyin.\n\nProject64'ü desteklediyseniz:"
-#1202#  "Bildirim kodunu giriniz"
-#1203#  "Project64'ü Destekle"
-#1204#  "Devam et"
-#1205#  "Lütfen destek kodunu giriniz"
-#1206#  "Yanlış destek kodu"
-#1207#  "Teşekkürler"
-#1208#  "Kodu giriniz"
-#1209#  "Lütfen e-postadaki kodu giriniz"
-#1210#  "Tamam"
-#1211#  "İptal"
 
 /*********************************************************************************
 * Messages                                                                       *

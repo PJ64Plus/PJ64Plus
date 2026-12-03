@@ -81,7 +81,6 @@ void CLanguage::LoadDefaultStrings(void)
     DEF_STR(MENU_HELP, "&Help");
     DEF_STR(MENU_ABOUT_PJ64, "&About Project64");
     DEF_STR(MENU_WEBSITE, "&Website");
-    DEF_STR(MENU_SUPPORT_PROJECT64, "&Support Project64");
     DEF_STR(MENU_DISCORD, "&Discord");
 
     // Current save slot menu
@@ -425,23 +424,6 @@ void CLanguage::LoadDefaultStrings(void)
     DEF_STR(STR_SHORTCUT_OPTIONS, "Options");
     DEF_STR(STR_SHORTCUT_SAVESLOT, "Save Slots");
 
-    // Support window
-    DEF_STR(MSG_SUPPORT_TITLE, "Support Project64");
-    DEF_STR(MSG_SUPPORT_INFO, "Project64 is a free and open-source Nintendo 64 emulator. This allows you to play real Nintendo 64 software in much the same way as it would be on the original hardware.\n\nI am sorry about the inconvenience of this prompt, but you are being asked to wait for a few seconds in order to enjoy the result of hundreds of hours of work.\n\nIf you can and would like to support Project64 or you have gotten some value out of it then please support Project64 as either a thank you, or if you would like to see removal of this prompt.\n\nIf you have supported Project64:");
-    DEF_STR(MSG_SUPPORT_ENTER_CODE, "Enter/Request Notification Code");
-    DEF_STR(MSG_SUPPORT_PROJECT64, "Support Project64");
-    DEF_STR(MSG_SUPPORT_CONTINUE, "Continue");
-    DEF_STR(MSG_SUPPORT_ENTER_SUPPORT_CODE, "Please enter the support code");
-    DEF_STR(MSG_SUPPORT_INCORRECT_CODE, "Failed to validate the code\n\nMake sure the code matches the code in the email, which is based on your machine");
-    DEF_STR(MSG_SUPPORT_COMPLETE, "Thank you");
-    DEF_STR(MSG_SUPPORT_ENTER_CODE_TITLE, "Please enter your support code");
-    DEF_STR(MSG_SUPPORT_ENTER_CODE_DESC, "Please enter the code you received in the email.\n\nThis email will be sent to the email address used to support Project64.\n\nPlease note that the code is will only work for a unique machine. This computer ID is:");
-    DEF_STR(MSG_SUPPORT_OK, "OK");
-    DEF_STR(MSG_SUPPORT_CANCEL, "Cancel");
-    DEF_STR(MSG_SUPPORT_REQUESTCODE_TITLE, "Request Code");
-    DEF_STR(MSG_SUPPORT_REQUESTCODE_SUCCESS, "Code has been sent to your email");
-    DEF_STR(MSG_SUPPORT_REQUESTCODE_FAIL, "Failed to send code, please make sure it is the email you used when you supported Project64");
-
     /*** Enhancements ***/
 
     DEF_STR(ENHANCEMENT_TITLE, "Enhancements");
@@ -538,7 +520,6 @@ void CLanguage::LoadDefaultStrings(void)
     DEF_STR(ANDROID_ABOUT_TEXT, "Project64 for Android\u2122 is a port of the Windows version of Project64.The Android\u2122 version can play most N64 games.");
     DEF_STR(ANDROID_ABOUT_PJ64_AUTHORS, "Project64 Authors.");
     DEF_STR(ANDROID_DISCORD, "Discord");
-    DEF_STR(ANDROID_SUPPORT_PJ64, "Support Project64");
     DEF_STR(ANDROID_REVIEW_PJ64, "Review Project64");
 
     // In-game menu

@@ -1,22 +1,20 @@
 #include <stdafx.h>
 #include <Project64\UserInterface\About.h>
+#include "ThemeColors.h"
 
-CAboutDlg::CAboutDlg(CProjectSupport & Support) :
-    m_Support(Support)
+CAboutDlg::CAboutDlg()
 {
 }
 
 LRESULT CAboutDlg::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL & /*bHandled*/)
 {
+    Shell64Theme::SetDarkCaption(m_hWnd);
+    Shell64Theme::ThemeDialog(m_hWnd);
+
     m_Logo.SubclassWindow(GetDlgItem(IDC_BMP_LOGO));
     m_Logo.SetBitmap(MAKEINTRESOURCE(IDB_ABOUT_LOGO));
 
-    stdstr AboutMsg;
-    if (m_Support.Validated() && strlen(m_Support.Name()) > 0)
-    {
-        AboutMsg += stdstr_f("Thank you %s for the support!\n\n", m_Support.Name());
-    }
-    AboutMsg += "Project64 is a completely free and open-source emulator for the Nintendo 64 and 64DD written in C++.\n\nCapable of playing your favorite N64 games on your PC with high-definition graphics, excellent compatibility, save states, built - in cheat codes, and more!";
+    stdstr AboutMsg = "Project64 is a completely free and open-source emulator for the Nintendo 64 and 64DD written in C++.\n\nCapable of playing your favorite N64 games on your PC with high-definition graphics, excellent compatibility, save states, built - in cheat codes, and more!";
 
     CDC hDC = GetDC();
     float DPIScale = hDC.GetDeviceCaps(LOGPIXELSX) / 96.0f;
@@ -69,23 +67,23 @@ void CAboutDlg::SetWindowDetais(int nIDDlgItem, int nAboveIDDlgItem, const wchar
 
 LRESULT CAboutDlg::OnColorStatic(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-    HDC hdcStatic = (HDC)wParam;
-    SetTextColor(hdcStatic, RGB(0, 0, 0));
-    SetBkMode(hdcStatic, TRANSPARENT);
-    return (LONG)(LRESULT)((HBRUSH)GetStockObject(NULL_BRUSH));
+    return Shell64Theme::CtlColor((HDC)wParam);
+}
+
+LRESULT CAboutDlg::OnColorDialog(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/)
+{
+    return Shell64Theme::CtlColor((HDC)wParam);
 }
 
 LRESULT CAboutDlg::OnEraseBackground(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-    static HPEN outline = CreatePen(PS_SOLID, 1, 0x00FFFFFF);
-    static HBRUSH fill = CreateSolidBrush(0x00FFFFFF);
-    SelectObject((HDC)wParam, outline);
-    SelectObject((HDC)wParam, fill);
-
-    RECT rect;
-    GetClientRect(&rect);
-
-    Rectangle((HDC)wParam, rect.left, rect.top, rect.right, rect.bottom);
+    HDC dc = (HDC)wParam;
+    if (dc != nullptr)
+    {
+        RECT rect;
+        GetClientRect(&rect);
+        FillRect(dc, &rect, Shell64Theme::BackgroundBrush());
+    }
     return TRUE;
 }
 

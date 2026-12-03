@@ -3,6 +3,7 @@
 #include "Debugger/Breakpoints.h"
 #include "Debugger/ScriptSystem.h"
 #include "DiscordRPC.h"
+#include "MainWindow.h"
 #include <Project64-core/N64System/N64Disk.h>
 #include <Project64\UserInterface\About.h>
 #include <windows.h>
@@ -20,7 +21,6 @@ CMainMenu::CMainMenu(CMainGui * hMainWindow) :
     m_ChangeSettingList.push_back(GameRunning_LimitFPS);
     m_ChangeUISettingList.push_back(UserInterface_InFullScreen);
     m_ChangeUISettingList.push_back(UserInterface_AlwaysOnTop);
-    m_ChangeUISettingList.push_back(UserInterface_ShowingNagWindow);
     m_ChangeSettingList.push_back(UserInterface_ShowCPUPer);
     m_ChangeSettingList.push_back(Logging_GenerateLog);
     m_ChangeSettingList.push_back(Debugger_RecordExecutionTimes);
@@ -200,6 +200,10 @@ void CMainMenu::OnEndEmulation(void)
     {
         g_BaseSystem->CloseCpu();
     }
+    // CloseCpu pumps messages while the emulation thread shuts down, so the
+    // first restore can run before the GFX plugin released the window. Apply
+    // the shell size again now that everything is finished (menu and F12).
+    m_Gui->RestoreShellWindowSize();
     m_Gui->SaveWindowLoc();
 
 	if (UISettingsLoadBool(Setting_EnableDiscordRPC))
@@ -293,11 +297,6 @@ void CMainMenu::OnCheats(HWND /*hWnd*/)
 void CMainMenu::OnSettings(HWND hWnd)
 {
     CSettingConfig().Display(hWnd);
-}
-
-void CMainMenu::OnSupportProject64(HWND hWnd)
-{
-    CSupportWindow(m_Gui->Support()).Show(hWnd, false);
 }
 
 bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuID)
@@ -412,13 +411,15 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
             WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_FULLSCREEN a");
             m_Gui->MakeWindowOnTop(false);
             Notify().SetGfxPlugin(nullptr);
+            // Restore the status bar and the menu bar before the plugin sizes
+            // the window, so it can reserve room for both.
+            m_Gui->ShowStatusBar(true);
+            UISettingsSaveBool(UserInterface_InFullScreen, (DWORD)false);
             WriteTrace(TraceGFXPlugin, TraceDebug, "ChangeWindow: Starting");
             g_Plugins->Gfx()->ChangeWindow();
             WriteTrace(TraceGFXPlugin, TraceDebug, "ChangeWindow: Done");
             ShowCursor(true);
-            m_Gui->ShowStatusBar(true);
             m_Gui->MakeWindowOnTop(UISettingsLoadBool(UserInterface_AlwaysOnTop));
-            UISettingsSaveBool(UserInterface_InFullScreen, (DWORD)false);
         }
         else
         {
@@ -427,6 +428,8 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
             WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_FULLSCREEN b 1");
             m_Gui->ShowStatusBar(false);
             WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_FULLSCREEN b 2");
+            // Hide the menu bar before the plugin switches to fullscreen.
+            UISettingsSaveBool(UserInterface_InFullScreen, true);
             try
             {
                 WriteTrace(TraceGFXPlugin, TraceDebug, "ChangeWindow: Starting");
@@ -445,7 +448,6 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
             WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_FULLSCREEN b 5");
             Notify().SetGfxPlugin(g_Plugins->Gfx());
             WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_FULLSCREEN b 3");
-            UISettingsSaveBool(UserInterface_InFullScreen, true);
             WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_FULLSCREEN b 6");
         }
         WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_FULLSCREEN 1");
@@ -513,7 +515,6 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
     case ID_DEBUG_LANGUAGE:
         g_Settings->SaveBool(Debugger_DebugLanguage, !g_Settings->LoadBool(Debugger_DebugLanguage));
         g_Lang->LoadCurrentStrings();
-        m_Gui->ResetRomBrowserColomuns();
         break;
     case ID_DEBUG_SHOW_RECOMP_MEM_SIZE:
         g_Settings->SaveBool(Debugger_ShowRecompMemSize, !g_Settings->LoadBool(Debugger_ShowRecompMemSize));
@@ -589,10 +590,9 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
         g_Notify->DisplayMessage(3, stdstr_f(GS(MENU_SLOT_SAVE), GetSaveSlotString((MenuID - ID_CURRENT_SAVE_1) + 1).c_str()).c_str());
         g_Settings->SaveDword(Game_CurrentSaveState, (DWORD)((MenuID - ID_CURRENT_SAVE_1) + 1));
         break;
-    case ID_HELP_SUPPORT_PROJECT64: OnSupportProject64(hWnd); break;
     case ID_HELP_DISCORD: ShellExecute(nullptr, L"open", L"https://discord.gg/Cg3zquF", nullptr, nullptr, SW_SHOWMAXIMIZED); break;
     case ID_HELP_WEBSITE: ShellExecute(nullptr, L"open", L"http://www.pj64-emu.com", nullptr, nullptr, SW_SHOWMAXIMIZED); break;
-    case ID_HELP_ABOUT: CAboutDlg(m_Gui->Support()).DoModal(); break;
+    case ID_HELP_ABOUT: CAboutDlg().DoModal(); break;
     default:
         if (MenuID >= ID_RECENT_ROM_START && MenuID < ID_RECENT_ROM_END)
         {
@@ -615,7 +615,7 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
                 g_Settings->SaveString(RomList_GameDir, Dir.c_str());
                 Notify().AddRecentDir(Dir.c_str());
                 m_Gui->RefreshMenu();
-                if (m_Gui->RomBrowserVisible())
+                if (!g_Settings->LoadBool(GameRunning_CPU_Running))
                 {
                     m_Gui->RefreshRomList();
                 }
@@ -634,7 +634,6 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
             GetMenuItemInfo((HMENU)m_MenuHandle, MenuID, FALSE, &menuinfo);
 
             g_Lang->SetLanguage(stdstr().FromUTF16(String).c_str());
-            m_Gui->ResetRomBrowserColomuns();
             break;
         }
         return false;
@@ -752,7 +751,7 @@ void CMainMenu::FillOutMenu(HMENU hMenu)
     bool CPURunning = g_Settings->LoadBool(GameRunning_CPU_Running);
     bool RomLoading = g_Settings->LoadBool(GameRunning_LoadingInProgress);
     bool RomLoaded = g_Settings->LoadStringVal(Game_GameName).length() > 0;
-    bool RomList = UISettingsLoadBool(RomBrowser_Enabled) && !CPURunning;
+    bool RomList = !CPURunning;
     bool Enhancement = g_Settings->LoadBool(Setting_Enhancement);
 
     CMenuShortCutKey::RUNNING_STATE RunningState = CMenuShortCutKey::RUNNING_STATE_NOT_RUNNING;
@@ -1285,7 +1284,6 @@ void CMainMenu::FillOutMenu(HMENU hMenu)
 
     // Help menu
     MenuItemList HelpMenu;
-    HelpMenu.push_back(MENU_ITEM(ID_HELP_SUPPORT_PROJECT64, MENU_SUPPORT_PROJECT64));
     HelpMenu.push_back(MENU_ITEM(ID_HELP_DISCORD, MENU_DISCORD));
     HelpMenu.push_back(MENU_ITEM(ID_HELP_WEBSITE, MENU_WEBSITE));
     HelpMenu.push_back(MENU_ITEM(SPLITER));
@@ -1318,13 +1316,6 @@ void CMainMenu::FillOutMenu(HMENU hMenu)
     if (RomLoading) { Item.SetItemEnabled(false); }
     MainTitleMenu.push_back(Item);
 
-    if (UISettingsLoadBool(UserInterface_ShowingNagWindow))
-    {
-        for (MenuItemList::iterator MenuItem = MainTitleMenu.begin(); MenuItem != MainTitleMenu.end(); MenuItem++)
-        {
-            MenuItem->SetItemEnabled(false);
-        }
-    }
     AddMenu(hMenu, MainTitleMenu);
 }
 

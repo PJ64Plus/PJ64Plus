@@ -296,6 +296,7 @@ void CRomList::FillRomList(strlist & FileList, const char * Directory)
                         RomInfo.CartID[2] = '\0';
                         RomInfo.Media = *(RomData + 0x38);
                         RomInfo.Country = *(RomData + 0x3D);
+                        RomInfo.Version = *(RomData + 0x3C);
                         RomInfo.CRC1 = *(uint32_t *)(RomData + 0x10);
                         RomInfo.CRC2 = *(uint32_t *)(RomData + 0x14);
                         m_ZipIniFile->GetNumber(SectionName.c_str(), stdstr_f("%s-Cic", FileName.c_str()).c_str(), (ULONG)-1, (uint32_t &)RomInfo.CicChip);
@@ -505,6 +506,9 @@ bool CRomList::FillRomInfo(ROM_INFO * pRomInfo)
 {
     uint8_t RomData[0x1000];
 
+    // Disk images have no header version byte; keep a sentinel until a cartridge header is parsed.
+    pRomInfo->Version = 0xFF;
+
     if (LoadDataFromRomFile(pRomInfo->szFullFileName, RomData, sizeof(RomData), &pRomInfo->RomSize, pRomInfo->FileFormat))
     {
         if (strstr(pRomInfo->szFullFileName, "?") != nullptr)
@@ -527,6 +531,7 @@ bool CRomList::FillRomInfo(ROM_INFO * pRomInfo)
             pRomInfo->CartID[2] = '\0';
             pRomInfo->Media = *(RomData + 0x38);
             pRomInfo->Country = *(RomData + 0x3D);
+            pRomInfo->Version = *(RomData + 0x3C);
             pRomInfo->CRC1 = *(uint32_t *)(RomData + 0x10);
             pRomInfo->CRC2 = *(uint32_t *)(RomData + 0x14);
             pRomInfo->CicChip = CN64Rom::GetCicChipID(RomData);

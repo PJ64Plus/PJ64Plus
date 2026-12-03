@@ -9,6 +9,9 @@ public:
     BEGIN_MSG_MAP_EX(WelcomeScreen)
         MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
         MSG_WM_CTLCOLORSTATIC(OnCtlColorStatic)
+        MESSAGE_HANDLER(WM_CTLCOLORDLG, OnColorDialog)
+        MESSAGE_HANDLER(WM_CTLCOLOREDIT, OnColorEdit)
+        MESSAGE_HANDLER(WM_CTLCOLORLISTBOX, OnColorListBox)
         MSG_WM_ERASEBKGND(OnEraseBackground)
         COMMAND_ID_HANDLER_EX(IDC_SELECT_GAME_DIR, SelectGameDir)
         COMMAND_ID_HANDLER(IDOK, OnOkCmd)
@@ -27,6 +30,9 @@ private:
     LRESULT OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL & bHandled);
     LRESULT OnCtlColorStatic(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bHandled);
     HBRUSH OnCtlColorStatic(CDCHandle dc, CStatic wndStatic);
+    LRESULT OnColorDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL & bHandled);
+    LRESULT OnColorEdit(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL & bHandled);
+    LRESULT OnColorListBox(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL & bHandled);
     BOOL OnEraseBackground(CDCHandle dc);
     LRESULT OnOkCmd(WORD wNotifyCode, WORD wID, HWND hWndCtl, BOOL & bHandled);
 

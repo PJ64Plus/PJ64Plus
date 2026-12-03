@@ -2,6 +2,7 @@
 
 #include "SettingsConfig.h"
 #include "Settings/SettingsPage.h"
+#include "ThemeColors.h"
 #include <Project64-core/Settings/SettingType/SettingsType-Application.h>
 
 CSettingConfig::CSettingConfig(bool bJustGameSetting /* = false */) :
@@ -79,6 +80,9 @@ void CSettingConfig::UpdateAdvanced(bool AdvancedMode, HTREEITEM hItem)
 
 LRESULT	CSettingConfig::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
+    Shell64Theme::SetDarkCaption(m_hWnd);
+    Shell64Theme::ThemeDialog(m_hWnd);
+
     stdstr ConfigRomTitle, GameIni(g_Settings->LoadStringVal(Game_IniKey));
 
     if (!GameIni.empty())
@@ -139,10 +143,6 @@ LRESULT	CSettingConfig::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*
         SettingsSection->AddPage(m_DefaultsPage);
         SettingsSection->AddPage(new COptionsDirectoriesPage(this->m_hWnd, rcSettingInfo));
         SettingsSection->AddPage(m_DiskDrivePage);
-        m_Sections.push_back(SettingsSection);
-
-        SettingsSection = new CConfigSettingSection(wGS(TAB_ROMSELECTION).c_str());
-        SettingsSection->AddPage(new COptionsGameBrowserPage(this->m_hWnd, rcSettingInfo));
         m_Sections.push_back(SettingsSection);
 
         SettingsSection = new CConfigSettingSection(wGS(TAB_SHORTCUTS).c_str());

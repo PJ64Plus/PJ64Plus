@@ -443,18 +443,6 @@
 /*********************************************************************************
 * Support Window                                                                 *
 *********************************************************************************/
-#1200#  "Suport del Project64"
-#1201#  "Project64 és un paquet de programari dissenyat per emular el sistema de videojocs Nintendo64 en un PC basat en Microsoft Windows. Això permet reproduir programari N64 real de la mateixa manera que seria sota el sistema de maquinari original.\n\nSi us agrada Project64 i n'heu tret algun valor doneu suport a project64 com una manera de donar les gràcies, o per desitjar que continuï millorant.\n\nSi heu donat suport al project64:"
-#1202#  "Introdueix el codi de notificació"
-#1203#  "Suport del Project64"
-#1204#  "Continua"
-#1205#  "Introduïu el codi de suport"
-#1206#  "Codi de suport incorrecte"
-#1207#  "Gràcies"
-#1208#  "Introdueix el codi"
-#1209#  "Introduïu el codi en l'email"
-#1210#  "D'acord"
-#1211#  "Cancel·la"
 
 /*********************************************************************************
 * Messages                                                                       *

@@ -66,9 +66,6 @@
     <ClCompile Include="UserInterface\Settings\SettingsPage-Directories.cpp">
       <Filter>Source Files\User Interface Source\Settings Source</Filter>
     </ClCompile>
-    <ClCompile Include="UserInterface\Settings\SettingsPage-GameBrowser.cpp">
-      <Filter>Source Files\User Interface Source\Settings Source</Filter>
-    </ClCompile>
     <ClCompile Include="UserInterface\Settings\SettingsPage-Game-General.cpp">
       <Filter>Source Files\User Interface Source\Settings Source</Filter>
     </ClCompile>
@@ -216,12 +213,6 @@
     <ClCompile Include="UserInterface\Debugger\DebugMMU.cpp">
       <Filter>Source Files\User Interface Source\Debugger Source</Filter>
     </ClCompile>
-    <ClCompile Include="UserInterface\SupportEnterCode.cpp">
-      <Filter>Source Files\User Interface Source</Filter>
-    </ClCompile>
-    <ClCompile Include="UserInterface\SupportWindow.cpp">
-      <Filter>Source Files\User Interface Source</Filter>
-    </ClCompile>
     <ClCompile Include="UserInterface\WelcomeScreen.cpp">
       <Filter>Source Files\User Interface Source</Filter>
     </ClCompile>
@@ -230,9 +221,6 @@
     </ClCompile>
     <ClCompile Include="UserInterface\WTLControls\GetCWindowText.cpp">
       <Filter>Source Files\User Interface Source\WTL Controls Source</Filter>
-    </ClCompile>
-    <ClCompile Include="UserInterface\ProjectSupport.cpp">
-      <Filter>Source Files\User Interface Source</Filter>
     </ClCompile>
     <ClCompile Include="UserInterface\About.cpp">
       <Filter>Source Files\User Interface Source</Filter>
@@ -255,6 +243,9 @@
     <ClCompile Include="UserInterface\RomBrowser.cpp">
       <Filter>Source Files\User Interface Source</Filter>
     </ClCompile>
+    <ClCompile Include="UserInterface\Shell64.cpp">
+      <Filter>Source Files\User Interface Source</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="UserInterface\resource.h">
@@ -273,6 +264,12 @@
       <Filter>Header Files\User Interface Headers</Filter>
     </ClInclude>
     <ClInclude Include="UserInterface\RomBrowser.h">
+      <Filter>Header Files\User Interface Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="UserInterface\Shell64.h">
+      <Filter>Header Files\User Interface Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="UserInterface\ThemeColors.h">
       <Filter>Header Files\User Interface Headers</Filter>
     </ClInclude>
     <ClInclude Include="UserInterface\SettingsConfig.h">
@@ -297,9 +294,6 @@
       <Filter>Header Files\User Interface Headers\Settings Header</Filter>
     </ClInclude>
     <ClInclude Include="UserInterface\Settings\SettingsPage-Directories.h">
-      <Filter>Header Files\User Interface Headers\Settings Header</Filter>
-    </ClInclude>
-    <ClInclude Include="UserInterface\Settings\SettingsPage-GameBrowser.h">
       <Filter>Header Files\User Interface Headers\Settings Header</Filter>
     </ClInclude>
     <ClInclude Include="UserInterface\Settings\SettingsPage-Game-General.h">
@@ -346,12 +340,6 @@
     </ClInclude>
     <ClInclude Include="Settings\UISettings.h">
       <Filter>Header Files\Settings</Filter>
-    </ClInclude>
-    <ClInclude Include="UserInterface\SupportEnterCode.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="UserInterface\SupportWindow.h">
-      <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="UserInterface\WTLControls\TooltipDialog.h">
       <Filter>Header Files\User Interface Headers\WTL Controls Headers</Filter>
@@ -472,9 +460,6 @@
     </ClInclude>
     <ClInclude Include="UserInterface\WTLControls\wtl-BitmapPicture.h">
       <Filter>Header Files\User Interface Headers\WTL Controls Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="UserInterface\ProjectSupport.h">
-      <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="UserInterface\About.h">
       <Filter>Header Files\User Interface Headers</Filter>

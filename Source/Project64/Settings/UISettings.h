@@ -32,19 +32,6 @@ enum UISettingID
     UserInterface_AlwaysOnTop,
     UserInterface_ShowStatusBar,
     UserInterface_ExitFullscreenOnLoseFocus,
-    UserInterface_ShowingNagWindow,
-
-    RomBrowser_Enabled,
-    RomBrowser_ColoumnsChanged,
-    RomBrowser_Top,
-    RomBrowser_Left,
-    RomBrowser_Width,
-    RomBrowser_Height,
-    RomBrowser_PosIndex,
-    RomBrowser_WidthIndex,
-    RomBrowser_SortFieldIndex,
-    RomBrowser_SortAscendingIndex,
-    RomBrowser_Maximized,
 
     // Directory info
     Directory_LastSave,
@@ -67,7 +54,13 @@ enum UISettingID
     DebuggerUI_StackTracePos,
     DebuggerUI_SymbolsPos,
     DebuggerUI_TLBPos,
-    DebuggerUI_ExceptionBPPos
+    DebuggerUI_ExceptionBPPos,
+
+    // Shell64
+    UserInterface_ShellViewMode,
+    UserInterface_ShellRegionFilter,
+    UserInterface_ShellCoverStyle,
+    UserInterface_ShellSection
 };
 
 float DPIScale(void);

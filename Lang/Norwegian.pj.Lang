@@ -77,7 +77,6 @@
 #182#  "&Om Project64"
 #183# "Brukerstøtte&forum"
 #184# "&Hjemmeside"
-#185#  "&Støtt Project64"
 #186#  "&Discord"
 
 //Current Save Slot menu
@@ -459,21 +458,6 @@
 /*********************************************************************************
 * Support Window                                                                 *
 *********************************************************************************/
-#1200#  "Støtt Project64"
-#1201#  "Project64 er gratis Nintendo 64-emulator med åpen kildekode. Dette lar deg spille N64-programmvare likt slik det hadde vært på original maskinvare.\n\nJeg beklager for ubeleiligheten ved denne meldingsboksen, men du blir bedt om å vente noen få sekunder før du nyter resultatet av hundrevis av timer med arbeid.\n\nHvis du kan og har lyst til å støtte Project64 eller har fått noe verdi ut av programmet så vær så snill og støtt Project64, enten som takk, eller av et ønske om å slippe å se denne meldingsboksen.\n\nHvis du har støttet Project64:"
-#1202#  "Skriv inn/be om varselkode"
-#1203#  "Søtt Project64"
-#1204#  "Fortsett"
-#1205#  "Vennligst skriv inn støttekoden"
-#1206#  "Klarte ikke validere koden\n\nPass på at koden matcher med e-posten basert på datamaskinen din"
-#1207#  "Tusen takk"
-#1208#  "Vennligst skriv inn støttekoden din"
-#1209#  "Vennligst skriv inn koden du mottok på e-post.\n\nDenne e-posten blir sendt til e-postadressen oppgitt ved støtting av Project64.\n\nMerk at koden kun virker på én unik datamaskin. Denne maskinens ID er:"
-#1210#  "OK"
-#1211#  "Avbryt"
-#1212#  "Be om kode"
-#1213#  "En kode har blitt sendt til e-postadressen din"
-#1214#  "Klarte ikke sende koden, vennlist pass på at du skrev inn samme e-postadresse som den som ble oppgitt ved støtting av Project64"
 
 /*********************************************************************************
 * Enhancements                                                                   *

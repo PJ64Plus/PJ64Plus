@@ -66,19 +66,9 @@ int WINAPI WinMain(HINSTANCE /*hInstance*/, HINSTANCE /*hPrevInstance*/, LPSTR /
 
         if (!isROMLoaded)
         {
-            CSupportWindow(MainWindow.Support()).Show((HWND)MainWindow.GetWindowHandle(), true);
-            if (UISettingsLoadBool(RomBrowser_Enabled))
-            {
-                WriteTrace(TraceUserInterface, TraceDebug, "Show ROM browser");
-                MainWindow.ShowRomList();
-                MainWindow.Show(true);
-                MainWindow.HighLightLastRom();
-            }
-            else
-            {
-                WriteTrace(TraceUserInterface, TraceDebug, "Show main window");
-                MainWindow.Show(true);
-            }
+            WriteTrace(TraceUserInterface, TraceDebug, "Show ROM shell");
+            MainWindow.RefreshRomList();
+            MainWindow.Show(true);
         }
 
         WriteTrace(TraceUserInterface, TraceDebug, "Entering message loop");

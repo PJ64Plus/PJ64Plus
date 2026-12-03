@@ -39,6 +39,8 @@ public:
         int32_t RomSize;
         uint8_t Media;
         uint8_t Country;
+        // Raw ROM header version byte (0/1/2); 0xFF when no version byte exists.
+        uint8_t Version;
         uint32_t CRC1;
         uint32_t CRC2;
         CICChip CicChip;

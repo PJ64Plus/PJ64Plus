@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "ThemeColors.h"
 #include "WelcomeScreen.h"
 #include "resource.h"
 
@@ -37,6 +38,9 @@ void WelcomeScreen::SelectGameDir(UINT /*Code*/, int /*id*/, HWND /*ctl*/)
 
 LRESULT WelcomeScreen::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
+    Shell64Theme::SetDarkCaption(m_hWnd);
+    Shell64Theme::ThemeDialog(m_hWnd);
+
     m_Logo.SubclassWindow(GetDlgItem(IDC_BMP_LOGO));
     m_Logo.SetBitmap(MAKEINTRESOURCE(IDB_ABOUT_LOGO));
  
@@ -60,30 +64,37 @@ LRESULT WelcomeScreen::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*l
 
 LRESULT WelcomeScreen::OnCtlColorStatic(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-    HDC hdcStatic = (HDC)wParam;
-    SetTextColor(hdcStatic, RGB(0, 0, 0));
-    SetBkMode(hdcStatic, TRANSPARENT);
-    return (LONG)(LRESULT)((HBRUSH)GetStockObject(NULL_BRUSH));
+    return Shell64Theme::CtlColor((HDC)wParam);
+}
+
+LRESULT WelcomeScreen::OnColorDialog(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/)
+{
+    return Shell64Theme::CtlColor((HDC)wParam);
+}
+
+LRESULT WelcomeScreen::OnColorEdit(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/)
+{
+    return Shell64Theme::CtlColor((HDC)wParam, true);
+}
+
+LRESULT WelcomeScreen::OnColorListBox(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/)
+{
+    return Shell64Theme::CtlColor((HDC)wParam, true);
 }
 
 BOOL WelcomeScreen::OnEraseBackground(CDCHandle dc)
 {
-    static HPEN outline = CreatePen(PS_SOLID, 1, 0x00FFFFFF);
-    static HBRUSH fill = CreateSolidBrush(0x00FFFFFF);
-    dc.SelectPen(outline);
-    dc.SelectBrush(fill);
-
     RECT rect;
     GetClientRect(&rect);
-    dc.Rectangle(&rect);
+    dc.FillRect(&rect, Shell64Theme::BackgroundBrush());
     return TRUE;
 }
 
 HBRUSH WelcomeScreen::OnCtlColorStatic(CDCHandle dc, CStatic /*wndStatic*/)
 {
-    dc.SetBkColor(RGB(255, 255, 255));
-    dc.SetDCBrushColor(RGB(255, 255, 255));
-    return (HBRUSH)GetStockObject(DC_BRUSH);
+    dc.SetTextColor(Shell64Theme::Text);
+    dc.SetBkMode(TRANSPARENT);
+    return Shell64Theme::BackgroundBrush();
 }
 
 LRESULT WelcomeScreen::OnOkCmd(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL & /*bHandled*/)

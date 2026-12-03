@@ -1,11 +1,12 @@
 #pragma once
 
+#include <vector>
+
 #include "../Settings/GuiSettings.h"
 #include <Project64/UserInterface/Debugger/debugger.h>
 #include <Project64-core/Plugins/Plugin.h>
 #include <Project64\UserInterface\CheatUI.h>
 #include <Project64\UserInterface\EnhancementUI.h>
-#include <Project64\UserInterface\ProjectSupport.h>
 
 class CGfxPlugin;      // Plugin that controls the rendering
 class CAudioPlugin;    // Plugin for audio, need the hwnd
@@ -13,6 +14,7 @@ class CControl_Plugin; // Controller needs hwnd to see if it is the focused wind
 class CBaseMenu;           // Menu for the GUI
 class CN64System;
 class CriticalSection;
+class CShell64;
 
 enum
 {
@@ -20,7 +22,7 @@ enum
     WM_MAKE_FOCUS = WM_USER + 17,
     WM_RESET_PLUGIN = WM_USER + 18,
     WM_GAME_CLOSED = WM_USER + 19,
-    WM_BROWSER_TOP = WM_USER + 40,
+    WM_SHELL_REFRESH = WM_USER + 42
 };
 
 class CMainGui :
@@ -30,7 +32,11 @@ class CMainGui :
 {
     enum { StatusBarID = 400 };
 
-    enum { Timer_SetWindowPos = 1 };
+    enum
+    {
+        Timer_SetWindowPos = 1,
+        Timer_RestoreShellSize = 2
+    };
 
     struct RESET_PLUGIN
     {
@@ -56,6 +62,7 @@ public:
     void BringToTop(void);
     void Caption(LPCWSTR Caption);
     void SaveWindowLoc(void);
+    void RestoreShellWindowSize(void);
 
     void SetWindowMenu(CBaseMenu * Menu);
     void RefreshMenu(void);
@@ -73,8 +80,6 @@ public:
     void * GetStatusBar(void) const;
     void * GetModuleInstance(void) const;
 
-    inline CProjectSupport & Support(void) { return m_Support; }
-
 private:
     CMainGui(void);
     CMainGui(const CMainGui&);
@@ -86,17 +91,26 @@ private:
 
     bool RegisterWinClass(void);
     void ChangeWinSize(long width, long height);
+    void CaptureShellWindowState(void);
     void Create(const char * WindowTitle);
     void CreateStatusBar(void);
-    void Resize(DWORD fwSizeType, WORD nWidth, WORD nHeight); // Responding to WM_SIZE
+    void Resize(WPARAM fwSizeType, WORD nWidth, WORD nHeight); // Responding to WM_SIZE
     void AddRecentRom(const char * ImagePath);
     void SetWindowCaption(const wchar_t * Caption);
-    void ShowRomBrowser(void);
+    void UpdateShellVisibility(void);
 
-    static LRESULT CALLBACK MainGui_Proc(HWND, DWORD, DWORD, DWORD);
+    void ApplyWindowTheme(void);
+    void ThemeMenu(HMENU hMenu);
+    void ThemeMenuItems(HMENU hMenu, bool TopLevel = false);
+    bool DrawMenuItem(const DRAWITEMSTRUCT * DrawItem);
+    void MeasureMenuItem(MEASUREITEMSTRUCT * MeasureItem);
+    void PaintCustomMenuBar(HWND hWnd, HDC hdc);
+    bool CustomMenuHitTest(HWND hWnd, const POINT & Cursor, int & Index);
+    void ShowTopLevelMenu(HWND hWnd, int Index);
 
-    friend void RomBowserEnabledChanged(CMainGui * Gui);
-    friend void RomBowserColoumnsChanged(CMainGui * Gui);
+    static LRESULT CALLBACK MainGui_Proc(HWND, DWORD, WPARAM, LPARAM);
+    static LRESULT CALLBACK MenuBar_Proc(HWND, DWORD, WPARAM, LPARAM);
+
     friend void RomBrowserListChanged(CMainGui * Gui);
 	friend void DiscordRPCChanged(CMainGui * Gui);
     static void LoadingInProgressChanged(CMainGui * Gui);
@@ -104,14 +118,19 @@ private:
     static void GamePaused(CMainGui * Gui);
     static void GameCpuRunning(CMainGui * Gui);
     static void ShowStatusBarChanged(CMainGui * Gui);
+    static void FullScreenChanged(CMainGui * Gui);
     
     CBaseMenu * m_Menu;
+    HMENU m_hMenu;
 
-    HWND m_hMainWindow, m_hStatusWnd;
+    HWND m_hMainWindow, m_hStatusWnd, m_hMenuBarWnd;
     DWORD m_ThreadId;
+    CShell64 * m_Shell64;
+    HBRUSH m_MenuBrush;
+    std::vector<wchar_t *> m_MenuLabels;
+    int m_HotMenuItem;
     CCheatsUI m_CheatsUI;
     CEnhancementUI m_EnhancementUI;
-    CProjectSupport m_Support;
 
     const bool m_bMainWindow;
     bool m_Created;
@@ -126,7 +145,8 @@ private:
     LONG m_SaveMainWindowTop;
     LONG m_SaveMainWindowLeft;
 
-    bool m_SaveRomBrowserPos;
-    LONG m_SaveRomBrowserTop;
-    LONG m_SaveRomBrowserLeft;
+    bool m_ShellMaximized;
+    bool m_ShellRestorePending;
+    WINDOWPLACEMENT m_ShellPlacement;
+    bool m_ShellPlacementValid;
 };

@@ -68,6 +68,44 @@ IDI_PJ64_Icon           ICON                    "Icons\\PJ64.ICO"
 IDI_RIGHT               ICON                    "Icons\\right.ico"
 
 IDI_LEFT                ICON                    "Icons\\left.ico"
+IDI_SearchAccent        ICON                    "Icons\\search-accent.ico"
+
+IDI_SearchMuted         ICON                    "Icons\\search-muted.ico"
+
+IDI_ListAccent          ICON                    "Icons\\list-accent.ico"
+
+IDI_ListMuted           ICON                    "Icons\\list-muted.ico"
+
+IDI_GridAccent          ICON                    "Icons\\layout-grid-accent.ico"
+
+IDI_GridMuted           ICON                    "Icons\\layout-grid-muted.ico"
+
+IDI_LibraryAccent       ICON                    "Icons\\library-accent.ico"
+
+IDI_LibraryMuted        ICON                    "Icons\\library-muted.ico"
+
+IDI_HistoryAccent       ICON                    "Icons\\history-accent.ico"
+
+IDI_HistoryMuted        ICON                    "Icons\\history-muted.ico"
+
+IDI_ClearAccent         ICON                    "Icons\\x-accent.ico"
+
+IDI_ClearMuted          ICON                    "Icons\\x-muted.ico"
+IDI_MenuFile            ICON                    "Icons\\menu-file.ico"
+
+IDI_MenuSystem          ICON                    "Icons\\menu-system.ico"
+
+IDI_MenuOptions         ICON                    "Icons\\menu-options.ico"
+
+IDI_MenuDebugger        ICON                    "Icons\\menu-debugger.ico"
+
+IDI_MenuHelp            ICON                    "Icons\\menu-help.ico"
+
+IDI_SubmenuBorder       ICON                    "Icons\\submenu-border.ico"
+
+IDI_SubmenuAccent       ICON                    "Icons\\submenu-accent.ico"
+
+IDR_SHELL64_LOGO        RCDATA                  "Icons\\P64Plus_Logo_side.png"
 
 
 /////////////////////////////////////////////////////////////////////////////
@@ -126,25 +164,6 @@ BEGIN
     CONTROL         "",IDC_TEXTURE_OTHER,"Button",BS_AUTORADIOBUTTON,6,150,11,12
     EDITTEXT        IDC_TEXTURE_DIR,18,149,170,12,ES_AUTOHSCROLL
     PUSHBUTTON      "...",IDC_SELECT_TEXTURE_DIR,193,149,14,12
-END
-
-IDD_Settings_RomBrowser DIALOGEX 0, 0, 231, 206
-STYLE DS_SETFONT | DS_FIXEDSYS | WS_CHILD
-EXSTYLE WS_EX_CONTROLPARENT
-FONT 8, "MS Shell Dlg", 0, 0, 0x1
-BEGIN
-    CONTROL         "Use Rom Browser",IDC_USE_ROMBROWSER,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,6,7,206,10
-    CONTROL         "Use Directory recursion",IDC_RECURSION,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,7,148,107,10
-    LTEXT           "Available fields",IDC_ROMSEL_TEXT5,6,26,77,10
-    LISTBOX         IDC_AVALIABLE,6,38,76,104,LBS_SORT | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Show fields in this order:",IDC_ROMSEL_TEXT6,135,26,81,10
-    LISTBOX         IDC_USING,134,38,76,87,LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
-    PUSHBUTTON      "Add ->",IDC_ADD,85,38,45,12
-    PUSHBUTTON      "<- Remove",IDC_REMOVE,85,54,45,12
-    PUSHBUTTON      "Up",IDC_UP,134,131,34,11
-    PUSHBUTTON      "Down",IDC_DOWN,175,131,34,11
-    CONTROL         "",IDC_STATIC,"Static",SS_BLACKFRAME | SS_SUNKEN,6,19,208,1
-    CONTROL         "Show File extensions",IDC_SHOW_FILE_EXTENSIONS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,120,148,96,10
 END
 
 IDD_Settings_General DIALOGEX 0, 0, 231, 210
@@ -608,32 +627,6 @@ BEGIN
     EDITTEXT        IDC_NOTES_CORE,80,26,132,30,ES_AUTOHSCROLL
     LTEXT           "Notes (Plugin)",IDC_NOTES_PLUGIN_TEXT,6,63,74,10
     EDITTEXT        IDC_NOTES_PLUGIN,80,62,132,30,ES_AUTOHSCROLL
-END
-
-IDD_Support_Project64 DIALOGEX 0, 0, 233, 207
-STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Support Project64"
-FONT 8, "MS Shell Dlg", 0, 0, 0x1
-BEGIN
-    CONTROL         "",IDC_BMP_LOGO,"Static",SS_BLACKFRAME,1,0,232,74
-    DEFPUSHBUTTON   "Support Project64",ID_SUPPORT_PJ64,19,186,71,14
-    PUSHBUTTON      "Continue",IDCANCEL,139,186,71,14
-    LTEXT           "Project64 is a software package",IDC_INFO,7,76,213,79
-    LTEXT           "Enter notification code",IDC_ENTER_CODE,8,164,213,8
-END
-
-IDD_Support_EnterCode DIALOGEX 0, 0, 174, 117
-STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Enter Code"
-FONT 8, "MS Shell Dlg", 0, 0, 0x1
-BEGIN
-    DEFPUSHBUTTON   "OK",IDOK,64,96,50,14
-    PUSHBUTTON      "Cancel",IDCANCEL,117,96,50,14
-    LTEXT           "Please enter the code in email",IDC_DESCRIPTION,7,8,160,8,SS_NOPREFIX
-    EDITTEXT        IDC_CODE,7,38,160,12,ES_AUTOHSCROLL
-    LTEXT           "Please enter the code in email",IDC_REQUEST_DESCPTION,7,57,160,10
-    LTEXT           "Request Code",IDC_REQUEST_LINK,7,72,160,8
-    LTEXT           "Machine ID",IDC_MACHINE_ID,7,24,160,10,SS_NOPREFIX
 END
 
 IDD_Debugger_Commands DIALOGEX 0, 0, 535, 327
@@ -1388,17 +1381,6 @@ BEGIN
     COMBOBOX        IDC_DISKSAVETYPE,95,104,115,30,CBS_DROPDOWNLIST | CBS_SORT | WS_VSCROLL | WS_TABSTOP
 END
 
-IDD_Support_RequestCode DIALOGEX 0, 0, 166, 83
-STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Request Code"
-FONT 8, "MS Shell Dlg", 0, 0, 0x1
-BEGIN
-    LTEXT           "Please enter the email used to support Project64",IDC_DESCRIPTION,8,8,148,32
-    EDITTEXT        IDC_EMAIL,9,44,150,12,ES_AUTOHSCROLL
-    DEFPUSHBUTTON   "OK",IDOK,55,62,50,14
-    PUSHBUTTON      "Cancel",IDCANCEL,109,62,50,14
-END
-
 IDD_Settings_GameDiskDrive DIALOGEX 0, 0, 218, 182
 STYLE DS_SETFONT | DS_FIXEDSYS | WS_CHILD
 EXSTYLE WS_EX_CONTROLPARENT
@@ -1444,13 +1426,6 @@ BEGIN
         RIGHTMARGIN, 224
         TOPMARGIN, 7
         BOTTOMMARGIN, 199
-    END
-
-    IDD_Settings_RomBrowser, DIALOG
-    BEGIN
-        LEFTMARGIN, 4
-        TOPMARGIN, 4
-        BOTTOMMARGIN, 200
     END
 
     IDD_Settings_General, DIALOG
@@ -1637,20 +1612,6 @@ BEGIN
         RIGHTMARGIN, 216
         TOPMARGIN, 4
         BOTTOMMARGIN, 152
-    END
-
-    IDD_Support_Project64, DIALOG
-    BEGIN
-        TOPMARGIN, 7
-        BOTTOMMARGIN, 200
-    END
-
-    IDD_Support_EnterCode, DIALOG
-    BEGIN
-        LEFTMARGIN, 7
-        RIGHTMARGIN, 167
-        TOPMARGIN, 7
-        BOTTOMMARGIN, 110
     END
 
     IDD_Debugger_Commands, DIALOG
@@ -1872,13 +1833,6 @@ BEGIN
         RIGHTMARGIN, 213
         TOPMARGIN, 7
         BOTTOMMARGIN, 148
-    END
-
-    IDD_Support_RequestCode, DIALOG
-    BEGIN
-        RIGHTMARGIN, 159
-        TOPMARGIN, 7
-        BOTTOMMARGIN, 76
     END
 
     IDD_Settings_GameDiskDrive, DIALOG
@@ -2238,21 +2192,6 @@ BEGIN
 END
 
 IDD_Welcome AFX_DIALOG_LAYOUT
-BEGIN
-    0
-END
-
-IDD_Support_Project64 AFX_DIALOG_LAYOUT
-BEGIN
-    0
-END
-
-IDD_Support_EnterCode AFX_DIALOG_LAYOUT
-BEGIN
-    0
-END
-
-IDD_Support_RequestCode AFX_DIALOG_LAYOUT
 BEGIN
     0
 END

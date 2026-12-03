@@ -86,6 +86,7 @@
     <ClCompile Include="UserInterface\Debugger\ScriptHook.cpp" />
     <ClCompile Include="UserInterface\Debugger\ScriptInstance.cpp" />
     <ClCompile Include="UserInterface\Debugger\ScriptSystem.cpp" />
+    <ClCompile Include="UserInterface\Debugger\ScriptAPI\N64Image_PNG.cpp" />
     <ClCompile Include="UserInterface\Debugger\Symbols.cpp" />
     <ClCompile Include="UserInterface\DiscordRPC.cpp" />
     <ClCompile Include="UserInterface\EnhancementUI.cpp" />
@@ -95,8 +96,8 @@
     <ClCompile Include="UserInterface\MenuItem.cpp" />
     <ClCompile Include="UserInterface\MenuShortCuts.cpp" />
     <ClCompile Include="UserInterface\Notification.cpp" />
-    <ClCompile Include="UserInterface\ProjectSupport.cpp" />
     <ClCompile Include="UserInterface\RomBrowser.cpp" />
+    <ClCompile Include="UserInterface\Shell64.cpp" />
     <ClCompile Include="UserInterface\RomInformation.cpp" />
     <ClCompile Include="UserInterface\SettingsConfig.cpp" />
     <ClCompile Include="UserInterface\Settings\SettingsPage-AdvancedOptions.cpp" />
@@ -108,13 +109,10 @@
     <ClCompile Include="UserInterface\Settings\SettingsPage-Game-Plugin.cpp" />
     <ClCompile Include="UserInterface\Settings\SettingsPage-Game-Recompiler.cpp" />
     <ClCompile Include="UserInterface\Settings\SettingsPage-Game-Status.cpp" />
-    <ClCompile Include="UserInterface\Settings\SettingsPage-GameBrowser.cpp" />
     <ClCompile Include="UserInterface\Settings\SettingsPage-KeyboardShortcuts.cpp" />
     <ClCompile Include="UserInterface\Settings\SettingsPage-Options.cpp" />
     <ClCompile Include="UserInterface\Settings\SettingsPage-Plugin.cpp" />
     <ClCompile Include="UserInterface\Settings\SettingsPage.cpp" />
-    <ClCompile Include="UserInterface\SupportEnterCode.cpp" />
-    <ClCompile Include="UserInterface\SupportWindow.cpp" />
     <ClCompile Include="UserInterface\WelcomeScreen.cpp" />
     <ClCompile Include="UserInterface\WTLControls\EditNumber32.cpp" />
     <ClCompile Include="UserInterface\WTLControls\GetCWindowText.cpp" />
@@ -170,9 +168,10 @@
     <ClInclude Include="UserInterface\MenuItem.h" />
     <ClInclude Include="UserInterface\MenuShortCuts.h" />
     <ClInclude Include="UserInterface\Notification.h" />
-    <ClInclude Include="UserInterface\ProjectSupport.h" />
     <ClInclude Include="UserInterface\resource.h" />
     <ClInclude Include="UserInterface\RomBrowser.h" />
+    <ClInclude Include="UserInterface\Shell64.h" />
+    <ClInclude Include="UserInterface\ThemeColors.h" />
     <ClInclude Include="UserInterface\RomInformation.h" />
     <ClInclude Include="UserInterface\SettingsConfig.h" />
     <ClInclude Include="UserInterface\Settings\SettingsPage-AdvancedOptions.h" />
@@ -184,13 +183,10 @@
     <ClInclude Include="UserInterface\Settings\SettingsPage-Game-Plugin.h" />
     <ClInclude Include="UserInterface\Settings\SettingsPage-Game-Recompiler.h" />
     <ClInclude Include="UserInterface\Settings\SettingsPage-Game-Status.h" />
-    <ClInclude Include="UserInterface\Settings\SettingsPage-GameBrowser.h" />
     <ClInclude Include="UserInterface\Settings\SettingsPage-KeyboardShortcuts.h" />
     <ClInclude Include="UserInterface\Settings\SettingsPage-Options.h" />
     <ClInclude Include="UserInterface\Settings\SettingsPage-Plugin.h" />
     <ClInclude Include="UserInterface\Settings\SettingsPage.h" />
-    <ClInclude Include="UserInterface\SupportEnterCode.h" />
-    <ClInclude Include="UserInterface\SupportWindow.h" />
     <ClInclude Include="UserInterface\WelcomeScreen.h" />
     <ClInclude Include="UserInterface\WTLControls\DisplayMode.h" />
     <ClInclude Include="UserInterface\WTLControls\EditNumber32.h" />
@@ -214,6 +210,9 @@
     </ProjectReference>
     <ProjectReference Include="..\3rdParty\duktape\duktape.vcxproj">
       <Project>{e8d9a652-a354-4374-b6c5-a51ee62749fd}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\3rdParty\png\png.vcxproj">
+      <Project>{17836496-31b0-46f2-b1b1-366d7df6f04c}</Project>
     </ProjectReference>
     <ProjectReference Include="..\3rdParty\zlib\zlib.vcxproj">
       <Project>{731bd205-2826-4631-b7af-117658e88dbc}</Project>

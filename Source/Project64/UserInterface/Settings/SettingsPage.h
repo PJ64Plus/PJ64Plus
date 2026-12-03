@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../ThemeColors.h"
 #include <prsht.h>
 
 class CSettingsPage
@@ -62,6 +63,7 @@ protected:
         {
             return false;
         }
+        Shell64Theme::ThemeDialog(m_hWnd);
         SetWindowPos(HWND_TOP, &rcDispay, SWP_HIDEWINDOW);
         m_UpdatingTxt = false;
         return true;
@@ -564,7 +566,6 @@ public:
 #include "SettingsPage-Game-Recompiler.h"
 #include "SettingsPage-Game-DiskDrive.h"
 #include "SettingsPage-Game-Status.h"
-#include "SettingsPage-GameBrowser.h"
 #include "SettingsPage-KeyboardShortcuts.h"
 #include "SettingsPage-Options.h"
 #include "SettingsPage-Plugin.h"

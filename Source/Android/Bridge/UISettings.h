@@ -21,12 +21,6 @@ enum UISettingID
     Controller_Deadzone,
     Controller_Sensitivity,
 
-    // Support window
-    SupportWindow_FirstRun,
-    SupportWindow_AlwaysShow,
-    SupportWindow_ShowingSupportWindow,
-    SupportWindow_RunCount,
-
     // Game settings
     Game_RunCount,
 };

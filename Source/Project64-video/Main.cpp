@@ -49,9 +49,12 @@ int ev_fullscreen = 0;
 
 extern int g_viewport_offset;
 extern int g_width, g_height;
+extern int viewport_width, viewport_height, nvidia_viewport_hack;
 
 #ifdef _WIN32
 HINSTANCE hinstDLL = nullptr;
+static int MenuBarHeight(HWND hWnd);
+static bool GetGameAreaFromWindow(HWND hWnd, int & width, int & height, int & offset);
 #endif
 
 uint32_t   region = 0;
@@ -88,13 +91,50 @@ bool g_fullscreen;
 void ChangeSize()
 {
     WriteTrace(TraceResolution, TraceDebug, "Start");
+    const int oldWidth = g_width;
+    const int oldHeight = g_height;
 #ifdef ANDROID
     g_width = g_ScreenWidth;
     g_height = g_ScreenHeight;
 #else
-    g_width = ev_fullscreen ? GetFullScreenResWidth(g_settings->FullScreenRes()) : GetScreenResWidth(g_settings->ScreenRes());
-    g_height = ev_fullscreen ? GetFullScreenResHeight(g_settings->FullScreenRes()) : GetScreenResHeight(g_settings->ScreenRes());
+    if (ev_fullscreen)
+    {
+        g_width = GetFullScreenResWidth(g_settings->FullScreenRes());
+        g_height = GetFullScreenResHeight(g_settings->FullScreenRes());
+    }
+    else
+    {
+        g_width = GetScreenResWidth(g_settings->ScreenRes());
+        g_height = GetScreenResHeight(g_settings->ScreenRes());
+
+        // Once the plugin is initialized, follow the real client area instead of
+        // the configured size. This makes maximize, restore and manual resizes
+        // fill the available space while the aspect logic below still applies.
+        // Also honor an already-maximized shell window on first init so the
+        // game does not shrink the window before immediately filling it again.
+        if (gfx.hWnd != nullptr && (GfxInitDone || IsZoomed((HWND)gfx.hWnd)))
+        {
+            int windowWidth = 0, windowHeight = 0, viewportOffset = 0;
+            if (GetGameAreaFromWindow((HWND)gfx.hWnd, windowWidth, windowHeight, viewportOffset))
+            {
+                g_width = windowWidth;
+                g_height = windowHeight;
+                g_viewport_offset = viewportOffset;
+            }
+        }
+    }
 #endif
+
+    // Some renderer paths reuse the cached viewport size instead of reading
+    // g_width/g_height. Refresh it when the client area actually changes so a
+    // maximized or restored window is drawn at the correct size.
+    if (g_width != oldWidth || g_height != oldHeight)
+    {
+        viewport_width = g_width;
+        viewport_height = g_height;
+        nvidia_viewport_hack = 1;
+    }
+
     g_scr_res_x = g_res_x = g_width;
     g_scr_res_y = g_res_y = g_height;
 
@@ -345,6 +385,63 @@ void DisplayLoadProgress(const wchar_t *format, ...)
 }
 
 #ifdef _WIN32
+// The shell draws a custom menu bar as a child of the render window. The
+// graphics plugin has to reserve room for it, otherwise the game image paints
+// over the menu. Fullscreen keeps the menu bar hidden, so the offset is zero.
+static int MenuBarHeight(HWND hWnd)
+{
+    HWND hMenuBar = FindWindowEx(hWnd, nullptr, L"Shell64MenuBar", nullptr);
+    if (hMenuBar == nullptr || !IsWindowVisible(hMenuBar))
+    {
+        return 0;
+    }
+    RECT rect;
+    if (!GetWindowRect(hMenuBar, &rect))
+    {
+        return 0;
+    }
+    return rect.bottom - rect.top;
+}
+
+// The client area still contains the status bar and the custom shell menu bar.
+// The game must be drawn between them, so both are subtracted from the height.
+static bool GetGameAreaFromWindow(HWND hWnd, int & width, int & height, int & offset)
+{
+    RECT clientRect;
+    if (hWnd == nullptr || !GetClientRect(hWnd, &clientRect))
+    {
+        return false;
+    }
+
+    int statusHeight = 0;
+    HWND hStatusBar = FindWindowEx(hWnd, nullptr, STATUSCLASSNAME, nullptr);
+    if (hStatusBar == nullptr)
+    {
+        hStatusBar = FindWindowEx(hWnd, nullptr, L"msctls_statusbar32", nullptr);
+    }
+    if (hStatusBar != nullptr && IsWindowVisible(hStatusBar))
+    {
+        RECT statusRect;
+        if (GetWindowRect(hStatusBar, &statusRect))
+        {
+            statusHeight = statusRect.bottom - statusRect.top;
+        }
+    }
+
+    const int menuHeight = MenuBarHeight(hWnd);
+    const int clientWidth = clientRect.right - clientRect.left;
+    const int clientHeight = clientRect.bottom - clientRect.top;
+    if (clientWidth <= 0 || clientHeight <= statusHeight + menuHeight)
+    {
+        return false;
+    }
+
+    width = clientWidth;
+    height = clientHeight - statusHeight - menuHeight;
+    offset = statusHeight;
+    return true;
+}
+
 void SetWindowDisplaySize(HWND hWnd)
 {
     if (ev_fullscreen)
@@ -376,6 +473,21 @@ void SetWindowDisplaySize(HWND hWnd)
     }
     else
     {
+        if (IsZoomed(hWnd))
+        {
+            // The shell window is already maximized; keep it that way so the
+            // game fills the available client area instead of shrinking to the
+            // configured windowed resolution.
+            int windowWidth = 0, windowHeight = 0, viewportOffset = 0;
+            if (GetGameAreaFromWindow(hWnd, windowWidth, windowHeight, viewportOffset))
+            {
+                g_width = windowWidth;
+                g_height = windowHeight;
+                g_viewport_offset = viewportOffset;
+            }
+            g_fullscreen = false;
+            return;
+        }
         RECT clientRect = { 0 }, toolbarRect = { 0 }, statusbarRect = { 0 }, windowedRect = { 0 };
         HWND hToolBar = FindWindowEx(hWnd, nullptr, REBARCLASSNAME, nullptr);
         HWND hStatusBar = FindWindowEx(hWnd, nullptr, STATUSCLASSNAME, nullptr);
@@ -395,11 +507,15 @@ void SetWindowDisplaySize(HWND hWnd)
         {
             GetWindowRect(hStatusBar, &statusbarRect);
         }
+        // The game is anchored above the status bar. Adding the menu bar height
+        // to the window reserves room at the top; the viewport itself keeps the
+        // status bar offset so the image never paints over the menu.
+        const int MenuHeight = MenuBarHeight(hWnd);
         g_viewport_offset = statusbarRect.bottom - statusbarRect.top;
         GetWindowRect(hWnd, &g_windowedRect);
         GetClientRect(hWnd, &clientRect);
         g_windowedRect.right += (g_width - (clientRect.right - clientRect.left));
-        g_windowedRect.bottom += (g_height + (toolbarRect.bottom - toolbarRect.top) + (statusbarRect.bottom - statusbarRect.top) - (clientRect.bottom - clientRect.top));
+        g_windowedRect.bottom += (g_height + MenuHeight + (toolbarRect.bottom - toolbarRect.top) + (statusbarRect.bottom - statusbarRect.top) - (clientRect.bottom - clientRect.top));
         SetWindowPos(hWnd, nullptr, 0, 0, g_windowedRect.right - g_windowedRect.left, g_windowedRect.bottom - g_windowedRect.top, SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOMOVE);
 
         g_fullscreen = false;
