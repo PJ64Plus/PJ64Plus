@@ -811,6 +811,10 @@ void CRegisters::TriggerAddressException(uint64_t Address, uint32_t ExceptionCod
             ExceptionCode = EXC_MOD;
         }
     }
+    // A TLB miss on an address that is not defined only uses the special
+    // (extended addressing) vector when the exception is taken from normal
+    // execution. Inside an exception handler the regular vector must be used.
+    bool SpecialOffsetAllowed = SpecialOffset && STATUS_REGISTER.ExceptionLevel == 0 && STATUS_REGISTER.ErrorLevel == 0;
     BAD_VADDR_REGISTER = Address;
     ENTRYHI_REGISTER.SetFromAddress(Address);
     CONTEXT_REGISTER.BadVPN2 = Address >> 13;
@@ -818,7 +822,7 @@ void CRegisters::TriggerAddressException(uint64_t Address, uint32_t ExceptionCod
     XCONTEXT_REGISTER.R = Address >> 62;
 
     TriggerException(ExceptionCode, 0);
-    if (SpecialOffset)
+    if (SpecialOffsetAllowed)
     {
         m_System.m_JumpToLocation = (m_System.m_JumpToLocation & 0xFFFFFFFFFFFF0000);
         switch (STATUS_REGISTER.PrivilegeMode)
