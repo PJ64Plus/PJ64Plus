@@ -28,17 +28,14 @@ void PluginAPI::DllConfig(void* _hParent)
 
 void PluginAPI::GetDllInfo(PLUGIN_INFO * PluginInfo)
 {
-#ifdef LEGACY_ZILMAR_SPEC
+	// Release 3.0.1 gebruikt de legacy Zilmar-spec (PLUGIN_TYPE_GFX = 2,
+	// versie 0x0102-0x0104, MemoryBswaped vereist). Het GLideN64 PLUGIN_INFO
+	// heet die velden Reserved1/Reserved2; de layout is identiek.
 	PluginInfo->Version = 0x103;
-	PluginInfo->Type = PLUGIN_TYPE_GFX;
-	sprintf(PluginInfo->Name, "%s", pluginNameWithRevision);
-	PluginInfo->NormalMemory = FALSE;
-	PluginInfo->MemoryBswaped = TRUE;
-#else
-	PluginInfo->Version = 0x105;
 	PluginInfo->Type = PLUGIN_TYPE_VIDEO;
 	sprintf(PluginInfo->Name, "%s", pluginNameWithRevision);
-#endif
+	PluginInfo->Reserved1 = FALSE;  // NormalMemory
+	PluginInfo->Reserved2 = TRUE;   // MemoryBswaped
 }
 
 void PluginAPI::DrawStatus(const char * lpString, int32_t RightAlign)
