@@ -80,6 +80,11 @@ void CRecompiler::RecompilerMain_VirtualTable()
 
     while (!Done)
     {
+        // The N64 has a 32-bit virtual address space. Any high bits left over
+        // from a 64-bit write (e.g. the exception vector at 0xFFFFFFFF80000180)
+        // must not leak into a subsequent 32-bit jump target.
+        PC = (uint64_t)(int64_t)(int32_t)PC;
+
         if (!m_MMU.ValidVaddr((uint32_t)PC))
         {
             m_Reg.TriggerAddressException(PC, EXC_RMISS);
@@ -139,6 +144,7 @@ void CRecompiler::RecompilerMain_Lookup()
 
     while (!m_EndEmulation)
     {
+        PROGRAM_COUNTER = (uint64_t)(int64_t)(int32_t)PROGRAM_COUNTER;
         if (!m_MMU.VAddrToPAddr((uint32_t)PROGRAM_COUNTER, PhysicalAddr))
         {
             m_Reg.TriggerAddressException(PROGRAM_COUNTER, EXC_RMISS);
@@ -195,6 +201,7 @@ void CRecompiler::RecompilerMain_Lookup_validate()
 
     while (!Done)
     {
+        PC = (uint64_t)(int64_t)(int32_t)PC;
         if (!m_MMU.VAddrToPAddr((uint32_t)PC, PhysicalAddr))
         {
             m_Reg.TriggerAddressException(PC, EXC_RMISS);
