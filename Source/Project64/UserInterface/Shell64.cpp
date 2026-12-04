@@ -1925,6 +1925,16 @@ std::wstring CShell64::MetaLine(const CRomList::ROM_INFO * Info) const
         }
         Meta += stdstr_f("%dP", Info->Players);
     }
+    // Version takes the spot the game ID used to occupy in the tile metadata.
+    std::string Version = RomVersionText(Info);
+    if (!Version.empty() && Version != "\xE2\x80\x94")
+    {
+        if (!Meta.empty())
+        {
+            Meta += "  -  ";
+        }
+        Meta += Version;
+    }
     if (Info->Status[0] != 0 && strcmp(Info->Status, "Unknown") != 0)
     {
         if (!Meta.empty())
