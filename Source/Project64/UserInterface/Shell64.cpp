@@ -2549,7 +2549,6 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
             {
                 DrawRegionIcon(hdc, RowCell.left + Pad, RowCell.top + (Row.Rect.bottom - Row.Rect.top - FlagSize) / 2,
                                FlagSize, RomRegion(Info));
-                TextCell.left += Pad + FlagSize + Scaled(5, Scale);
             }
             if (Focused && c == Column_Game)
             {
@@ -2559,8 +2558,11 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
             {
                 SetTextColor(hdc, c == Column_Game ? ShellColor_Text() : ShellColor_Muted());
             }
-            DrawTextW(hdc, Values[c].c_str(), (int)Values[c].length(), &TextCell,
-                      DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+            if (c != Column_Region)
+            {
+                DrawTextW(hdc, Values[c].c_str(), (int)Values[c].length(), &TextCell,
+                          DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+            }
             RowCell.left = RowCell.right;
         }
     }
@@ -2643,6 +2645,7 @@ void CShell64::DrawTiles(HDC hdc, const RECT & rc)
         SubRect.top = TitleRect.bottom + Scaled(2, Scale);
         SubRect.bottom = Tile.Rect.bottom - Scaled(8, Scale);
         SelectObject(hdc, m_SmallFont);
+        std::wstring Subtitle = Tile.Subtitle;
         int RegionId = RomRegion(Info);
         if (RegionIconResource(RegionId) != 0)
         {
@@ -2651,10 +2654,11 @@ void CShell64::DrawTiles(HDC hdc, const RECT & rc)
             GetTextMetricsW(hdc, &Metrics);
             int FlagTop = SubRect.top + (Metrics.tmHeight - FlagSize) / 2;
             DrawRegionIcon(hdc, SubRect.left, FlagTop, FlagSize, RegionId);
-            SubRect.left += FlagSize + Scaled(6, Scale);
+            SubRect.left += FlagSize;
+            Subtitle = L"  -  " + Subtitle;
         }
         SetTextColor(hdc, ShellColor_Muted());
-        DrawTextW(hdc, Tile.Subtitle.c_str(), (int)Tile.Subtitle.length(), &SubRect,
+        DrawTextW(hdc, Subtitle.c_str(), (int)Subtitle.length(), &SubRect,
                   DT_LEFT | DT_SINGLELINE | DT_NOPREFIX | DT_WORD_ELLIPSIS);
         SelectObject(hdc, OldFont);
     }
