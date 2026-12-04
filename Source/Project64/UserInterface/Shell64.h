@@ -166,6 +166,7 @@ private:
     void OnMouseMove(int X, int Y);
     void OnMouseLeave(void);
     void UpdateHoverHint(SHELL_HIT Hit, int X, int Y);
+    void OnHintTimer(void);
     void OnMouseDown(int X, int Y, bool DoubleClick);
     void OnRightClick(int X, int Y);
     void OnMouseUp(void);
@@ -298,6 +299,8 @@ private:
     RECT m_HeaderRects[Column_Count];
     std::wstring m_HoverHint;
     RECT m_HoverHintAnchor;
+    std::wstring m_PendingHint;
+    RECT m_PendingHintAnchor;
     bool m_TrackingMouseLeave;
     COVER_MAP m_Covers;
     COVER_INDEX m_CoverFiles;

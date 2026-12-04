@@ -44,6 +44,8 @@ struct XINPUT_STATE_LEAN
 };
 
 const UINT_PTR XINPUT_TIMER_ID = 1;
+const UINT_PTR HINT_TIMER_ID = 2;
+const UINT HINT_DELAY_MS = 2000;
 
 const int ShellLogoLeft = 24;
 const int ShellLogoTop = 12;
@@ -1328,6 +1330,7 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_CoverSegments{},
     m_HeaderRects{},
     m_HoverHintAnchor{0, 0, 0, 0},
+    m_PendingHintAnchor{0, 0, 0, 0},
     m_TrackingMouseLeave(false),
     m_CoverIndexBuilt(false),
     m_CoverWakeEvent(nullptr),
@@ -3465,21 +3468,74 @@ void CShell64::UpdateHoverHint(SHELL_HIT Hit, int X, int Y)
         break;
     }
 
-    bool Changed = Hint != m_HoverHint;
-    m_HoverHint = Hint;
-    m_HoverHintAnchor = Anchor;
-    if (Changed)
+    if (Hint == m_HoverHint)
     {
+        // Already showing this tooltip; keep its anchor current.
+        m_HoverHintAnchor = Anchor;
+        return;
+    }
+    if (Hint == m_PendingHint)
+    {
+        // Same target is still waiting out the delay.
+        m_PendingHintAnchor = Anchor;
+        return;
+    }
+
+    bool WasShowing = !m_HoverHint.empty();
+    m_PendingHint = Hint;
+    m_PendingHintAnchor = Anchor;
+    if (Hint.empty())
+    {
+        if (m_hWnd != nullptr)
+        {
+            KillTimer(m_hWnd, HINT_TIMER_ID);
+        }
+        m_HoverHint.clear();
+        if (WasShowing)
+        {
+            InvalidateRect(m_hWnd, nullptr, TRUE);
+        }
+        return;
+    }
+
+    // Moved to a different control: hide any visible tooltip and restart the delay.
+    if (WasShowing)
+    {
+        m_HoverHint.clear();
         InvalidateRect(m_hWnd, nullptr, TRUE);
     }
+    SetTimer(m_hWnd, HINT_TIMER_ID, HINT_DELAY_MS, nullptr);
+}
+
+void CShell64::OnHintTimer(void)
+{
+    if (m_hWnd != nullptr)
+    {
+        KillTimer(m_hWnd, HINT_TIMER_ID);
+    }
+    if (m_PendingHint.empty())
+    {
+        return;
+    }
+
+    m_HoverHint = m_PendingHint;
+    m_HoverHintAnchor = m_PendingHintAnchor;
+    m_PendingHint.clear();
+    InvalidateRect(m_hWnd, nullptr, TRUE);
 }
 
 void CShell64::OnMouseLeave(void)
 {
     m_TrackingMouseLeave = false;
-    if (!m_HoverHint.empty())
+    if (m_hWnd != nullptr)
     {
-        m_HoverHint.clear();
+        KillTimer(m_hWnd, HINT_TIMER_ID);
+    }
+    bool WasShowing = !m_HoverHint.empty();
+    m_HoverHint.clear();
+    m_PendingHint.clear();
+    if (WasShowing)
+    {
         InvalidateRect(m_hWnd, nullptr, TRUE);
     }
 }
@@ -3535,9 +3591,15 @@ void CShell64::OnMouseDown(int X, int Y, bool DoubleClick)
 {
     SetFocus(m_hWnd);
 
-    if (!m_HoverHint.empty())
+    bool WasShowing = !m_HoverHint.empty();
+    if (m_hWnd != nullptr)
     {
-        m_HoverHint.clear();
+        KillTimer(m_hWnd, HINT_TIMER_ID);
+    }
+    m_HoverHint.clear();
+    m_PendingHint.clear();
+    if (WasShowing)
+    {
         InvalidateRect(m_hWnd, nullptr, TRUE);
     }
 
@@ -4793,12 +4855,17 @@ LRESULT CALLBACK CShell64::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
         {
             Shell->OnTimer();
         }
+        else if (Shell != nullptr && wParam == HINT_TIMER_ID)
+        {
+            Shell->OnHintTimer();
+        }
         return 0;
     case WM_DESTROY:
         if (Shell != nullptr)
         {
             Shell->ReleaseCovers();
         }
+        KillTimer(hWnd, HINT_TIMER_ID);
         SetWindowLongPtr(hWnd, GWLP_USERDATA, 0);
         return 0;
     default:
