@@ -33,6 +33,7 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <PropertyGroup>
     <GenerateManifest>false</GenerateManifest>
+    <EmbedManifest>false</EmbedManifest>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <Link>
@@ -266,8 +267,5 @@
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="UserInterface\UIResources.rc" />
-  </ItemGroup>
-  <ItemGroup>
-    <Manifest Include="Project64.exe.manifest" />
   </ItemGroup>
 </Project>

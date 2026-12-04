@@ -3,6 +3,10 @@
 #include "resource.h"
 #include "../../Project64-core/Version.h"
 
+// Application manifest, embedded by the resource compiler so the post-link
+// manifest tool (mt.exe) does not have to rewrite the freshly linked exe.
+1 24 "..\\Project64.exe.manifest"
+
 #define APSTUDIO_READONLY_SYMBOLS
 /////////////////////////////////////////////////////////////////////////////
 //
