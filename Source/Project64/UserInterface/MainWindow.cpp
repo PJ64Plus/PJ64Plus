@@ -53,6 +53,24 @@ std::wstring NormalizeMenuLabel(const std::wstring & Text)
     return Result;
 }
 
+// Split "Open\tCtrl+O" into the display label and the shortcut text.
+void SplitMenuLabel(const std::wstring & Text, std::wstring & Label, std::wstring & Shortcut)
+{
+    size_t Tab = Text.find(L'\t');
+    if (Tab == std::wstring::npos)
+    {
+        Label = Text;
+        Shortcut.clear();
+    }
+    else
+    {
+        Label = Text.substr(0, Tab);
+        Shortcut = Text.substr(Tab + 1);
+    }
+    Label = NormalizeMenuLabel(Label);
+    Shortcut = NormalizeMenuLabel(Shortcut);
+}
+
 int MenuIconForLabel(const std::wstring & Text)
 {
     const std::wstring Key = NormalizeMenuLabel(Text);
@@ -1294,7 +1312,9 @@ void CMainGui::MeasureMenuItem(MEASUREITEMSTRUCT * MeasureItem)
         return;
     }
 
-    std::wstring Text = NormalizeMenuLabel(Label);
+    std::wstring Text;
+    std::wstring Shortcut;
+    SplitMenuLabel(Label, Text, Shortcut);
     HDC hdc = GetDC(m_hMainWindow);
     if (hdc != nullptr)
     {
@@ -1302,10 +1322,21 @@ void CMainGui::MeasureMenuItem(MEASUREITEMSTRUCT * MeasureItem)
         HFONT OldFont = (HFONT)SelectObject(hdc, Font);
         RECT TextRect = {0, 0, 0, 0};
         DrawTextW(hdc, Text.c_str(), -1, &TextRect, DT_CALCRECT | DT_SINGLELINE);
+        int ShortcutWidth = 0;
+        if (!Shortcut.empty())
+        {
+            SIZE ShortcutSize = {0, 0};
+            GetTextExtentPoint32W(hdc, Shortcut.c_str(), (int)Shortcut.length(), &ShortcutSize);
+            ShortcutWidth = ShortcutSize.cx;
+        }
         SelectObject(hdc, OldFont);
         DeleteObject(Font);
         ReleaseDC(m_hMainWindow, hdc);
         int Extra = (int)((IconId != 0 ? 72 : 32) * DPIScale(m_hMainWindow) + 0.5f);
+        if (ShortcutWidth > 0)
+        {
+            Extra += ShortcutWidth + (int)(24 * DPIScale(m_hMainWindow) + 0.5f);
+        }
         MeasureItem->itemWidth = (UINT)(TextRect.right - TextRect.left + Extra);
     }
     MeasureItem->itemHeight = (UINT)(30 * DPIScale(m_hMainWindow));
@@ -1399,13 +1430,28 @@ bool CMainGui::DrawMenuItem(const DRAWITEMSTRUCT * DrawItem)
         TextLeft += 12;
     }
 
-    std::wstring Text = NormalizeMenuLabel(Label);
+    std::wstring Text;
+    std::wstring Shortcut;
+    SplitMenuLabel(Label, Text, Shortcut);
     int ArrowWidth = GetSystemMetrics(SM_CXMENUCHECK);
     if (ArrowWidth <= 0)
     {
         ArrowWidth = (int)(16 * Scale + 0.5f);
     }
-    RECT TextRect = {TextLeft, Rect.top, Rect.right - (Submenu ? ArrowWidth : 4), Rect.bottom};
+
+    int TextRight = Rect.right - ArrowWidth;
+    if (!Shortcut.empty())
+    {
+        SIZE ShortcutSize = {0, 0};
+        GetTextExtentPoint32W(hdc, Shortcut.c_str(), (int)Shortcut.length(), &ShortcutSize);
+        RECT ShortcutRect = {TextRight - ShortcutSize.cx - (int)(8 * Scale + 0.5f), Rect.top,
+                             TextRight - (int)(8 * Scale + 0.5f), Rect.bottom};
+        DrawTextW(hdc, Shortcut.c_str(), -1, &ShortcutRect,
+                  DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        TextRight = ShortcutRect.left - (int)(12 * Scale + 0.5f);
+    }
+
+    RECT TextRect = {TextLeft, Rect.top, TextRight, Rect.bottom};
     DrawTextW(hdc, Text.c_str(), -1, &TextRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 
     if (Submenu)
