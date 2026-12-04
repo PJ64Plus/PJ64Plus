@@ -337,6 +337,7 @@ private:
     HFONT m_TitleFont;
     HFONT m_UiFont;
     HFONT m_SmallFont;
+    int m_TitleLineHeight;
     HBITMAP m_LogoBitmap;
     int m_LogoWidth;
     int m_LogoHeight;

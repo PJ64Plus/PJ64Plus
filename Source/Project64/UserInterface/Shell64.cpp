@@ -1064,7 +1064,7 @@ std::string GenreCategory(const char * Genre)
     {
         return "Fighting";
     }
-    return "Miscellaneous";
+    return std::string();
 }
 
 // Leading icon for a ROM's compatibility status.
@@ -1284,6 +1284,7 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_TitleFont(nullptr),
     m_UiFont(nullptr),
     m_SmallFont(nullptr),
+    m_TitleLineHeight(0),
     m_LogoBitmap(nullptr),
     m_LogoWidth(0),
     m_LogoHeight(0),
@@ -1309,6 +1310,16 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_TitleFont = CreateThemeFont(Scaled(20, Scale), FW_SEMIBOLD);
     m_UiFont = CreateThemeFont(Scaled(13, Scale), FW_NORMAL);
     m_SmallFont = CreateThemeFont(Scaled(11, Scale), FW_NORMAL);
+    if (m_UiFont != nullptr)
+    {
+        HDC Screen = GetDC(nullptr);
+        HGDIOBJ OldFont = SelectObject(Screen, m_UiFont);
+        TEXTMETRICW Metrics = {0};
+        GetTextMetricsW(Screen, &Metrics);
+        m_TitleLineHeight = Metrics.tmHeight;
+        SelectObject(Screen, OldFont);
+        ReleaseDC(nullptr, Screen);
+    }
     m_LogoBitmap = LoadShellLogo();
 
     m_ViewMode = (int)UISettingsLoadDword(UserInterface_ShellViewMode);
@@ -1841,6 +1852,59 @@ void CShell64::ScrollTo(int Offset)
     }
 }
 
+// Remove release tags such as "(U)", "(M5)" and "[!]" from a name for display
+// only. Region detection and cover matching keep using the original ROM fields.
+std::string StripNameTags(const std::string & Value)
+{
+    std::string Without;
+    size_t i = 0;
+    while (i < Value.length())
+    {
+        if (Value[i] == '(')
+        {
+            size_t Close = Value.find(')', i + 1);
+            if (Close != std::string::npos)
+            {
+                i = Close + 1;
+                continue;
+            }
+        }
+        if (Value[i] == '[')
+        {
+            size_t Close = Value.find(']', i + 1);
+            if (Close != std::string::npos)
+            {
+                i = Close + 1;
+                continue;
+            }
+        }
+        Without.push_back(Value[i]);
+        i++;
+    }
+
+    std::string Clean;
+    bool PendingSpace = false;
+    for (size_t n = 0; n < Without.length(); n++)
+    {
+        unsigned char c = (unsigned char)Without[n];
+        if (c == ' ' || c == '\t')
+        {
+            if (!Clean.empty())
+            {
+                PendingSpace = true;
+            }
+            continue;
+        }
+        if (PendingSpace)
+        {
+            Clean.push_back(' ');
+            PendingSpace = false;
+        }
+        Clean.push_back((char)c);
+    }
+    return Clean;
+}
+
 std::wstring CShell64::DisplayTitle(const CRomList::ROM_INFO * Info) const
 {
     if (Info == nullptr)
@@ -1852,7 +1916,17 @@ std::wstring CShell64::DisplayTitle(const CRomList::ROM_INFO * Info) const
     {
         Title = Info->FileName;
     }
-    return ToWide(Title);
+
+    std::string Clean = StripNameTags(Title == nullptr ? std::string() : std::string(Title));
+    if (Clean.empty())
+    {
+        Clean = StripNameTags(Info->FileName);
+    }
+    if (Clean.empty() && Title != nullptr)
+    {
+        Clean = Title;
+    }
+    return ToWide(Clean.c_str());
 }
 
 std::wstring CShell64::MetaLine(const CRomList::ROM_INFO * Info) const
@@ -2118,18 +2192,18 @@ void CShell64::BuildRows(void)
         Row.FavoriteIconRect.bottom = Row.FavoriteIconRect.top + FavoriteSize;
         Row.RomIndex = m_VisibleRoms[i];
         Row.Title = DisplayTitle(Info);
-        Row.CartID = Info->CartID[0] != 0 ? ToWide(Info->CartID) : std::wstring(L"—");
+        Row.CartID = Info->CartID[0] != 0 ? ToWide(Info->CartID) : ToWide("\xE2\x80\x94");
         int Region = RomRegion(Info);
         Row.Region = ToWide(RegionNameText(Region).c_str());
         Row.RegionCode = ToWide(RegionCodeText(Region).c_str());
         Row.Version = ToWide(RomVersionText(Info).c_str());
         Row.Status = Info->Status[0] != 0 && strcmp(Info->Status, "Unknown") != 0
                          ? ToWide(Info->Status)
-                         : std::wstring(L"—");
+                         : ToWide("\xE2\x80\x94");
         std::string Genre = GenreCategory(Info->Genre);
-        Row.Genre = !Genre.empty() ? ToWide(Genre.c_str()) : std::wstring(L"—");
-        Row.Players = Info->Players > 0 ? stdstr_f("%d", Info->Players).ToUTF16() : std::wstring(L"—");
-        Row.FileName = Info->FileName[0] != 0 ? ToWide(Info->FileName) : std::wstring(L"—");
+        Row.Genre = !Genre.empty() ? ToWide(Genre.c_str()) : std::wstring(L"-");
+        Row.Players = Info->Players > 0 ? stdstr_f("%d", Info->Players).ToUTF16() : ToWide("\xE2\x80\x94");
+        Row.FileName = Info->FileName[0] != 0 ? ToWide(Info->FileName) : ToWide("\xE2\x80\x94");
         m_Rows.push_back(Row);
     }
 
@@ -2208,9 +2282,10 @@ void CShell64::BuildTiles(void)
         Tile.StatusIconRect.top = SubTop + (SubBottom - SubTop - StatusIconSize) / 2;
         Tile.StatusIconRect.bottom = Tile.StatusIconRect.top + StatusIconSize;
         int FavoriteSize = Scaled(24, Scale);
+        int TitleLineHeight = m_TitleLineHeight > 0 ? m_TitleLineHeight : Scaled(18, Scale);
         Tile.FavoriteIconRect.right = Tile.Rect.right - Scaled(10, Scale);
         Tile.FavoriteIconRect.left = Tile.FavoriteIconRect.right - FavoriteSize;
-        Tile.FavoriteIconRect.top = TitleTop + (Scaled(42, Scale) - FavoriteSize) / 2;
+        Tile.FavoriteIconRect.top = TitleTop + (TitleLineHeight - FavoriteSize) / 2;
         Tile.FavoriteIconRect.bottom = Tile.FavoriteIconRect.top + FavoriteSize;
         m_Tiles.push_back(Tile);
     }
