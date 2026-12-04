@@ -15,7 +15,7 @@ UserEnhancementDir=..\..\Config\Enhancements-User\
 VideoRDB=..\..\Config\Video.rdb
 
 [Debugger]
-Debugger=1
+Debugger=0
 
 [Plugin Directory]
 Directory=..\..\Plugin\
