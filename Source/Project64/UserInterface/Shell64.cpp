@@ -1122,6 +1122,7 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_hWnd(nullptr),
     m_RecentOnly(false),
     m_ViewMode(ShellView_Grid),
+    m_GridZoom(GridZoom_Compact),
     m_Cursor(0),
     m_SelectedRom(-1),
     m_HoverTile(-1),
@@ -1146,7 +1147,8 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_SearchClearRect{0, 0, 0, 0},
     m_SectionRects{},
     m_ViewTableRect{0, 0, 0, 0},
-    m_ViewGridRect{0, 0, 0, 0},
+    m_ViewCompactRect{0, 0, 0, 0},
+    m_ViewLargeRect{0, 0, 0, 0},
     m_RegionRect{0, 0, 0, 0},
     m_RegionSegments{},
     m_CoverRect{0, 0, 0, 0},
@@ -1193,6 +1195,12 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     if (m_ViewMode < 0 || m_ViewMode >= ShellView_Count)
     {
         m_ViewMode = ShellView_Grid;
+    }
+
+    m_GridZoom = (int)UISettingsLoadDword(UserInterface_ShellGridZoom);
+    if (m_GridZoom < 0 || m_GridZoom >= GridZoom_Count)
+    {
+        m_GridZoom = GridZoom_Compact;
     }
 
     m_RegionFilter = (int)UISettingsLoadDword(UserInterface_ShellRegionFilter);
@@ -1441,7 +1449,7 @@ int CShell64::TopBarHeight(void) const
 int CShell64::TileColumns(void) const
 {
     float Scale = ShellScale();
-    int TileWidth = Scaled(210, Scale);
+    int TileWidth = Scaled(m_GridZoom == GridZoom_Large ? 315 : 210, Scale);
     int Gap = Scaled(18, Scale);
     int Margin = Scaled(24, Scale);
     int Available = m_ClientWidth - (Margin * 2);
@@ -1544,17 +1552,17 @@ void CShell64::UpdateTopBarRects(const RECT & Client)
     int Right = Client.right - Margin;
     int TitleRight = Scaled(ShellLogoLeft + ShellLogoWidth, Scale) + Gap;
     int Available = Right - TitleRight;
-    int Needed = ButtonWidth * 2 + RegionWidth + CoverWidth + SearchWidth + Gap * 3;
+    int Needed = ButtonWidth * 3 + RegionWidth + CoverWidth + SearchWidth + Gap * 3;
     if (Available < Needed)
     {
         SearchWidth = ShellMax(Scaled(90, Scale),
-                               Available - ButtonWidth * 2 - RegionWidth - CoverWidth - Gap * 3);
-        if (Right - ButtonWidth * 2 - RegionWidth - CoverWidth - Gap * 3 - SearchWidth < TitleRight)
+                               Available - ButtonWidth * 3 - RegionWidth - CoverWidth - Gap * 3);
+        if (Right - ButtonWidth * 3 - RegionWidth - CoverWidth - Gap * 3 - SearchWidth < TitleRight)
         {
             ButtonWidth = Scaled(32, Scale);
         }
         // Narrow fallback: compress the segments instead of hiding the filter.
-        int RegionSpace = Available - ButtonWidth * 2 - CoverWidth - SearchWidth - Gap * 3;
+        int RegionSpace = Available - ButtonWidth * 3 - CoverWidth - SearchWidth - Gap * 3;
         if (RegionSpace < RegionWidth)
         {
             RegionSpace = ShellMax(Scaled(96, Scale), RegionSpace);
@@ -1566,7 +1574,7 @@ void CShell64::UpdateTopBarRects(const RECT & Client)
                 RegionWidth += SegmentWidths[i];
             }
         }
-        int CoverSpace = Available - ButtonWidth * 2 - RegionWidth - SearchWidth - Gap * 3;
+        int CoverSpace = Available - ButtonWidth * 3 - RegionWidth - SearchWidth - Gap * 3;
         if (CoverSpace < CoverWidth)
         {
             CoverSpace = ShellMax(Scaled(40, Scale), CoverSpace);
@@ -1618,10 +1626,15 @@ void CShell64::UpdateTopBarRects(const RECT & Client)
     m_ViewTableRect.right = m_ViewTableRect.left + ButtonWidth;
     m_ViewTableRect.bottom = Top + Height;
 
-    m_ViewGridRect.left = m_ViewTableRect.left - ButtonWidth;
-    m_ViewGridRect.top = Top;
-    m_ViewGridRect.right = m_ViewGridRect.left + ButtonWidth;
-    m_ViewGridRect.bottom = Top + Height;
+    m_ViewLargeRect.left = m_ViewTableRect.left - ButtonWidth;
+    m_ViewLargeRect.top = Top;
+    m_ViewLargeRect.right = m_ViewLargeRect.left + ButtonWidth;
+    m_ViewLargeRect.bottom = Top + Height;
+
+    m_ViewCompactRect.left = m_ViewLargeRect.left - ButtonWidth;
+    m_ViewCompactRect.top = Top;
+    m_ViewCompactRect.right = m_ViewCompactRect.left + ButtonWidth;
+    m_ViewCompactRect.bottom = Top + Height;
 
     // Library / Recent buttons sit in the empty strip below the search controls.
     // Same outer margin as the controls above, but adjacent like the other groups.
@@ -1960,16 +1973,28 @@ void CShell64::BuildTiles(void)
     float Scale = ShellScale();
     int Top = TopBarHeight();
     int Margin = Scaled(24, Scale);
-    int TileHeight = Scaled(250, Scale);
     int Gap = Scaled(18, Scale);
     int Columns = ShellMax(1, TileColumns());
+    int Rows = (int)((m_VisibleRoms.size() + (size_t)(Columns - 1)) / (size_t)Columns);
+
+    int TileHeight = Scaled(m_GridZoom == GridZoom_Large ? 420 : 250, Scale);
+    if (m_GridZoom == GridZoom_Large && Rows >= 2)
+    {
+        // Shrink just enough so exactly two rows fit the viewport, so the
+        // bottom row is never clipped on a maximized 1080p window.
+        int AvailableHeight = m_ClientHeight - Top - Margin * 2;
+        int Fitted = (AvailableHeight - Gap) / 2;
+        if (Fitted > 0)
+        {
+            TileHeight = ShellMax(Scaled(260, Scale), ShellMin(TileHeight, Fitted));
+        }
+    }
 
     // Spread the tiles across the available width instead of leaving a large
     // empty strip on the right when the shell is maximized.
     int Available = m_ClientWidth - Margin * 2;
     int TileWidth = ShellMax(Scaled(120, Scale), (Available - (Columns - 1) * Gap) / Columns);
 
-    int Rows = (int)((m_VisibleRoms.size() + (size_t)(Columns - 1)) / (size_t)Columns);
     m_ContentHeight = Rows <= 0 ? m_ClientHeight : Top + Margin + Rows * (TileHeight + Gap) + Margin;
     m_ContentHeight = ShellMax(m_ContentHeight, m_ClientHeight);
     int MaxScroll = m_ContentHeight - m_ClientHeight;
@@ -2084,27 +2109,69 @@ void CShell64::DrawSearchBox(HDC hdc, const RECT & rc)
     }
 }
 
+void CShell64::DrawGridGlyph(HDC hdc, const RECT & Button, bool Large, bool Highlight)
+{
+    float Scale = ShellScale();
+    int Count = Large ? 2 : 3;
+    int Size = Scaled(Large ? 6 : 3, Scale);
+    int Gap = Scaled(2, Scale);
+    int Block = Count * Size + (Count - 1) * Gap;
+    int Left = Button.left + (Button.right - Button.left - Block) / 2;
+    int Top = Button.top + (Button.bottom - Button.top - Block) / 2;
+    HBRUSH Brush = Highlight ? m_AccentBrush : m_MutedTextBrush;
+    for (int Row = 0; Row < Count; Row++)
+    {
+        for (int Col = 0; Col < Count; Col++)
+        {
+            RECT Cell;
+            Cell.left = Left + Col * (Size + Gap);
+            Cell.top = Top + Row * (Size + Gap);
+            Cell.right = Cell.left + Size;
+            Cell.bottom = Cell.top + Size;
+            FillRect(hdc, &Cell, Brush);
+        }
+    }
+}
+
 void CShell64::DrawViewButtons(HDC hdc)
 {
-    const UINT Icons[ShellView_Count][2] = {{IDI_GridMuted, IDI_GridAccent}, {IDI_ListMuted, IDI_ListAccent}};
-    const RECT * Rects[ShellView_Count] = {&m_ViewGridRect, &m_ViewTableRect};
-    const int Hits[ShellView_Count] = {Hit_ViewGrid, Hit_ViewTable};
-    const int Views[ShellView_Count] = {ShellView_Grid, ShellView_Table};
-
     float Scale = ShellScale();
     const int IconSize = Scaled(14, Scale);
-    for (int i = 0; i < ShellView_Count; i++)
-    {
-        RECT Button = *Rects[i];
-        bool Active = m_ViewMode == Views[i];
-        bool Hovered = m_HoverHit == Hits[i];
-        FillRect(hdc, &Button, Active || Hovered ? m_SelectionBrush : m_WellBrush);
-        FrameRect(hdc, &Button, Active || Hovered ? m_AccentBrush : m_BorderBrush);
 
-        int IconX = Button.left + (Button.right - Button.left - IconSize) / 2;
-        int IconY = Button.top + (Button.bottom - Button.top - IconSize) / 2;
-        CIcon Icon = LoadShellIcon(Icons[i][Active || Hovered ? 1 : 0], IconSize);
-        DrawShellIcon(hdc, IconX, IconY, Icon, IconSize);
+    struct VIEW_BUTTON
+    {
+        const RECT * Rect;
+        int Hit;
+        bool Active;
+        bool Grid;
+        bool Large;
+    };
+
+    const VIEW_BUTTON Buttons[3] =
+    {
+        {&m_ViewCompactRect, Hit_ViewGridCompact, m_ViewMode == ShellView_Grid && m_GridZoom == GridZoom_Compact, true, false},
+        {&m_ViewLargeRect, Hit_ViewGridLarge, m_ViewMode == ShellView_Grid && m_GridZoom == GridZoom_Large, true, true},
+        {&m_ViewTableRect, Hit_ViewTable, m_ViewMode == ShellView_Table, false, false}
+    };
+
+    for (int i = 0; i < 3; i++)
+    {
+        const RECT & Button = *Buttons[i].Rect;
+        bool Highlight = Buttons[i].Active || m_HoverHit == Buttons[i].Hit;
+        FillRect(hdc, &Button, Highlight ? m_SelectionBrush : m_WellBrush);
+        FrameRect(hdc, &Button, Highlight ? m_AccentBrush : m_BorderBrush);
+
+        if (Buttons[i].Grid)
+        {
+            DrawGridGlyph(hdc, Button, Buttons[i].Large, Highlight);
+        }
+        else
+        {
+            int IconX = Button.left + (Button.right - Button.left - IconSize) / 2;
+            int IconY = Button.top + (Button.bottom - Button.top - IconSize) / 2;
+            CIcon Icon = LoadShellIcon(Highlight ? IDI_ListAccent : IDI_ListMuted, IconSize);
+            DrawShellIcon(hdc, IconX, IconY, Icon, IconSize);
+        }
     }
 }
 
@@ -2405,7 +2472,8 @@ void CShell64::DrawTiles(HDC hdc, const RECT & rc)
             FrameRect(hdc, &Border, m_AccentBrush);
         }
 
-        int CoverHeight = Scaled(158, Scale);
+        int TitleArea = Scaled(m_GridZoom == GridZoom_Large ? 100 : 92, Scale);
+        int CoverHeight = ShellMax(Scaled(80, Scale), (int)(Tile.Rect.bottom - Tile.Rect.top) - TitleArea);
         RECT Cover = Tile.Rect;
         Cover.left += Scaled(8, Scale);
         Cover.right -= Scaled(8, Scale);
@@ -2600,9 +2668,13 @@ CShell64::SHELL_HIT CShell64::HitTest(int X, int Y, const RECT & Client) const
     {
         return Hit_ViewTable;
     }
-    if (PtInRect(&m_ViewGridRect, POINT{X, Y}))
+    if (PtInRect(&m_ViewLargeRect, POINT{X, Y}))
     {
-        return Hit_ViewGrid;
+        return Hit_ViewGridLarge;
+    }
+    if (PtInRect(&m_ViewCompactRect, POINT{X, Y}))
+    {
+        return Hit_ViewGridCompact;
     }
 
     switch (ScrollBarHitTest(X, Y, Client))
@@ -2686,6 +2758,22 @@ void CShell64::SetViewMode(int View)
     m_HoverSection = -1;
     m_HoverHit = Hit_None;
     SetSearchFocus(false);
+    BuildView();
+    if (m_hWnd != nullptr)
+    {
+        InvalidateRect(m_hWnd, nullptr, TRUE);
+    }
+}
+
+void CShell64::SetGridZoom(int Zoom)
+{
+    if (Zoom < 0 || Zoom >= GridZoom_Count || Zoom == m_GridZoom)
+    {
+        return;
+    }
+    m_GridZoom = Zoom;
+    UISettingsSaveDword(UserInterface_ShellGridZoom, (uint32_t)Zoom);
+    m_HoverTile = -1;
     BuildView();
     if (m_hWnd != nullptr)
     {
@@ -3073,7 +3161,12 @@ void CShell64::OnMouseDown(int X, int Y, bool DoubleClick)
     case Hit_ViewTable:
         SetViewMode(ShellView_Table);
         return;
-    case Hit_ViewGrid:
+    case Hit_ViewGridCompact:
+        SetGridZoom(GridZoom_Compact);
+        SetViewMode(ShellView_Grid);
+        return;
+    case Hit_ViewGridLarge:
+        SetGridZoom(GridZoom_Large);
         SetViewMode(ShellView_Grid);
         return;
     case Hit_ScrollThumb:

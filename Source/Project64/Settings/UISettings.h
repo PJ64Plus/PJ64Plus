@@ -60,6 +60,7 @@ enum UISettingID
     UserInterface_ShellViewMode,
     UserInterface_ShellRegionFilter,
     UserInterface_ShellCoverStyle,
+    UserInterface_ShellGridZoom,
     UserInterface_ShellSection
 };
 

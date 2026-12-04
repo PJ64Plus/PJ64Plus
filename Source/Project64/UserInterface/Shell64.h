@@ -83,6 +83,13 @@ private:
 
     enum
     {
+        GridZoom_Compact = 0,
+        GridZoom_Large = 1,
+        GridZoom_Count = 2
+    };
+
+    enum
+    {
         ShellRegion_All = 0,
         ShellRegion_EU,
         ShellRegion_USA,
@@ -116,7 +123,8 @@ private:
         Hit_Search,
         Hit_SearchClear,
         Hit_ViewTable,
-        Hit_ViewGrid,
+        Hit_ViewGridCompact,
+        Hit_ViewGridLarge,
         Hit_Region,
         Hit_CoverStyle,
         Hit_Header,
@@ -200,6 +208,8 @@ private:
     void SelectCursor(int Index);
     void MoveCursor(int Delta);
     void SetViewMode(int View);
+    void SetGridZoom(int Zoom);
+    void DrawGridGlyph(HDC hdc, const RECT & Button, bool Large, bool Highlight);
     void SetSearchFocus(bool Focus);
     void SetRegionFilter(int Region);
     void SetCoverStyle(int Style);
@@ -247,6 +257,7 @@ private:
     HWND m_hWnd;
     bool m_RecentOnly;
     int m_ViewMode;
+    int m_GridZoom;
     int m_Cursor;
     int m_SelectedRom;
     int m_HoverTile;
@@ -275,7 +286,8 @@ private:
     RECT m_SearchClearRect;
     RECT m_SectionRects[Section_Count];
     RECT m_ViewTableRect;
-    RECT m_ViewGridRect;
+    RECT m_ViewCompactRect;
+    RECT m_ViewLargeRect;
     RECT m_RegionRect;
     RECT m_RegionSegments[ShellRegion_Count];
     RECT m_CoverRect;
