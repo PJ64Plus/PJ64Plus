@@ -248,6 +248,10 @@
     <None Include="UserInterface\icons\bin00001.bin" />
     <None Include="UserInterface\Icons\divider.cur" />
     <None Include="UserInterface\Icons\hand.cur" />
+    <None Include="UserInterface\Fonts\OFL.txt" />
+    <None Include="UserInterface\Fonts\Play-Bold.ttf" />
+    <None Include="UserInterface\Fonts\Play-Regular.ttf" />
+    <None Include="UserInterface\Fonts\README.md" />
     <None Include="UserInterface\icons\javascri.bin" />
   </ItemGroup>
   <ItemGroup>

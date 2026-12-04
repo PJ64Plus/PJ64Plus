@@ -57,6 +57,9 @@ const int RegionUSA = 2;
 const int RegionJapan = 3;
 const int RegionCount = 4;
 
+// Visual order of the region filter segments (ALL stays first).
+const int ShellRegionOrder[RegionCount] = {RegionAll, RegionUSA, RegionEU, RegionJapan};
+
 const int ColumnGame = 0;
 const int ColumnID = 1;
 const int ColumnRegion = 2;
@@ -248,6 +251,34 @@ HICON LoadShellIcon(UINT ResourceId, int Size)
     }
     return Icon;
 }
+
+HANDLE LoadShellFontResource(UINT ResourceId)
+{
+    HINSTANCE Module = GetModuleHandle(nullptr);
+    HRSRC Resource = FindResource(Module, MAKEINTRESOURCE(ResourceId), RT_RCDATA);
+    if (Resource == nullptr)
+    {
+        return nullptr;
+    }
+
+    HGLOBAL Data = LoadResource(Module, Resource);
+    if (Data == nullptr)
+    {
+        return nullptr;
+    }
+
+    void * FontData = LockResource(Data);
+    DWORD Size = SizeofResource(Module, Resource);
+    if (FontData == nullptr || Size == 0)
+    {
+        return nullptr;
+    }
+
+    DWORD FontCount = 0;
+    return AddFontMemResourceEx(FontData, Size, nullptr, &FontCount);
+}
+
+bool ShellPlayFontLoaded = false;
 
 void DrawShellIcon(HDC hdc, int X, int Y, HICON Icon, int Size)
 {
@@ -458,7 +489,18 @@ bool FontFaceAvailable(const wchar_t * Face)
 HFONT CreateThemeFont(int Height, int Weight)
 {
     const wchar_t * Face = L"Segoe UI";
-    if (Weight >= FW_SEMIBOLD)
+    int UseWeight = Weight;
+
+    if (ShellPlayFontLoaded || FontFaceAvailable(L"Play"))
+    {
+        Face = L"Play";
+        // Play ships only Regular and Bold; map the theme's semibold to bold.
+        if (Weight >= FW_SEMIBOLD)
+        {
+            UseWeight = FW_BOLD;
+        }
+    }
+    else if (Weight >= FW_SEMIBOLD)
     {
         if (FontFaceAvailable(L"Segoe UI Variable Text Semibold"))
         {
@@ -474,7 +516,7 @@ HFONT CreateThemeFont(int Height, int Weight)
         Face = L"Segoe UI Variable Text";
     }
 
-    return CreateFontW(-Height, 0, 0, 0, Weight, FALSE, FALSE, FALSE,
+    return CreateFontW(-Height, 0, 0, 0, UseWeight, FALSE, FALSE, FALSE,
                        DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
                        CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, Face);
 }
@@ -1165,6 +1207,8 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_XInputGetState(nullptr),
     m_PrevButtons(0),
     m_PollTimer(0),
+    m_PlayRegular(nullptr),
+    m_PlayBold(nullptr),
     m_TitleFont(nullptr),
     m_UiFont(nullptr),
     m_SmallFont(nullptr),
@@ -1185,6 +1229,10 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_CoverWakeEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
 
     float Scale = ShellScale();
+
+    m_PlayRegular = LoadShellFontResource(IDR_FONT_PLAY_REGULAR);
+    m_PlayBold = LoadShellFontResource(IDR_FONT_PLAY_BOLD);
+    ShellPlayFontLoaded = m_PlayRegular != nullptr;
 
     m_TitleFont = CreateThemeFont(Scaled(20, Scale), FW_SEMIBOLD);
     m_UiFont = CreateThemeFont(Scaled(13, Scale), FW_NORMAL);
@@ -1338,6 +1386,17 @@ void CShell64::Destroy(void)
         DeleteObject(m_SmallFont);
         m_SmallFont = nullptr;
     }
+    if (m_PlayRegular != nullptr)
+    {
+        RemoveFontMemResourceEx(m_PlayRegular);
+        m_PlayRegular = nullptr;
+    }
+    if (m_PlayBold != nullptr)
+    {
+        RemoveFontMemResourceEx(m_PlayBold);
+        m_PlayBold = nullptr;
+    }
+    ShellPlayFontLoaded = false;
     if (m_BackgroundBrush)
     {
         DeleteObject(m_BackgroundBrush);
@@ -1532,7 +1591,7 @@ void CShell64::UpdateTopBarRects(const RECT & Client)
     int Top = Scaled(12, Scale);
     int ButtonWidth = Scaled(36, Scale);
     int SearchWidth = Scaled(220, Scale);
-    const int SegmentBasis[ShellRegion_Count] = {52, 52, 52, 52};
+    const int SegmentBasis[ShellRegion_Count] = {60, 62, 54, 74};
     const int CoverBasis[CoverStyle_Count] = {46, 46};
     int SegmentWidths[ShellRegion_Count];
     int CoverWidths[CoverStyle_Count];
@@ -2178,27 +2237,59 @@ void CShell64::DrawViewButtons(HDC hdc)
 void CShell64::DrawRegionFilter(HDC hdc)
 {
     const wchar_t * Labels[ShellRegion_Count] = {L"ALL", L"EU", L"USA", L"JAPAN"};
+    const UINT Icons[ShellRegion_Count] = {IDI_RegionAll, IDI_RegionEU, IDI_RegionUSA, IDI_RegionJapan};
+
+    float Scale = ShellScale();
+    const int IconSize = Scaled(18, Scale);
+    const int IconGap = Scaled(5, Scale);
+    const int Padding = Scaled(3, Scale);
     HGDIOBJ OldFont = SelectObject(hdc, m_SmallFont);
     SetBkMode(hdc, TRANSPARENT);
     for (int i = 0; i < ShellRegion_Count; i++)
     {
+        int Region = ShellRegionOrder[i];
         RECT Segment = m_RegionSegments[i];
-        bool Active = m_RegionFilter == i;
-        bool Hovered = m_HoverHit == Hit_Region && m_HoverRegion == i;
+        bool Active = m_RegionFilter == Region;
+        bool Hovered = m_HoverHit == Hit_Region && m_HoverRegion == Region;
         FillRect(hdc, &Segment, Active || Hovered ? m_SelectionBrush : m_WellBrush);
         FrameRect(hdc, &Segment, Active || Hovered ? m_AccentBrush : m_BorderBrush);
+
+        HICON Icon = LoadShellIcon(Icons[Region], IconSize);
+        SIZE TextSize = {0, 0};
+        GetTextExtentPoint32W(hdc, Labels[Region], (int)wcslen(Labels[Region]), &TextSize);
+
+        // Center the icon + label as one group inside the segment.
+        int ContentWidth = (Icon != nullptr ? IconSize + IconGap : 0) + TextSize.cx;
+        int ContentLeft = Segment.left + (Segment.right - Segment.left - ContentWidth) / 2;
+        ContentLeft = ShellMax(ContentLeft, (int)Segment.left + Padding);
+        int CenterY = Segment.top + (Segment.bottom - Segment.top) / 2;
+
+        int TextLeft = ContentLeft;
+        if (Icon != nullptr)
+        {
+            DrawShellIcon(hdc, ContentLeft, CenterY - IconSize / 2, Icon, IconSize);
+            DestroyIcon(Icon);
+            TextLeft += IconSize + IconGap;
+        }
+
+        RECT TextRect = Segment;
+        TextRect.left = TextLeft;
+        TextRect.right = ShellMax(TextLeft + 1, (int)Segment.right - Padding);
         SetTextColor(hdc, Active || Hovered ? ShellColor_Accent() : ShellColor_Muted());
-        DrawTextW(hdc, Labels[i], (int)wcslen(Labels[i]), &Segment,
-                  DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+        DrawTextW(hdc, Labels[Region], (int)wcslen(Labels[Region]), &TextRect,
+                  DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
     }
     SelectObject(hdc, OldFont);
 }
 
 void CShell64::DrawCoverStyleFilter(HDC hdc)
 {
-    const wchar_t * Labels[CoverStyle_Count] = {L"TITLE", L"BOX"};
-    HGDIOBJ OldFont = SelectObject(hdc, m_SmallFont);
-    SetBkMode(hdc, TRANSPARENT);
+    const UINT Icons[CoverStyle_Count][2] = {
+        {IDI_CoverTitleMuted, IDI_CoverTitleAccent},
+        {IDI_CoverBoxMuted, IDI_CoverBoxAccent}};
+
+    float Scale = ShellScale();
+    int IconSize = Scaled(18, Scale);
     for (int i = 0; i < CoverStyle_Count; i++)
     {
         RECT Segment = m_CoverSegments[i];
@@ -2206,11 +2297,16 @@ void CShell64::DrawCoverStyleFilter(HDC hdc)
         bool Hovered = m_HoverHit == Hit_CoverStyle && m_HoverCoverStyle == i;
         FillRect(hdc, &Segment, Active || Hovered ? m_SelectionBrush : m_WellBrush);
         FrameRect(hdc, &Segment, Active || Hovered ? m_AccentBrush : m_BorderBrush);
-        SetTextColor(hdc, Active || Hovered ? ShellColor_Accent() : ShellColor_Muted());
-        DrawTextW(hdc, Labels[i], (int)wcslen(Labels[i]), &Segment,
-                  DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+
+        HICON Icon = LoadShellIcon(Icons[i][Active || Hovered ? 1 : 0], IconSize);
+        if (Icon != nullptr)
+        {
+            int IconLeft = Segment.left + (Segment.right - Segment.left - IconSize) / 2;
+            int IconTop = Segment.top + (Segment.bottom - Segment.top - IconSize) / 2;
+            DrawShellIcon(hdc, IconLeft, IconTop, Icon, IconSize);
+            DestroyIcon(Icon);
+        }
     }
-    SelectObject(hdc, OldFont);
 }
 
 void CShell64::DrawTopBar(HDC hdc, const RECT & rc)
@@ -2716,7 +2812,7 @@ int CShell64::RegionAt(int X, int Y) const
     {
         if (PtInRect(&m_RegionSegments[i], POINT{X, Y}))
         {
-            return i;
+            return ShellRegionOrder[i];
         }
     }
     return -1;

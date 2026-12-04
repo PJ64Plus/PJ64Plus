@@ -105,7 +105,26 @@ IDI_SubmenuBorder       ICON                    "Icons\\submenu-border.ico"
 
 IDI_SubmenuAccent       ICON                    "Icons\\submenu-accent.ico"
 
+IDI_RegionAll           ICON                    "Icons\\globe.ico"
+
+IDI_RegionEU            ICON                    "Icons\\eu.ico"
+
+IDI_RegionUSA           ICON                    "Icons\\usa.ico"
+
+IDI_RegionJapan         ICON                    "Icons\\japan.ico"
+IDI_CoverTitleMuted     ICON                    "Icons\\cover-title-muted.ico"
+
+IDI_CoverTitleAccent    ICON                    "Icons\\cover-title-accent.ico"
+
+IDI_CoverBoxMuted       ICON                    "Icons\\cover-box-muted.ico"
+
+IDI_CoverBoxAccent      ICON                    "Icons\\cover-box-accent.ico"
+
 IDR_SHELL64_LOGO        RCDATA                  "Icons\\P64Plus_Logo_side.png"
+
+IDR_FONT_PLAY_REGULAR   RCDATA                  "Fonts\\Play-Regular.ttf"
+
+IDR_FONT_PLAY_BOLD      RCDATA                  "Fonts\\Play-Bold.ttf"
 
 
 /////////////////////////////////////////////////////////////////////////////

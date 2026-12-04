@@ -26,7 +26,17 @@
 #define IDI_MenuHelp                    40216
 #define IDI_SubmenuBorder               40219
 #define IDI_SubmenuAccent               40220
+#define IDI_RegionAll                   40221
+#define IDI_RegionEU                    40222
+#define IDI_RegionUSA                   40223
+#define IDI_RegionJapan                 40224
 #define IDR_SHELL64_LOGO                40218
+#define IDR_FONT_PLAY_REGULAR           40230
+#define IDR_FONT_PLAY_BOLD              40231
+#define IDI_CoverTitleMuted             40232
+#define IDI_CoverTitleAccent            40233
+#define IDI_CoverBoxMuted               40234
+#define IDI_CoverBoxAccent              40235
 #define IDB_TRI_STATE                   113
 #define IDD_Cheats_DumpMemory           117
 #define IDD_Debugger_Memory             118

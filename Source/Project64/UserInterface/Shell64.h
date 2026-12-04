@@ -309,6 +309,8 @@ private:
     SHELL64_XINPUTGETSTATE m_XInputGetState;
     WORD m_PrevButtons;
     UINT_PTR m_PollTimer;
+    HANDLE m_PlayRegular;
+    HANDLE m_PlayBold;
     HFONT m_TitleFont;
     HFONT m_UiFont;
     HFONT m_SmallFont;
