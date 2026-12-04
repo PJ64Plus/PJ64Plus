@@ -37,6 +37,8 @@
 #define IDI_CoverTitleAccent            40233
 #define IDI_CoverBoxMuted               40234
 #define IDI_CoverBoxAccent              40235
+#define IDI_CompatOk                    40236
+#define IDI_CompatIssue                 40237
 #define IDB_TRI_STATE                   113
 #define IDD_Cheats_DumpMemory           117
 #define IDD_Debugger_Memory             118

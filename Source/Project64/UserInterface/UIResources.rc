@@ -123,6 +123,9 @@ IDI_CoverTitleAccent    ICON                    "Icons\\cover-title-accent.ico"
 IDI_CoverBoxMuted       ICON                    "Icons\\cover-box-muted.ico"
 
 IDI_CoverBoxAccent      ICON                    "Icons\\cover-box-accent.ico"
+IDI_CompatOk            ICON                    "Icons\\compat-ok.ico"
+
+IDI_CompatIssue         ICON                    "Icons\\compat-issue.ico"
 
 IDR_SHELL64_LOGO        RCDATA                  "Icons\\P64Plus_Logo_side.png"
 

@@ -1083,6 +1083,26 @@ bool CompatibilityColor(const char * Status, COLORREF & Color)
     return true;
 }
 
+// Small leading icon for the compatibility status, if one applies.
+UINT CompatibilityIcon(const char * Status)
+{
+    if (Status == nullptr || Status[0] == 0)
+    {
+        return 0;
+    }
+
+    std::string Key = LowerAscii(Status);
+    if (Key == "compatible")
+    {
+        return IDI_CompatOk;
+    }
+    if (Key.compare(0, 6, "issues") == 0)
+    {
+        return IDI_CompatIssue;
+    }
+    return 0;
+}
+
 // EU, USA, JP, unknown: the fixed order used by the Region sort key.
 int RegionRank(int Region)
 {
@@ -1137,8 +1157,12 @@ void DrawRegionIcon(HDC hdc, int X, int Y, int Size, int Region)
 }
 
 // Draw a muted metadata line, optionally colouring a trailing status label.
-void DrawMetaLine(HDC hdc, RECT Rect, const std::wstring & Text, const std::wstring & Trailer, COLORREF TrailerColor)
+void DrawMetaLine(HDC hdc, RECT Rect, const std::wstring & Text, const std::wstring & Trailer,
+                  COLORREF TrailerColor, UINT TrailerIcon, int IconSize)
 {
+    int IconGap = TrailerIcon != 0 ? Scaled(4, ShellScale()) : 0;
+    int IconWidth = TrailerIcon != 0 ? IconSize + IconGap : 0;
+
     if (Trailer.empty() || Text.length() < Trailer.length() ||
         Text.compare(Text.length() - Trailer.length(), Trailer.length(), Trailer) != 0)
     {
@@ -1150,7 +1174,7 @@ void DrawMetaLine(HDC hdc, RECT Rect, const std::wstring & Text, const std::wstr
 
     SIZE TrailerSize = {0, 0};
     GetTextExtentPoint32W(hdc, Trailer.c_str(), (int)Trailer.length(), &TrailerSize);
-    int Available = (int)(Rect.right - Rect.left) - TrailerSize.cx;
+    int Available = (int)(Rect.right - Rect.left) - TrailerSize.cx - IconWidth;
     if (Available <= 0)
     {
         SetTextColor(hdc, TrailerColor);
@@ -1168,8 +1192,23 @@ void DrawMetaLine(HDC hdc, RECT Rect, const std::wstring & Text, const std::wstr
 
     SIZE LeadSize = {0, 0};
     GetTextExtentPoint32W(hdc, Lead.c_str(), (int)Lead.length(), &LeadSize);
+    int TrailerLeft = Rect.left + ShellMin((int)LeadSize.cx, Available);
+
     RECT TrailerRect = Rect;
-    TrailerRect.left = Rect.left + ShellMin((int)LeadSize.cx, Available);
+    TrailerRect.left = TrailerLeft;
+    if (TrailerIcon != 0)
+    {
+        TEXTMETRICW Metrics = {0};
+        GetTextMetricsW(hdc, &Metrics);
+        int IconTop = Rect.top + (Metrics.tmHeight - IconSize) / 2;
+        HICON Icon = LoadShellIcon(TrailerIcon, IconSize);
+        if (Icon != nullptr)
+        {
+            DrawShellIcon(hdc, TrailerLeft, IconTop, Icon, IconSize);
+            DestroyIcon(Icon);
+        }
+        TrailerRect.left += IconWidth;
+    }
     SetTextColor(hdc, TrailerColor);
     DrawTextW(hdc, Trailer.c_str(), (int)Trailer.length(), &TrailerRect,
               DT_LEFT | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
@@ -2548,6 +2587,7 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
 
     OldFont = SelectObject(hdc, m_UiFont);
     int FlagSize = Scaled(16, Scale);
+    int StatusIconSize = Scaled(14, Scale);
     for (size_t i = 0; i < m_Rows.size(); i++)
     {
         const SHELL_ROW & Row = m_Rows[i];
@@ -2607,6 +2647,21 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
             {
                 DrawRegionIcon(hdc, RowCell.left + Pad, RowCell.top + (Row.Rect.bottom - Row.Rect.top - FlagSize) / 2,
                                FlagSize, RomRegion(Info));
+            }
+            if (c == Column_Status)
+            {
+                UINT StatusIcon = Info == nullptr ? 0 : CompatibilityIcon(Info->Status);
+                if (StatusIcon != 0)
+                {
+                    int IconTop = RowCell.top + (Row.Rect.bottom - Row.Rect.top - StatusIconSize) / 2;
+                    HICON Icon = LoadShellIcon(StatusIcon, StatusIconSize);
+                    if (Icon != nullptr)
+                    {
+                        DrawShellIcon(hdc, RowCell.left + Scaled(2, Scale), IconTop, Icon, StatusIconSize);
+                        DestroyIcon(Icon);
+                    }
+                }
+                TextCell.left += StatusIconSize + Scaled(5, Scale);
             }
             COLORREF TextColor = c == Column_Game ? ShellColor_Text() : ShellColor_Muted();
             if (Focused && c == Column_Game)
@@ -2720,11 +2775,13 @@ void CShell64::DrawTiles(HDC hdc, const RECT & rc)
         }
         COLORREF StatusColor = 0;
         std::wstring StatusText;
+        UINT StatusIcon = 0;
         if (Info != nullptr && CompatibilityColor(Info->Status, StatusColor))
         {
             StatusText = ToWide(Info->Status);
+            StatusIcon = CompatibilityIcon(Info->Status);
         }
-        DrawMetaLine(hdc, SubRect, Subtitle, StatusText, StatusColor);
+        DrawMetaLine(hdc, SubRect, Subtitle, StatusText, StatusColor, StatusIcon, Scaled(14, Scale));
         SelectObject(hdc, OldFont);
     }
 
