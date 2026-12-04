@@ -1004,24 +1004,24 @@ int RegionRank(int Region)
 }
 
 // Region icon in the ROM list, reusing the same icons as the filter buttons.
-void DrawRegionIcon(HDC hdc, int X, int Y, int Size, int Region)
+UINT RegionIconResource(int Region)
 {
-    UINT ResourceId = 0;
     switch (Region)
     {
     case RegionEU:
-        ResourceId = IDI_RegionEU;
-        break;
+        return IDI_RegionEU;
     case RegionUSA:
-        ResourceId = IDI_RegionUSA;
-        break;
+        return IDI_RegionUSA;
     case RegionJapan:
-        ResourceId = IDI_RegionJapan;
-        break;
+        return IDI_RegionJapan;
     default:
-        break;
+        return 0;
     }
+}
 
+void DrawRegionIcon(HDC hdc, int X, int Y, int Size, int Region)
+{
+    UINT ResourceId = RegionIconResource(Region);
     if (ResourceId != 0)
     {
         HICON Icon = LoadShellIcon(ResourceId, Size);
@@ -2562,6 +2562,14 @@ void CShell64::DrawTiles(HDC hdc, const RECT & rc)
         RECT SubRect = TitleRect;
         SubRect.top = TitleRect.bottom + Scaled(2, Scale);
         SubRect.bottom = Tile.Rect.bottom - Scaled(8, Scale);
+        int RegionId = RomRegion(Info);
+        if (RegionIconResource(RegionId) != 0)
+        {
+            int FlagSize = Scaled(16, Scale);
+            int FlagTop = SubRect.top + (SubRect.bottom - SubRect.top - FlagSize) / 2;
+            DrawRegionIcon(hdc, SubRect.left, FlagTop, FlagSize, RegionId);
+            SubRect.left += FlagSize + Scaled(6, Scale);
+        }
         SelectObject(hdc, m_SmallFont);
         SetTextColor(hdc, ShellColor_Muted());
         DrawTextW(hdc, Tile.Subtitle.c_str(), (int)Tile.Subtitle.length(), &SubRect,
