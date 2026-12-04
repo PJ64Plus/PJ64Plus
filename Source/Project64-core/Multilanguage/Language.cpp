@@ -72,7 +72,7 @@ void CLanguage::LoadDefaultStrings(void)
     DEF_STR(MENU_SETTINGS, "Configura&tion");
 
     // Debugger menu
-    DEF_STR(MENU_DEBUGGER, "&Debugger");
+    DEF_STR(MENU_DEBUGGER, "&Debug");
 
     // Language menu
     DEF_STR(MENU_LANGUAGE, "&Language");
