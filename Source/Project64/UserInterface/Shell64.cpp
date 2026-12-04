@@ -1064,6 +1064,25 @@ std::string GenreCategory(const char * Genre)
     return "Miscellaneous";
 }
 
+// Green for fully compatible ROMs, red for anything with known problems.
+bool CompatibilityColor(const char * Status, COLORREF & Color)
+{
+    if (Status == nullptr || Status[0] == 0 || strcmp(Status, "Unknown") == 0)
+    {
+        return false;
+    }
+
+    if (LowerAscii(Status) == "compatible")
+    {
+        Color = RGB(0x1E, 0x72, 0x68);
+    }
+    else
+    {
+        Color = RGB(0x72, 0x1E, 0x35);
+    }
+    return true;
+}
+
 // EU, USA, JP, unknown: the fixed order used by the Region sort key.
 int RegionRank(int Region)
 {
@@ -1115,6 +1134,45 @@ void DrawRegionIcon(HDC hdc, int X, int Y, int Size, int Region)
     RECT Dash = {X, Y + Size / 2 - 1, X + Size, Y + Size / 2 + 1};
     FillRect(hdc, &Dash, Gray);
     DeleteObject(Gray);
+}
+
+// Draw a muted metadata line, optionally colouring a trailing status label.
+void DrawMetaLine(HDC hdc, RECT Rect, const std::wstring & Text, const std::wstring & Trailer, COLORREF TrailerColor)
+{
+    if (Trailer.empty() || Text.length() < Trailer.length() ||
+        Text.compare(Text.length() - Trailer.length(), Trailer.length(), Trailer) != 0)
+    {
+        SetTextColor(hdc, ShellColor_Muted());
+        DrawTextW(hdc, Text.c_str(), (int)Text.length(), &Rect,
+                  DT_LEFT | DT_SINGLELINE | DT_NOPREFIX | DT_WORD_ELLIPSIS);
+        return;
+    }
+
+    SIZE TrailerSize = {0, 0};
+    GetTextExtentPoint32W(hdc, Trailer.c_str(), (int)Trailer.length(), &TrailerSize);
+    int Available = (int)(Rect.right - Rect.left) - TrailerSize.cx;
+    if (Available <= 0)
+    {
+        SetTextColor(hdc, TrailerColor);
+        DrawTextW(hdc, Text.c_str(), (int)Text.length(), &Rect,
+                  DT_LEFT | DT_SINGLELINE | DT_NOPREFIX | DT_WORD_ELLIPSIS);
+        return;
+    }
+
+    std::wstring Lead = Text.substr(0, Text.length() - Trailer.length());
+    RECT LeadRect = Rect;
+    LeadRect.right = LeadRect.left + Available;
+    SetTextColor(hdc, ShellColor_Muted());
+    DrawTextW(hdc, Lead.c_str(), (int)Lead.length(), &LeadRect,
+              DT_LEFT | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
+
+    SIZE LeadSize = {0, 0};
+    GetTextExtentPoint32W(hdc, Lead.c_str(), (int)Lead.length(), &LeadSize);
+    RECT TrailerRect = Rect;
+    TrailerRect.left = Rect.left + ShellMin((int)LeadSize.cx, Available);
+    SetTextColor(hdc, TrailerColor);
+    DrawTextW(hdc, Trailer.c_str(), (int)Trailer.length(), &TrailerRect,
+              DT_LEFT | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
 }
 
 std::string VersionSortKey(const CRomList::ROM_INFO * Info)
@@ -2550,14 +2608,17 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
                 DrawRegionIcon(hdc, RowCell.left + Pad, RowCell.top + (Row.Rect.bottom - Row.Rect.top - FlagSize) / 2,
                                FlagSize, RomRegion(Info));
             }
+            COLORREF TextColor = c == Column_Game ? ShellColor_Text() : ShellColor_Muted();
             if (Focused && c == Column_Game)
             {
-                SetTextColor(hdc, ShellColor_Accent());
+                TextColor = ShellColor_Accent();
             }
-            else
+            COLORREF StatusColor = 0;
+            if (c == Column_Status && Info != nullptr && CompatibilityColor(Info->Status, StatusColor))
             {
-                SetTextColor(hdc, c == Column_Game ? ShellColor_Text() : ShellColor_Muted());
+                TextColor = StatusColor;
             }
+            SetTextColor(hdc, TextColor);
             if (c != Column_Region)
             {
                 DrawTextW(hdc, Values[c].c_str(), (int)Values[c].length(), &TextCell,
@@ -2657,9 +2718,13 @@ void CShell64::DrawTiles(HDC hdc, const RECT & rc)
             SubRect.left += FlagSize;
             Subtitle = L"  -  " + Subtitle;
         }
-        SetTextColor(hdc, ShellColor_Muted());
-        DrawTextW(hdc, Subtitle.c_str(), (int)Subtitle.length(), &SubRect,
-                  DT_LEFT | DT_SINGLELINE | DT_NOPREFIX | DT_WORD_ELLIPSIS);
+        COLORREF StatusColor = 0;
+        std::wstring StatusText;
+        if (Info != nullptr && CompatibilityColor(Info->Status, StatusColor))
+        {
+            StatusText = ToWide(Info->Status);
+        }
+        DrawMetaLine(hdc, SubRect, Subtitle, StatusText, StatusColor);
         SelectObject(hdc, OldFont);
     }
 
