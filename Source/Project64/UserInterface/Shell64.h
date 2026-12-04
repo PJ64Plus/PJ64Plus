@@ -164,6 +164,8 @@ private:
     void OnKeyDown(WPARAM wParam);
     void OnChar(WPARAM wParam);
     void OnMouseMove(int X, int Y);
+    void OnMouseLeave(void);
+    void UpdateHoverHint(SHELL_HIT Hit, int X, int Y);
     void OnMouseDown(int X, int Y, bool DoubleClick);
     void OnRightClick(int X, int Y);
     void OnMouseUp(void);
@@ -188,6 +190,7 @@ private:
     void DrawRegionFilter(HDC hdc);
     void DrawCoverStyleFilter(HDC hdc);
     void DrawScrollBar(HDC hdc, const RECT & rc);
+    void DrawTooltip(HDC hdc, const RECT & rc);
 
     SHELL_HIT HitTest(int X, int Y, const RECT & Client) const;
     int TileAt(int X, int Y) const;
@@ -293,6 +296,9 @@ private:
     RECT m_CoverRect;
     RECT m_CoverSegments[CoverStyle_Count];
     RECT m_HeaderRects[Column_Count];
+    std::wstring m_HoverHint;
+    RECT m_HoverHintAnchor;
+    bool m_TrackingMouseLeave;
     COVER_MAP m_Covers;
     COVER_INDEX m_CoverFiles;
     bool m_CoverIndexBuilt;

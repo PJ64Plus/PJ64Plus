@@ -1327,6 +1327,8 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_CoverRect{0, 0, 0, 0},
     m_CoverSegments{},
     m_HeaderRects{},
+    m_HoverHintAnchor{0, 0, 0, 0},
+    m_TrackingMouseLeave(false),
     m_CoverIndexBuilt(false),
     m_CoverWakeEvent(nullptr),
     m_CoverThread(nullptr),
@@ -2864,6 +2866,50 @@ void CShell64::DrawScrollBar(HDC hdc, const RECT & rc)
     FillRect(hdc, &Thumb, m_AccentBrush);
 }
 
+// Small dark tooltip shown under the hovered top-bar control.
+void CShell64::DrawTooltip(HDC hdc, const RECT & rc)
+{
+    if (m_HoverHint.empty())
+    {
+        return;
+    }
+
+    float Scale = ShellScale();
+    HGDIOBJ OldFont = SelectObject(hdc, m_SmallFont);
+    SetBkMode(hdc, TRANSPARENT);
+
+    SIZE Text = {0, 0};
+    GetTextExtentPoint32W(hdc, m_HoverHint.c_str(), (int)m_HoverHint.length(), &Text);
+
+    int PadX = Scaled(8, Scale);
+    int PadY = Scaled(4, Scale);
+    int Offset = Scaled(5, Scale);
+    int Edge = Scaled(4, Scale);
+    int Width = Text.cx + PadX * 2;
+    int Height = Text.cy + PadY * 2;
+
+    int Left = m_HoverHintAnchor.left + (m_HoverHintAnchor.right - m_HoverHintAnchor.left - Width) / 2;
+    Left = ShellMax(Edge, ShellMin(Left, (int)rc.right - Width - Edge));
+    int Top = m_HoverHintAnchor.bottom + Offset;
+    if (Top + Height > rc.bottom - Edge)
+    {
+        Top = m_HoverHintAnchor.top - Offset - Height;
+    }
+
+    RECT Box = {Left, Top, Left + Width, Top + Height};
+    FillRect(hdc, &Box, m_WellBrush);
+    FrameRect(hdc, &Box, m_BorderBrush);
+
+    RECT TextRect = Box;
+    TextRect.left += PadX;
+    TextRect.right -= PadX;
+    SetTextColor(hdc, ShellColor_Text());
+    DrawTextW(hdc, m_HoverHint.c_str(), (int)m_HoverHint.length(), &TextRect,
+              DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+
+    SelectObject(hdc, OldFont);
+}
+
 void CShell64::OnPaint(HDC hdc)
 {
     RECT rc;
@@ -2880,6 +2926,7 @@ void CShell64::OnPaint(HDC hdc)
     DrawBackground(MemDC, rc);
     DrawTopBar(MemDC, rc);
     DrawContent(MemDC, rc);
+    DrawTooltip(MemDC, rc);
 
     BitBlt(hdc, 0, 0, rc.right, rc.bottom, MemDC, 0, 0, SRCCOPY);
 
@@ -3341,8 +3388,113 @@ void CShell64::OnKeyDown(WPARAM wParam)
     }
 }
 
+void CShell64::UpdateHoverHint(SHELL_HIT Hit, int X, int Y)
+{
+    std::wstring Hint;
+    RECT Anchor = {0, 0, 0, 0};
+
+    switch (Hit)
+    {
+    case Hit_ViewGridCompact:
+        Hint = L"Switch to the compact grid";
+        Anchor = m_ViewCompactRect;
+        break;
+    case Hit_ViewGridLarge:
+        Hint = L"Switch to the large grid";
+        Anchor = m_ViewLargeRect;
+        break;
+    case Hit_ViewTable:
+        Hint = L"Switch to the table view";
+        Anchor = m_ViewTableRect;
+        break;
+    case Hit_Region:
+    {
+        int Region = RegionAt(X, Y);
+        for (int i = 0; i < ShellRegion_Count; i++)
+        {
+            if (ShellRegionOrder[i] == Region)
+            {
+                Anchor = m_RegionSegments[i];
+                break;
+            }
+        }
+        switch (Region)
+        {
+        case RegionAll:
+            Hint = L"Show games from all regions";
+            break;
+        case RegionUSA:
+            Hint = L"Show US games only";
+            break;
+        case RegionEU:
+            Hint = L"Show European games only";
+            break;
+        case RegionJapan:
+            Hint = L"Show Japanese games only";
+            break;
+        default:
+            break;
+        }
+        break;
+    }
+    case Hit_CoverStyle:
+    {
+        int Style = CoverStyleAt(X, Y);
+        if (Style >= 0 && Style < CoverStyle_Count)
+        {
+            Anchor = m_CoverSegments[Style];
+        }
+        Hint = Style == CoverStyle_Box ? L"Show box art covers" : L"Show title art covers";
+        break;
+    }
+    case Hit_Section:
+    {
+        int Section = SectionAt(X, Y);
+        if (Section >= 0 && Section < Section_Count)
+        {
+            Anchor = m_SectionRects[Section];
+        }
+        Hint = Section == Section_Recent ? L"Show recently played games" : L"Show all games in your library";
+        break;
+    }
+    case Hit_SearchClear:
+        Hint = L"Clear the search";
+        Anchor = m_SearchClearRect;
+        break;
+    default:
+        break;
+    }
+
+    bool Changed = Hint != m_HoverHint;
+    m_HoverHint = Hint;
+    m_HoverHintAnchor = Anchor;
+    if (Changed)
+    {
+        InvalidateRect(m_hWnd, nullptr, TRUE);
+    }
+}
+
+void CShell64::OnMouseLeave(void)
+{
+    m_TrackingMouseLeave = false;
+    if (!m_HoverHint.empty())
+    {
+        m_HoverHint.clear();
+        InvalidateRect(m_hWnd, nullptr, TRUE);
+    }
+}
+
 void CShell64::OnMouseMove(int X, int Y)
 {
+    if (!m_TrackingMouseLeave)
+    {
+        TRACKMOUSEEVENT Track = {sizeof(Track), TME_LEAVE, m_hWnd, 0};
+        if (TrackMouseEvent(&Track))
+        {
+            m_TrackingMouseLeave = true;
+        }
+    }
+
     if (m_DraggingThumb)
     {
         RECT Client;
@@ -3366,6 +3518,7 @@ void CShell64::OnMouseMove(int X, int Y)
     int Section = Hit == Hit_Section ? SectionAt(X, Y) : -1;
     int Region = Hit == Hit_Region ? RegionAt(X, Y) : -1;
     int CoverStyle = Hit == Hit_CoverStyle ? CoverStyleAt(X, Y) : -1;
+    UpdateHoverHint(Hit, X, Y);
     if (Hit != m_HoverHit || Item != m_HoverTile || Section != m_HoverSection || Region != m_HoverRegion ||
         CoverStyle != m_HoverCoverStyle)
     {
@@ -3381,6 +3534,12 @@ void CShell64::OnMouseMove(int X, int Y)
 void CShell64::OnMouseDown(int X, int Y, bool DoubleClick)
 {
     SetFocus(m_hWnd);
+
+    if (!m_HoverHint.empty())
+    {
+        m_HoverHint.clear();
+        InvalidateRect(m_hWnd, nullptr, TRUE);
+    }
 
     RECT Client = {0, 0, m_ClientWidth, m_ClientHeight};
     UpdateTopBarRects(Client);
@@ -4585,6 +4744,12 @@ LRESULT CALLBACK CShell64::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
         if (Shell != nullptr)
         {
             Shell->OnMouseMove(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+        }
+        return 0;
+    case WM_MOUSELEAVE:
+        if (Shell != nullptr)
+        {
+            Shell->OnMouseLeave();
         }
         return 0;
     case WM_LBUTTONDOWN:
