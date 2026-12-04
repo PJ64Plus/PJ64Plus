@@ -39,6 +39,7 @@ private:
     struct SHELL_TILE
     {
         RECT Rect;
+        RECT StatusIconRect;
         int RomIndex;
         std::wstring Title;
         std::wstring Subtitle;
@@ -47,6 +48,7 @@ private:
     struct SHELL_ROW
     {
         RECT Rect;
+        RECT StatusIconRect;
         int RomIndex;
         std::wstring Title;
         std::wstring CartID;

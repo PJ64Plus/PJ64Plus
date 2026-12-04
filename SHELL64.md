@@ -16,7 +16,8 @@ de classic-weergave en alle schakelaars zijn verwijderd.
 
 ## Weergaven
 
-- **Tabel**: kolommen `Game | ID | Region | Version | Status | Genre | Players | File`. De regiocel toont de code en een kleine GDI-vlag; de versie komt uit `(V1.x)` of de ROM-header (`M4`/`M5` blijven revisiemarkers).
+- **Tabel**: kolommen `Game | Version | Region | Genre | Players | Status | ID | Filename`. De regiocel toont de code en een kleine GDI-vlag; de versie komt uit `(V1.x)` of de ROM-header (`M4`/`M5` blijven revisiemarkers).
+- De statuskolom toont alleen een icoon: vinkje (compatible), oranje driehoek (issues), rode cirkel met X (niet ondersteund) of grijze cirkel met vraagteken (onbekend). Na één seconde hover verschijnt de volledige statustekst als tooltip; in de grid gebeurt dat ook op het statusicoon in de metadata.
 - **Grid**: de tegels met covers.
 - Schakelen kan met de icoonknoppen voor `Tabel` / `Grid` in de topbar, met `Tab` of met `Y` op de gamepad.
 - Beide weergaven gebruiken dezelfde gefilterde en gesorteerde ROM-lijst en dezelfde selectie.

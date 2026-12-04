@@ -1066,43 +1066,28 @@ std::string GenreCategory(const char * Genre)
     return "Miscellaneous";
 }
 
-// Green for fully compatible ROMs, red for anything with known problems.
-bool CompatibilityColor(const char * Status, COLORREF & Color)
-{
-    if (Status == nullptr || Status[0] == 0 || strcmp(Status, "Unknown") == 0)
-    {
-        return false;
-    }
-
-    if (LowerAscii(Status) == "compatible")
-    {
-        Color = RGB(0x1E, 0x72, 0x68);
-    }
-    else
-    {
-        Color = RGB(0x72, 0x1E, 0x35);
-    }
-    return true;
-}
-
-// Small leading icon for the compatibility status, if one applies.
+// Leading icon for a ROM's compatibility status.
 UINT CompatibilityIcon(const char * Status)
 {
-    if (Status == nullptr || Status[0] == 0)
+    if (Status == nullptr)
     {
         return 0;
     }
 
     std::string Key = LowerAscii(Status);
+    if (Key.empty() || Key == "unknown")
+    {
+        return IDI_CompatUnknown;
+    }
     if (Key == "compatible")
     {
         return IDI_CompatOk;
     }
-    if (Key.compare(0, 7, "problem") == 0 || Key.compare(0, 6, "issues") == 0)
+    if (Key.find("issue") != std::string::npos || Key.compare(0, 7, "problem") == 0)
     {
         return IDI_CompatIssue;
     }
-    return 0;
+    return IDI_CompatUnsupported;
 }
 
 // EU, USA, JP, unknown: the fixed order used by the Region sort key.
@@ -1158,62 +1143,12 @@ void DrawRegionIcon(HDC hdc, int X, int Y, int Size, int Region)
     DeleteObject(Gray);
 }
 
-// Draw a muted metadata line, optionally colouring a trailing status label.
-void DrawMetaLine(HDC hdc, RECT Rect, const std::wstring & Text, const std::wstring & Trailer,
-                  COLORREF TrailerColor, UINT TrailerIcon, int IconSize)
+// Draw a muted, single-line metadata line.
+void DrawMetaLine(HDC hdc, RECT Rect, const std::wstring & Text)
 {
-    int IconGap = TrailerIcon != 0 ? Scaled(4, ShellScale()) : 0;
-    int IconWidth = TrailerIcon != 0 ? IconSize + IconGap : 0;
-
-    if (Trailer.empty() || Text.length() < Trailer.length() ||
-        Text.compare(Text.length() - Trailer.length(), Trailer.length(), Trailer) != 0)
-    {
-        SetTextColor(hdc, ShellColor_Muted());
-        DrawTextW(hdc, Text.c_str(), (int)Text.length(), &Rect,
-                  DT_LEFT | DT_SINGLELINE | DT_NOPREFIX | DT_WORD_ELLIPSIS);
-        return;
-    }
-
-    SIZE TrailerSize = {0, 0};
-    GetTextExtentPoint32W(hdc, Trailer.c_str(), (int)Trailer.length(), &TrailerSize);
-    int Available = (int)(Rect.right - Rect.left) - TrailerSize.cx - IconWidth;
-    if (Available <= 0)
-    {
-        SetTextColor(hdc, TrailerColor);
-        DrawTextW(hdc, Text.c_str(), (int)Text.length(), &Rect,
-                  DT_LEFT | DT_SINGLELINE | DT_NOPREFIX | DT_WORD_ELLIPSIS);
-        return;
-    }
-
-    std::wstring Lead = Text.substr(0, Text.length() - Trailer.length());
-    RECT LeadRect = Rect;
-    LeadRect.right = LeadRect.left + Available;
     SetTextColor(hdc, ShellColor_Muted());
-    DrawTextW(hdc, Lead.c_str(), (int)Lead.length(), &LeadRect,
-              DT_LEFT | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
-
-    SIZE LeadSize = {0, 0};
-    GetTextExtentPoint32W(hdc, Lead.c_str(), (int)Lead.length(), &LeadSize);
-    int TrailerLeft = Rect.left + ShellMin((int)LeadSize.cx, Available);
-
-    RECT TrailerRect = Rect;
-    TrailerRect.left = TrailerLeft;
-    if (TrailerIcon != 0)
-    {
-        TEXTMETRICW Metrics = {0};
-        GetTextMetricsW(hdc, &Metrics);
-        int IconTop = Rect.top + (Metrics.tmHeight - IconSize) / 2;
-        HICON Icon = LoadShellIcon(TrailerIcon, IconSize);
-        if (Icon != nullptr)
-        {
-            DrawShellIcon(hdc, TrailerLeft, IconTop, Icon, IconSize);
-            DestroyIcon(Icon);
-        }
-        TrailerRect.left += IconWidth;
-    }
-    SetTextColor(hdc, TrailerColor);
-    DrawTextW(hdc, Trailer.c_str(), (int)Trailer.length(), &TrailerRect,
-              DT_LEFT | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
+    DrawTextW(hdc, Text.c_str(), (int)Text.length(), &Rect,
+              DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_WORD_ELLIPSIS);
 }
 
 std::string VersionSortKey(const CRomList::ROM_INFO * Info)
@@ -1940,14 +1875,6 @@ std::wstring CShell64::MetaLine(const CRomList::ROM_INFO * Info) const
         }
         Meta += Version;
     }
-    if (Info->Status[0] != 0 && strcmp(Info->Status, "Unknown") != 0)
-    {
-        if (!Meta.empty())
-        {
-            Meta += "  -  ";
-        }
-        Meta += Info->Status;
-    }
     return ToWide(Meta.empty() ? "Nintendo 64" : Meta.c_str());
 }
 
@@ -2124,6 +2051,14 @@ void CShell64::BuildRows(void)
 
     int Left = Margin;
     int Right = ShellMax(Left + 1, m_ClientWidth - Margin - Gutter);
+    int ColumnWidths[Column_Count];
+    ComputeColumnWidths(Right - Left, ColumnWidths);
+    int StatusLeft = Left;
+    for (int c = 0; c < Column_Status; c++)
+    {
+        StatusLeft += ColumnWidths[c];
+    }
+    int StatusIconSize = Scaled(16, Scale);
 
     for (size_t i = 0; i < m_VisibleRoms.size(); i++)
     {
@@ -2139,6 +2074,10 @@ void CShell64::BuildRows(void)
         Row.Rect.top = TopBarHeight() + Header + Margin + (int)i * RowHeight - m_ScrollY;
         Row.Rect.right = Right;
         Row.Rect.bottom = Row.Rect.top + RowHeight;
+        Row.StatusIconRect.left = StatusLeft + Scaled(2, Scale);
+        Row.StatusIconRect.right = Row.StatusIconRect.left + StatusIconSize;
+        Row.StatusIconRect.top = Row.Rect.top + (RowHeight - StatusIconSize) / 2;
+        Row.StatusIconRect.bottom = Row.StatusIconRect.top + StatusIconSize;
         Row.RomIndex = m_VisibleRoms[i];
         Row.Title = DisplayTitle(Info);
         Row.CartID = Info->CartID[0] != 0 ? ToWide(Info->CartID) : std::wstring(L"—");
@@ -2219,6 +2158,16 @@ void CShell64::BuildTiles(void)
         Tile.RomIndex = m_VisibleRoms[Index];
         Tile.Title = DisplayTitle(Info);
         Tile.Subtitle = MetaLine(Info);
+
+        int TitleArea = Scaled(m_GridZoom == GridZoom_Large ? 100 : 92, Scale);
+        int CoverHeight = ShellMax(Scaled(80, Scale), (int)(Tile.Rect.bottom - Tile.Rect.top) - TitleArea);
+        int SubTop = Tile.Rect.top + Scaled(8, Scale) + CoverHeight + Scaled(10, Scale) + Scaled(42, Scale) + Scaled(2, Scale);
+        int SubBottom = Tile.Rect.bottom - Scaled(8, Scale);
+        int StatusIconSize = Scaled(16, Scale);
+        Tile.StatusIconRect.right = Tile.Rect.right - Scaled(12, Scale);
+        Tile.StatusIconRect.left = Tile.StatusIconRect.right - StatusIconSize;
+        Tile.StatusIconRect.top = SubTop + (SubBottom - SubTop - StatusIconSize) / 2;
+        Tile.StatusIconRect.bottom = Tile.StatusIconRect.top + StatusIconSize;
         m_Tiles.push_back(Tile);
     }
 
@@ -2594,7 +2543,6 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
 
     OldFont = SelectObject(hdc, m_UiFont);
     int FlagSize = Scaled(16, Scale);
-    int StatusIconSize = Scaled(14, Scale);
     for (size_t i = 0; i < m_Rows.size(); i++)
     {
         const SHELL_ROW & Row = m_Rows[i];
@@ -2658,30 +2606,24 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
             if (c == Column_Status)
             {
                 UINT StatusIcon = Info == nullptr ? 0 : CompatibilityIcon(Info->Status);
-                if (StatusIcon != 0)
+                int IconSize = Row.StatusIconRect.right - Row.StatusIconRect.left;
+                if (StatusIcon != 0 && IconSize > 0)
                 {
-                    int IconTop = RowCell.top + (Row.Rect.bottom - Row.Rect.top - StatusIconSize) / 2;
-                    HICON Icon = LoadShellIcon(StatusIcon, StatusIconSize);
+                    HICON Icon = LoadShellIcon(StatusIcon, IconSize);
                     if (Icon != nullptr)
                     {
-                        DrawShellIcon(hdc, RowCell.left + Scaled(2, Scale), IconTop, Icon, StatusIconSize);
+                        DrawShellIcon(hdc, Row.StatusIconRect.left, Row.StatusIconRect.top, Icon, IconSize);
                         DestroyIcon(Icon);
                     }
                 }
-                TextCell.left += StatusIconSize + Scaled(5, Scale);
             }
             COLORREF TextColor = c == Column_Game ? ShellColor_Text() : ShellColor_Muted();
             if (Focused && c == Column_Game)
             {
                 TextColor = ShellColor_Accent();
             }
-            COLORREF StatusColor = 0;
-            if (c == Column_Status && Info != nullptr && CompatibilityColor(Info->Status, StatusColor))
-            {
-                TextColor = StatusColor;
-            }
             SetTextColor(hdc, TextColor);
-            if (c != Column_Region)
+            if (c != Column_Region && c != Column_Status)
             {
                 DrawTextW(hdc, Values[c].c_str(), (int)Values[c].length(), &TextCell,
                           DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
@@ -2773,22 +2715,29 @@ void CShell64::DrawTiles(HDC hdc, const RECT & rc)
         if (RegionIconResource(RegionId) != 0)
         {
             int FlagSize = Scaled(16, Scale);
-            TEXTMETRICW Metrics = {0};
-            GetTextMetricsW(hdc, &Metrics);
-            int FlagTop = SubRect.top + (Metrics.tmHeight - FlagSize) / 2;
+            int FlagTop = SubRect.top + (SubRect.bottom - SubRect.top - FlagSize) / 2;
             DrawRegionIcon(hdc, SubRect.left, FlagTop, FlagSize, RegionId);
             SubRect.left += FlagSize;
             Subtitle = L"  -  " + Subtitle;
         }
-        COLORREF StatusColor = 0;
-        std::wstring StatusText;
-        UINT StatusIcon = 0;
-        if (Info != nullptr && CompatibilityColor(Info->Status, StatusColor))
+        int IconSize = Tile.StatusIconRect.right - Tile.StatusIconRect.left;
+        RECT MetaRect = SubRect;
+        if (IconSize > 0)
         {
-            StatusText = ToWide(Info->Status);
-            StatusIcon = CompatibilityIcon(Info->Status);
+            MetaRect.right = ShellMax(MetaRect.left, Tile.StatusIconRect.left - Scaled(6, Scale));
         }
-        DrawMetaLine(hdc, SubRect, Subtitle, StatusText, StatusColor, StatusIcon, Scaled(14, Scale));
+        DrawMetaLine(hdc, MetaRect, Subtitle);
+
+        UINT StatusIcon = Info == nullptr ? 0 : CompatibilityIcon(Info->Status);
+        if (StatusIcon != 0 && IconSize > 0)
+        {
+            HICON Icon = LoadShellIcon(StatusIcon, IconSize);
+            if (Icon != nullptr)
+            {
+                DrawShellIcon(hdc, Tile.StatusIconRect.left, Tile.StatusIconRect.top, Icon, IconSize);
+                DestroyIcon(Icon);
+            }
+        }
         SelectObject(hdc, OldFont);
     }
 
@@ -3464,8 +3413,51 @@ void CShell64::UpdateHoverHint(SHELL_HIT Hit, int X, int Y)
         Hint = L"Clear the search";
         Anchor = m_SearchClearRect;
         break;
+    case Hit_Item:
+    {
+        int Item = m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y);
+        const RECT * StatusRect = nullptr;
+        int RomIndex = -1;
+        if (Item >= 0 && m_ViewMode == ShellView_Table && Item < (int)m_Rows.size())
+        {
+            StatusRect = &m_Rows[Item].StatusIconRect;
+            RomIndex = m_Rows[Item].RomIndex;
+        }
+        else if (Item >= 0 && Item < (int)m_Tiles.size())
+        {
+            StatusRect = &m_Tiles[Item].StatusIconRect;
+            RomIndex = m_Tiles[Item].RomIndex;
+        }
+        if (StatusRect != nullptr && !IsRectEmpty(StatusRect) && PtInRect(StatusRect, POINT{X, Y}))
+        {
+            const CRomList::ROM_INFO * Info = m_RomBrowser.RomInfo(RomIndex);
+            if (Info != nullptr)
+            {
+                Hint = Info->Status[0] != 0 ? ToWide(Info->Status) : L"Unknown";
+                Anchor = *StatusRect;
+            }
+        }
+        break;
+    }
     default:
         break;
+    }
+
+    if (Hint.empty())
+    {
+        if (m_hWnd != nullptr)
+        {
+            KillTimer(m_hWnd, HINT_TIMER_ID);
+        }
+        bool WasShowing = !m_HoverHint.empty();
+        m_HoverHint.clear();
+        m_PendingHint.clear();
+        m_PendingHintAnchor = RECT{0, 0, 0, 0};
+        if (WasShowing)
+        {
+            InvalidateRect(m_hWnd, nullptr, TRUE);
+        }
+        return;
     }
 
     if (Hint == m_HoverHint)
@@ -3484,19 +3476,6 @@ void CShell64::UpdateHoverHint(SHELL_HIT Hit, int X, int Y)
     bool WasShowing = !m_HoverHint.empty();
     m_PendingHint = Hint;
     m_PendingHintAnchor = Anchor;
-    if (Hint.empty())
-    {
-        if (m_hWnd != nullptr)
-        {
-            KillTimer(m_hWnd, HINT_TIMER_ID);
-        }
-        m_HoverHint.clear();
-        if (WasShowing)
-        {
-            InvalidateRect(m_hWnd, nullptr, TRUE);
-        }
-        return;
-    }
 
     // Moved to a different control: hide any visible tooltip and restart the delay.
     if (WasShowing)

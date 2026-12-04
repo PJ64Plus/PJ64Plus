@@ -127,6 +127,10 @@ IDI_CompatOk            ICON                    "Icons\\compat-ok.ico"
 
 IDI_CompatIssue         ICON                    "Icons\\compat-issue.ico"
 
+IDI_CompatUnsupported   ICON                    "Icons\\compat-unsupported.ico"
+
+IDI_CompatUnknown       ICON                    "Icons\\compat-unknown.ico"
+
 IDR_SHELL64_LOGO        RCDATA                  "Icons\\P64Plus_Logo_side.png"
 
 IDR_FONT_PLAY_REGULAR   RCDATA                  "Fonts\\Play-Regular.ttf"
