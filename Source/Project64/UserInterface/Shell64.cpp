@@ -1003,84 +1003,41 @@ int RegionRank(int Region)
     }
 }
 
-// Small GDI-only flags; no external images or game/platform artwork.
-void DrawRegionFlag(HDC hdc, int X, int Y, int Width, int Height, int Region)
+// Region icon in the ROM list, reusing the same icons as the filter buttons.
+void DrawRegionIcon(HDC hdc, int X, int Y, int Size, int Region)
 {
-    RECT Frame = {X, Y, X + Width, Y + Height};
-    if (Region != RegionAll && Region != RegionCount &&
-        Region != RegionEU && Region != RegionUSA && Region != RegionJapan)
+    UINT ResourceId = 0;
+    switch (Region)
     {
-        Region = RegionCount;
+    case RegionEU:
+        ResourceId = IDI_RegionEU;
+        break;
+    case RegionUSA:
+        ResourceId = IDI_RegionUSA;
+        break;
+    case RegionJapan:
+        ResourceId = IDI_RegionJapan;
+        break;
+    default:
+        break;
     }
 
-    if (Region == RegionEU)
+    if (ResourceId != 0)
     {
-        HBRUSH Field = CreateSolidBrush(RGB(0x25, 0x4E, 0x9E));
-        RECT Area = Frame;
-        FillRect(hdc, &Area, Field);
-        HBRUSH Dot = CreateSolidBrush(RGB(0xFF, 0xD7, 0x4A));
-        HGDIOBJ OldBrush = SelectObject(hdc, Dot);
-        int CenterX = X + Width / 2;
-        int CenterY = Y + Height / 2;
-        int Radius = ShellMax(2, Height / 4);
-        for (int i = 0; i < 6; i++)
+        HICON Icon = LoadShellIcon(ResourceId, Size);
+        if (Icon != nullptr)
         {
-            double Angle = 3.14159265 * i / 3.0;
-            int DotX = CenterX + (int)(Radius * cos(Angle) + 0.5);
-            int DotY = CenterY + (int)(Radius * sin(Angle) + 0.5);
-            Ellipse(hdc, DotX - 1, DotY - 1, DotX + 1, DotY + 1);
+            DrawShellIcon(hdc, X, Y, Icon, Size);
+            DestroyIcon(Icon);
+            return;
         }
-        SelectObject(hdc, OldBrush);
-        DeleteObject(Dot);
-        DeleteObject(Field);
-    }
-    else if (Region == RegionUSA)
-    {
-        HBRUSH Red = CreateSolidBrush(RGB(0xB2, 0x2C, 0x37));
-        HBRUSH White = CreateSolidBrush(RGB(0xF2, 0xF2, 0xF2));
-        int StripeHeight = ShellMax(1, Height / 7);
-        for (int i = 0; i < 7; i++)
-        {
-            RECT Stripe = {X, Y + i * StripeHeight, X + Width, Y + (i + 1) * StripeHeight};
-            if (i == 6)
-            {
-                Stripe.bottom = Frame.bottom;
-            }
-            FillRect(hdc, &Stripe, i % 2 == 0 ? Red : White);
-        }
-        RECT Canton = {X, Y, X + ShellMax(3, Width * 2 / 5), Y + ShellMin(Height, StripeHeight * 4)};
-        HBRUSH Blue = CreateSolidBrush(RGB(0x25, 0x3E, 0x82));
-        FillRect(hdc, &Canton, Blue);
-        DeleteObject(Blue);
-        DeleteObject(White);
-        DeleteObject(Red);
-    }
-    else if (Region == RegionJapan)
-    {
-        HBRUSH White = CreateSolidBrush(RGB(0xF2, 0xF2, 0xF2));
-        RECT Area = Frame;
-        FillRect(hdc, &Area, White);
-        int Radius = ShellMax(1, ShellMin(Width, Height) / 3);
-        int CenterX = X + Width / 2;
-        int CenterY = Y + Height / 2;
-        HBRUSH Red = CreateSolidBrush(RGB(0xBC, 0x2B, 0x2B));
-        HGDIOBJ OldBrush = SelectObject(hdc, Red);
-        Ellipse(hdc, CenterX - Radius, CenterY - Radius, CenterX + Radius, CenterY + Radius);
-        SelectObject(hdc, OldBrush);
-        DeleteObject(Red);
-        DeleteObject(White);
-    }
-    else
-    {
-        HBRUSH Gray = CreateSolidBrush(ShellColor_Muted());
-        RECT Dash = {X, Y + Height / 2 - 1, X + Width, Y + Height / 2 + 1};
-        FillRect(hdc, &Dash, Gray);
-        DeleteObject(Gray);
     }
 
-    HBRUSH Border = CreateSolidBrush(ShellColor_Border());
-    FrameRect(hdc, &Frame, Border);
-    DeleteObject(Border);
+    // Unknown region: keep the muted dash instead of a flag.
+    HBRUSH Gray = CreateSolidBrush(ShellColor_Muted());
+    RECT Dash = {X, Y + Size / 2 - 1, X + Size, Y + Size / 2 + 1};
+    FillRect(hdc, &Dash, Gray);
+    DeleteObject(Gray);
 }
 
 std::string VersionSortKey(const CRomList::ROM_INFO * Info)
@@ -2452,8 +2409,7 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
     IntersectClipRect(hdc, Content.left, Content.top, Content.right, Content.bottom);
 
     OldFont = SelectObject(hdc, m_UiFont);
-    int FlagWidth = Scaled(16, Scale);
-    int FlagHeight = Scaled(11, Scale);
+    int FlagSize = Scaled(16, Scale);
     for (size_t i = 0; i < m_Rows.size(); i++)
     {
         const SHELL_ROW & Row = m_Rows[i];
@@ -2511,9 +2467,9 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
             }
             if (c == Column_Region)
             {
-                DrawRegionFlag(hdc, RowCell.left + Pad, RowCell.top + (Row.Rect.bottom - Row.Rect.top - FlagHeight) / 2,
-                               FlagWidth, FlagHeight, RomRegion(Info));
-                TextCell.left += Pad + FlagWidth + Scaled(5, Scale);
+                DrawRegionIcon(hdc, RowCell.left + Pad, RowCell.top + (Row.Rect.bottom - Row.Rect.top - FlagSize) / 2,
+                               FlagSize, RomRegion(Info));
+                TextCell.left += Pad + FlagSize + Scaled(5, Scale);
             }
             if (Focused && c == Column_Game)
             {
