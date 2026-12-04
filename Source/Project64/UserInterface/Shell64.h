@@ -107,12 +107,12 @@ private:
     enum
     {
         Column_Game = 0,
-        Column_ID,
-        Column_Region,
         Column_Version,
-        Column_Status,
+        Column_Region,
         Column_Genre,
         Column_Players,
+        Column_Status,
+        Column_ID,
         Column_File,
         Column_Count
     };

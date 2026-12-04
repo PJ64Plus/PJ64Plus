@@ -60,15 +60,15 @@ const int RegionCount = 4;
 // Visual order of the region filter segments (ALL stays first).
 const int ShellRegionOrder[RegionCount] = {RegionAll, RegionUSA, RegionEU, RegionJapan};
 
+// Column indices for the file-local sort helpers; keep in sync with CShell64::Column_*.
 const int ColumnGame = 0;
-const int ColumnID = 1;
+const int ColumnVersion = 1;
 const int ColumnRegion = 2;
-const int ColumnVersion = 3;
-const int ColumnStatus = 4;
-const int ColumnGenre = 5;
-const int ColumnPlayers = 6;
+const int ColumnGenre = 3;
+const int ColumnPlayers = 4;
+const int ColumnStatus = 5;
+const int ColumnID = 6;
 const int ColumnFile = 7;
-const int ColumnTotal = 8;
 
 // Cover thumbnails are generated once and cached on disk. The source PNGs are
 // never modified; this is only an in-memory/persisted preview at a size large
@@ -1682,9 +1682,9 @@ RECT CShell64::ContentRect(const RECT & Client) const
 void CShell64::ComputeColumnWidths(int Width, int Widths[Column_Count])
 {
     float Scale = ShellScale();
-    const float Weights[Column_Count] = {0.30f, 0.06f, 0.08f, 0.08f, 0.10f, 0.10f, 0.05f, 0.23f};
-    const int Minimums[Column_Count] = {Scaled(100, Scale), Scaled(48, Scale), Scaled(52, Scale), Scaled(48, Scale),
-                                        Scaled(56, Scale), Scaled(56, Scale), Scaled(44, Scale), Scaled(80, Scale)};
+    const float Weights[Column_Count] = {0.30f, 0.08f, 0.08f, 0.10f, 0.05f, 0.10f, 0.06f, 0.23f};
+    const int Minimums[Column_Count] = {Scaled(100, Scale), Scaled(48, Scale), Scaled(52, Scale), Scaled(56, Scale),
+                                        Scaled(44, Scale), Scaled(56, Scale), Scaled(48, Scale), Scaled(80, Scale)};
     int Remaining = Width;
     for (int i = 0; i < Column_Count - 1; i++)
     {
@@ -2524,7 +2524,7 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
     int ColumnWidths[Column_Count];
     ComputeColumnWidths(Content.right - Content.left, ColumnWidths);
 
-    const wchar_t * Headers[Column_Count] = {L"Game", L"ID", L"Region", L"Version", L"Status", L"Genre", L"Players", L"File"};
+    const wchar_t * Headers[Column_Count] = {L"Game", L"Version", L"Region", L"Genre", L"Players", L"Status", L"ID", L"Filename"};
     RECT Header = Content;
     Header.top = TopBarHeight();
     Header.bottom = Header.top + TableHeaderHeight();
@@ -2633,7 +2633,7 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
         }
 
         const std::wstring Values[Column_Count] = {
-            Row.Title, Row.CartID, Row.RegionCode, Row.Version, Row.Status, Row.Genre, Row.Players, Row.FileName};
+            Row.Title, Row.Version, Row.RegionCode, Row.Genre, Row.Players, Row.Status, Row.CartID, Row.FileName};
         RECT RowCell = Row.Rect;
         for (int c = 0; c < Column_Count; c++)
         {
