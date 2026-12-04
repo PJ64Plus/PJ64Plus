@@ -12,16 +12,25 @@ de classic-weergave en alle schakelaars zijn verwijderd.
 - Tijdens een game is de shell verborgen en wordt het beeld door de video-plugin getekend.
 - Na afsluiten van een game komt de shell automatisch terug.
 - Er is geen F9/Escape-omschakelaar en geen instelling meer voor de oude browser.
-- De gekozen weergave (grid/tabel), het regiofilter en de sectie (`Library`/`Recent`) worden onthouden in `Project64.cfg`.
+- De gekozen weergave (grid/tabel), het regiofilter en de sectie (`Library`/`Recent`/`Favorites`) worden onthouden in `Project64.cfg`.
 
 ## Weergaven
 
-- **Tabel**: kolommen `Game | Version | Region | Genre | Players | Status | ID | Filename`. De regiocel toont de code en een kleine GDI-vlag; de versie komt uit `(V1.x)` of de ROM-header (`M4`/`M5` blijven revisiemarkers).
+- **Tabel**: kolommen `Game | Version | Region | Genre | Players | Status | ID | Filename | Fav`. De regiocel toont de code en een kleine GDI-vlag; de versie komt uit `(V1.x)` of de ROM-header (`M4`/`M5` blijven revisiemarkers).
 - De statuskolom toont alleen een icoon: vinkje (compatible), oranje driehoek (issues), rode cirkel met X (niet ondersteund) of grijze cirkel met vraagteken (onbekend). Na één seconde hover verschijnt de volledige statustekst als tooltip; in de grid gebeurt dat ook op het statusicoon in de metadata.
 - **Grid**: de tegels met covers.
 - Schakelen kan met de icoonknoppen voor `Tabel` / `Grid` in de topbar, met `Tab` of met `Y` op de gamepad.
 - Beide weergaven gebruiken dezelfde gefilterde en gesorteerde ROM-lijst en dezelfde selectie.
 - Klik op een kolomkop om te sorteren; nogmaals klikken keert de richting om. Actieve kolom en richting worden met een teal pijl getoond.
+
+## Favorieten
+
+- Naast `Library` en `Recent` staat de tab `Favorites`.
+- In de tabel heeft de laatste kolom (`Fav`) een ster in een vierkant; in de grid staat diezelfde knop rechts naast de gametitel.
+- Een lege grijze ster voegt de ROM toe aan de favorieten; een gevulde teal ster verwijdert hem weer. De keuze wordt direct bewaard in `Project64.cfg`.
+- Een klik op de ster selecteert of start de ROM niet.
+- Klik op de kop `Fav` om op favoriet te sorteren; nogmaals klikken keert de volgorde om.
+- De tab `Favorites` toont alleen de gemarkeerde ROM's en volgt het actieve regiofilter en de zoektekst.
 
 ## Zoeken
 
@@ -68,7 +77,7 @@ plaats.
 ## Iconen
 
 De shell gebruikt Lucide-iconen (`search`, `list`, `layout-grid`, `library`,
-`history` en `x`) als 32-bpp ICO-resources, in een teal en een gedempte variant.
+`history`, `star` en `x`) als 32-bpp ICO-resources, in een teal en een gedempte variant.
 Ze worden met `DrawIconEx` getekend in het zoekveld, de `Tabel`/`Grid`-knoppen
 en de sidebar. De menubalk gebruikt daarnaast eenvoudige, Lucide-achtige iconen
 voor `File`, `System`, `Options`, `Debugger` en `Help`. De menubalk is 40 px

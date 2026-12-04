@@ -69,6 +69,8 @@ void RegisterUISettings (void)
     AddUISetting(UserInterface_ShellCoverStyle, new CSettingTypeApplication("Settings", "Shell64 Cover Style", (uint32_t)0));
     AddUISetting(UserInterface_ShellGridZoom, new CSettingTypeApplication("Settings", "Shell64 Grid Zoom", (uint32_t)0));
     AddUISetting(UserInterface_ShellSection, new CSettingTypeApplication("Settings", "Shell64 Section", (uint32_t)0));
+    AddUISetting(UserInterface_ShellFavoriteCount, new CSettingTypeApplication("Settings", "Shell64 Favorite Count", (uint32_t)0));
+    AddUISetting(UserInterface_ShellFavoriteIndex, new CSettingTypeApplicationIndex("Favorite File", "Favorite Rom", Default_None));
 }
 
 float DPIScale(void) 

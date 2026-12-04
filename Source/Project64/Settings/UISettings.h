@@ -61,7 +61,9 @@ enum UISettingID
     UserInterface_ShellRegionFilter,
     UserInterface_ShellCoverStyle,
     UserInterface_ShellGridZoom,
-    UserInterface_ShellSection
+    UserInterface_ShellSection,
+    UserInterface_ShellFavoriteCount,
+    UserInterface_ShellFavoriteIndex
 };
 
 float DPIScale(void);

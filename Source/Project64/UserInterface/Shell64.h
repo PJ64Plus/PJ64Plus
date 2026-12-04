@@ -40,6 +40,7 @@ private:
     {
         RECT Rect;
         RECT StatusIconRect;
+        RECT FavoriteIconRect;
         int RomIndex;
         std::wstring Title;
         std::wstring Subtitle;
@@ -49,6 +50,7 @@ private:
     {
         RECT Rect;
         RECT StatusIconRect;
+        RECT FavoriteIconRect;
         int RomIndex;
         std::wstring Title;
         std::wstring CartID;
@@ -65,7 +67,8 @@ private:
     {
         Section_Library = 0,
         Section_Recent = 1,
-        Section_Count = 2
+        Section_Favorites = 2,
+        Section_Count = 3
     };
 
     enum
@@ -116,6 +119,7 @@ private:
         Column_Status,
         Column_ID,
         Column_File,
+        Column_Favorite,
         Column_Count
     };
 
@@ -134,6 +138,7 @@ private:
         Hit_ScrollAbove,
         Hit_ScrollBelow,
         Hit_Section,
+        Hit_Favorite,
         Hit_Item
     };
 
@@ -220,10 +225,16 @@ private:
     void SetRegionFilter(int Region);
     void SetCoverStyle(int Style);
     void SetSortColumn(int Column);
+    void SetSection(int Section);
     void ApplyFilters(bool ResetScroll = true);
     void ClearSearch(void);
     void LaunchSelected(void);
     void ScrollTo(int Offset);
+
+    void LoadFavorites(void);
+    void SaveFavorites(void) const;
+    bool IsFavorite(const CRomList::ROM_INFO * Info) const;
+    void ToggleFavorite(const CRomList::ROM_INFO * Info);
 
     bool MatchesSearch(const CRomList::ROM_INFO * Info) const;
     int RomRegion(const CRomList::ROM_INFO * Info) const;
@@ -261,7 +272,8 @@ private:
     CRomBrowser & m_RomBrowser;
     HWND m_Parent;
     HWND m_hWnd;
-    bool m_RecentOnly;
+    int m_Section;
+    std::vector<std::string> m_Favorites;
     int m_ViewMode;
     int m_GridZoom;
     int m_Cursor;

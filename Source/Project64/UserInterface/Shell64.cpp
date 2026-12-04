@@ -71,6 +71,7 @@ const int ColumnPlayers = 4;
 const int ColumnStatus = 5;
 const int ColumnID = 6;
 const int ColumnFile = 7;
+const int ColumnFavorite = 8;
 
 // Cover thumbnails are generated once and cached on disk. The source PNGs are
 // never modified; this is only an in-memory/persisted preview at a size large
@@ -1230,7 +1231,7 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     m_RomBrowser(RomBrowser),
     m_Parent(Parent),
     m_hWnd(nullptr),
-    m_RecentOnly(false),
+    m_Section(Section_Library),
     m_ViewMode(ShellView_Grid),
     m_GridZoom(GridZoom_Compact),
     m_Cursor(0),
@@ -1334,7 +1335,12 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
         m_CoverStyle = CoverStyle_Title;
     }
 
-    m_RecentOnly = UISettingsLoadDword(UserInterface_ShellSection) != 0;
+    m_Section = (int)UISettingsLoadDword(UserInterface_ShellSection);
+    if (m_Section < 0 || m_Section >= Section_Count)
+    {
+        m_Section = Section_Library;
+    }
+    LoadFavorites();
 }
 
 CShell64::~CShell64(void)
@@ -1622,18 +1628,23 @@ RECT CShell64::ContentRect(const RECT & Client) const
 void CShell64::ComputeColumnWidths(int Width, int Widths[Column_Count])
 {
     float Scale = ShellScale();
-    const float Weights[Column_Count] = {0.30f, 0.08f, 0.08f, 0.10f, 0.05f, 0.10f, 0.06f, 0.23f};
+    const float Weights[Column_Count] = {0.30f, 0.08f, 0.08f, 0.10f, 0.05f, 0.10f, 0.06f, 0.23f, 0.00f};
     const int Minimums[Column_Count] = {Scaled(100, Scale), Scaled(48, Scale), Scaled(52, Scale), Scaled(56, Scale),
-                                        Scaled(44, Scale), Scaled(56, Scale), Scaled(48, Scale), Scaled(80, Scale)};
-    int Remaining = Width;
-    for (int i = 0; i < Column_Count - 1; i++)
+                                        Scaled(44, Scale), Scaled(56, Scale), Scaled(48, Scale), Scaled(80, Scale),
+                                        Scaled(44, Scale)};
+
+    // The favorite column keeps a fixed width; Filename absorbs the rest.
+    int FavoriteWidth = ShellMin(Minimums[ColumnFavorite], ShellMax(0, Width));
+    int WeightedWidth = ShellMax(0, Width - FavoriteWidth);
+    int Remaining = WeightedWidth;
+    for (int i = 0; i < Column_File; i++)
     {
-        int ColumnWidth = (int)(Width * Weights[i] + 0.5f);
+        int ColumnWidth = (int)(WeightedWidth * Weights[i] + 0.5f);
         Widths[i] = ShellMax(Minimums[i], ColumnWidth);
         Remaining -= Widths[i];
     }
-    // Last column absorbs rounding, as before.
-    Widths[Column_Count - 1] = ShellMax(0, Remaining);
+    Widths[Column_File] = ShellMax(0, Remaining);
+    Widths[ColumnFavorite] = FavoriteWidth;
 }
 
 void CShell64::UpdateHeaderRects(const RECT & Client)
@@ -1766,7 +1777,7 @@ void CShell64::UpdateTopBarRects(const RECT & Client)
     m_ViewCompactRect.right = m_ViewCompactRect.left + ButtonWidth;
     m_ViewCompactRect.bottom = Top + Height;
 
-    // Library / Recent buttons sit in the empty strip below the search controls.
+    // Library / Recent / Favorites tabs sit in the empty strip below the search controls.
     // Same outer margin as the controls above, but adjacent like the other groups.
     int TabLeft = Margin;
     int TabRight = Right;
@@ -1942,7 +1953,7 @@ void CShell64::BuildVisibleRoms(void)
     int PreviousRom = m_SelectedRom;
 
     std::vector<std::string> RecentFiles;
-    if (m_RecentOnly)
+    if (m_Section == Section_Recent)
     {
         size_t Count = UISettingsLoadDword(File_RecentGameFileCount);
         for (size_t i = 0; i < Count; i++)
@@ -1965,7 +1976,7 @@ void CShell64::BuildVisibleRoms(void)
             continue;
         }
 
-        if (m_RecentOnly)
+        if (m_Section == Section_Recent)
         {
             bool Found = false;
             for (size_t r = 0; r < RecentFiles.size(); r++)
@@ -1981,19 +1992,36 @@ void CShell64::BuildVisibleRoms(void)
                 continue;
             }
         }
+        else if (m_Section == Section_Favorites && !IsFavorite(Info))
+        {
+            continue;
+        }
         m_VisibleRoms.push_back((int)i);
     }
 
     // Filter first, then sort: both views consume m_VisibleRoms in this order.
     std::stable_sort(m_VisibleRoms.begin(), m_VisibleRoms.end(), [this](int Left, int Right) {
-        std::string A = SortKeyForColumn(m_RomBrowser.RomInfo(Left), m_SortColumn);
-        std::string B = SortKeyForColumn(m_RomBrowser.RomInfo(Right), m_SortColumn);
+        const CRomList::ROM_INFO * LeftInfo = m_RomBrowser.RomInfo(Left);
+        const CRomList::ROM_INFO * RightInfo = m_RomBrowser.RomInfo(Right);
+        if (m_SortColumn == Column_Favorite)
+        {
+            bool LeftFavorite = IsFavorite(LeftInfo);
+            bool RightFavorite = IsFavorite(RightInfo);
+            if (LeftFavorite != RightFavorite)
+            {
+                return m_SortAscending ? LeftFavorite : RightFavorite;
+            }
+            return SortTitle(LeftInfo) < SortTitle(RightInfo);
+        }
+
+        std::string A = SortKeyForColumn(LeftInfo, m_SortColumn);
+        std::string B = SortKeyForColumn(RightInfo, m_SortColumn);
         if (A != B)
         {
             return m_SortAscending ? A < B : A > B;
         }
         // Deterministic tie-break keeps equal keys stable across refreshes.
-        return SortTitle(m_RomBrowser.RomInfo(Left)) < SortTitle(m_RomBrowser.RomInfo(Right));
+        return SortTitle(LeftInfo) < SortTitle(RightInfo);
     });
 
     if (m_VisibleRoms.empty())
@@ -2059,6 +2087,12 @@ void CShell64::BuildRows(void)
         StatusLeft += ColumnWidths[c];
     }
     int StatusIconSize = Scaled(16, Scale);
+    int FavoriteLeft = Left;
+    for (int c = 0; c < Column_Favorite; c++)
+    {
+        FavoriteLeft += ColumnWidths[c];
+    }
+    int FavoriteSize = Scaled(24, Scale);
 
     for (size_t i = 0; i < m_VisibleRoms.size(); i++)
     {
@@ -2078,6 +2112,10 @@ void CShell64::BuildRows(void)
         Row.StatusIconRect.right = Row.StatusIconRect.left + StatusIconSize;
         Row.StatusIconRect.top = Row.Rect.top + (RowHeight - StatusIconSize) / 2;
         Row.StatusIconRect.bottom = Row.StatusIconRect.top + StatusIconSize;
+        Row.FavoriteIconRect.left = FavoriteLeft + ShellMax(0, (ColumnWidths[Column_Favorite] - FavoriteSize) / 2);
+        Row.FavoriteIconRect.right = Row.FavoriteIconRect.left + FavoriteSize;
+        Row.FavoriteIconRect.top = Row.Rect.top + (RowHeight - FavoriteSize) / 2;
+        Row.FavoriteIconRect.bottom = Row.FavoriteIconRect.top + FavoriteSize;
         Row.RomIndex = m_VisibleRoms[i];
         Row.Title = DisplayTitle(Info);
         Row.CartID = Info->CartID[0] != 0 ? ToWide(Info->CartID) : std::wstring(L"—");
@@ -2161,13 +2199,19 @@ void CShell64::BuildTiles(void)
 
         int TitleArea = Scaled(m_GridZoom == GridZoom_Large ? 100 : 92, Scale);
         int CoverHeight = ShellMax(Scaled(80, Scale), (int)(Tile.Rect.bottom - Tile.Rect.top) - TitleArea);
-        int SubTop = Tile.Rect.top + Scaled(8, Scale) + CoverHeight + Scaled(10, Scale) + Scaled(42, Scale) + Scaled(2, Scale);
+        int TitleTop = Tile.Rect.top + Scaled(8, Scale) + CoverHeight + Scaled(10, Scale);
+        int SubTop = TitleTop + Scaled(42, Scale) + Scaled(2, Scale);
         int SubBottom = Tile.Rect.bottom - Scaled(8, Scale);
         int StatusIconSize = Scaled(16, Scale);
         Tile.StatusIconRect.right = Tile.Rect.right - Scaled(12, Scale);
         Tile.StatusIconRect.left = Tile.StatusIconRect.right - StatusIconSize;
         Tile.StatusIconRect.top = SubTop + (SubBottom - SubTop - StatusIconSize) / 2;
         Tile.StatusIconRect.bottom = Tile.StatusIconRect.top + StatusIconSize;
+        int FavoriteSize = Scaled(24, Scale);
+        Tile.FavoriteIconRect.right = Tile.Rect.right - Scaled(10, Scale);
+        Tile.FavoriteIconRect.left = Tile.FavoriteIconRect.right - FavoriteSize;
+        Tile.FavoriteIconRect.top = TitleTop + (Scaled(42, Scale) - FavoriteSize) / 2;
+        Tile.FavoriteIconRect.bottom = Tile.FavoriteIconRect.top + FavoriteSize;
         m_Tiles.push_back(Tile);
     }
 
@@ -2430,8 +2474,11 @@ void CShell64::DrawTopBar(HDC hdc, const RECT & rc)
 
 void CShell64::DrawSectionTabs(HDC hdc)
 {
-    const wchar_t * Labels[Section_Count] = {L"Library", L"Recent"};
-    const UINT Icons[Section_Count][2] = {{IDI_LibraryMuted, IDI_LibraryAccent}, {IDI_HistoryMuted, IDI_HistoryAccent}};
+    const wchar_t * Labels[Section_Count] = {L"Library", L"Recent", L"Favorites"};
+    const UINT Icons[Section_Count][2] = {
+        {IDI_LibraryMuted, IDI_LibraryAccent},
+        {IDI_HistoryMuted, IDI_HistoryAccent},
+        {IDI_StarMuted, IDI_StarAccent}};
 
     float Scale = ShellScale();
     const int IconSize = Scaled(14, Scale);
@@ -2441,7 +2488,7 @@ void CShell64::DrawSectionTabs(HDC hdc)
     for (int i = 0; i < Section_Count; i++)
     {
         RECT Tab = m_SectionRects[i];
-        bool Active = i == Section_Library ? !m_RecentOnly : m_RecentOnly;
+        bool Active = i == m_Section;
         bool Hovered = m_HoverHit == Hit_Section && m_HoverSection == i;
         FillRect(hdc, &Tab, Active || Hovered ? m_SelectionBrush : m_WellBrush);
         FrameRect(hdc, &Tab, Active || Hovered ? m_AccentBrush : m_BorderBrush);
@@ -2480,7 +2527,8 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
     int ColumnWidths[Column_Count];
     ComputeColumnWidths(Content.right - Content.left, ColumnWidths);
 
-    const wchar_t * Headers[Column_Count] = {L"Game", L"Version", L"Region", L"Genre", L"Players", L"Status", L"ID", L"Filename"};
+    const wchar_t * Headers[Column_Count] = {
+        L"Game", L"Version", L"Region", L"Genre", L"Players", L"Status", L"ID", L"Filename", L"Fav"};
     RECT Header = Content;
     Header.top = TopBarHeight();
     Header.bottom = Header.top + TableHeaderHeight();
@@ -2588,7 +2636,7 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
         }
 
         const std::wstring Values[Column_Count] = {
-            Row.Title, Row.Version, Row.RegionCode, Row.Genre, Row.Players, Row.Status, Row.CartID, Row.FileName};
+            Row.Title, Row.Version, Row.RegionCode, Row.Genre, Row.Players, Row.Status, Row.CartID, Row.FileName, L""};
         RECT RowCell = Row.Rect;
         for (int c = 0; c < Column_Count; c++)
         {
@@ -2617,13 +2665,29 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
                     }
                 }
             }
+            if (c == Column_Favorite)
+            {
+                bool FavHovered = m_HoverHit == Hit_Favorite && m_HoverTile == (int)i;
+                FillRect(hdc, &Row.FavoriteIconRect, m_WellBrush);
+                FrameRect(hdc, &Row.FavoriteIconRect, FavHovered ? m_AccentBrush : m_BorderBrush);
+                UINT FavoriteIcon = Info != nullptr && IsFavorite(Info) ? IDI_StarAccent : IDI_StarMuted;
+                int FavoriteSize = Scaled(16, Scale);
+                HICON Favorite = LoadShellIcon(FavoriteIcon, FavoriteSize);
+                if (Favorite != nullptr)
+                {
+                    int FavoriteX = Row.FavoriteIconRect.left + (Row.FavoriteIconRect.right - Row.FavoriteIconRect.left - FavoriteSize) / 2;
+                    int FavoriteY = Row.FavoriteIconRect.top + (Row.FavoriteIconRect.bottom - Row.FavoriteIconRect.top - FavoriteSize) / 2;
+                    DrawShellIcon(hdc, FavoriteX, FavoriteY, Favorite, FavoriteSize);
+                    DestroyIcon(Favorite);
+                }
+            }
             COLORREF TextColor = c == Column_Game ? ShellColor_Text() : ShellColor_Muted();
             if (Focused && c == Column_Game)
             {
                 TextColor = ShellColor_Accent();
             }
             SetTextColor(hdc, TextColor);
-            if (c != Column_Region && c != Column_Status)
+            if (c != Column_Region && c != Column_Status && c != Column_Favorite)
             {
                 DrawTextW(hdc, Values[c].c_str(), (int)Values[c].length(), &TextCell,
                           DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
@@ -2697,7 +2761,7 @@ void CShell64::DrawTiles(HDC hdc, const RECT & rc)
 
         RECT TitleRect = Tile.Rect;
         TitleRect.left += Scaled(12, Scale);
-        TitleRect.right -= Scaled(12, Scale);
+        TitleRect.right = Tile.FavoriteIconRect.left - Scaled(8, Scale);
         TitleRect.top = Cover.bottom + Scaled(10, Scale);
         TitleRect.bottom = TitleRect.top + Scaled(42, Scale);
 
@@ -2706,7 +2770,23 @@ void CShell64::DrawTiles(HDC hdc, const RECT & rc)
         DrawTextW(hdc, Tile.Title.c_str(), (int)Tile.Title.length(), &TitleRect,
                   DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
 
-        RECT SubRect = TitleRect;
+        bool FavHovered = m_HoverHit == Hit_Favorite && m_HoverTile == (int)i;
+        FillRect(hdc, &Tile.FavoriteIconRect, m_WellBrush);
+        FrameRect(hdc, &Tile.FavoriteIconRect, FavHovered ? m_AccentBrush : m_BorderBrush);
+        UINT FavoriteIcon = Info != nullptr && IsFavorite(Info) ? IDI_StarAccent : IDI_StarMuted;
+        int FavoriteSize = Scaled(16, Scale);
+        HICON Favorite = LoadShellIcon(FavoriteIcon, FavoriteSize);
+        if (Favorite != nullptr)
+        {
+            int FavoriteX = Tile.FavoriteIconRect.left + (Tile.FavoriteIconRect.right - Tile.FavoriteIconRect.left - FavoriteSize) / 2;
+            int FavoriteY = Tile.FavoriteIconRect.top + (Tile.FavoriteIconRect.bottom - Tile.FavoriteIconRect.top - FavoriteSize) / 2;
+            DrawShellIcon(hdc, FavoriteX, FavoriteY, Favorite, FavoriteSize);
+            DestroyIcon(Favorite);
+        }
+
+        RECT SubRect = Tile.Rect;
+        SubRect.left += Scaled(12, Scale);
+        SubRect.right -= Scaled(12, Scale);
         SubRect.top = TitleRect.bottom + Scaled(2, Scale);
         SubRect.bottom = Tile.Rect.bottom - Scaled(8, Scale);
         SelectObject(hdc, m_SmallFont);
@@ -2964,7 +3044,24 @@ CShell64::SHELL_HIT CShell64::HitTest(int X, int Y, const RECT & Client) const
     }
 
     int Item = m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y);
-    return Item >= 0 ? Hit_Item : Hit_None;
+    if (Item >= 0)
+    {
+        const RECT * FavoriteRect = nullptr;
+        if (m_ViewMode == ShellView_Table && Item < (int)m_Rows.size())
+        {
+            FavoriteRect = &m_Rows[Item].FavoriteIconRect;
+        }
+        else if (Item < (int)m_Tiles.size())
+        {
+            FavoriteRect = &m_Tiles[Item].FavoriteIconRect;
+        }
+        if (FavoriteRect != nullptr && !IsRectEmpty(FavoriteRect) && PtInRect(FavoriteRect, POINT{X, Y}))
+        {
+            return Hit_Favorite;
+        }
+        return Hit_Item;
+    }
+    return Hit_None;
 }
 
 int CShell64::SectionAt(int X, int Y) const
@@ -3142,6 +3239,106 @@ void CShell64::SetSortColumn(int Column)
     }
     m_ScrollY = 0;
     BuildView();
+    if (m_hWnd != nullptr)
+    {
+        InvalidateRect(m_hWnd, nullptr, TRUE);
+    }
+}
+
+void CShell64::SetSection(int Section)
+{
+    if (Section < 0 || Section >= Section_Count || Section == m_Section)
+    {
+        return;
+    }
+    m_Section = Section;
+    UISettingsSaveDword(UserInterface_ShellSection, (uint32_t)Section);
+    m_Cursor = 0;
+    m_ScrollY = 0;
+    m_HoverTile = -1;
+    m_HoverHit = Hit_None;
+    SetSearchFocus(false);
+    BuildView();
+    if (m_hWnd != nullptr)
+    {
+        InvalidateRect(m_hWnd, nullptr, TRUE);
+    }
+}
+
+void CShell64::LoadFavorites(void)
+{
+    m_Favorites.clear();
+
+    uint32_t Count = UISettingsLoadDword(UserInterface_ShellFavoriteCount);
+    for (uint32_t i = 0; i < Count; i++)
+    {
+        std::string Favorite = UISettingsLoadStringIndex(UserInterface_ShellFavoriteIndex, (int32_t)i);
+        if (!Favorite.empty())
+        {
+            m_Favorites.push_back(Favorite);
+        }
+    }
+}
+
+void CShell64::SaveFavorites(void) const
+{
+    uint32_t PreviousCount = UISettingsLoadDword(UserInterface_ShellFavoriteCount);
+    UISettingsSaveDword(UserInterface_ShellFavoriteCount, (uint32_t)m_Favorites.size());
+    for (size_t i = 0; i < m_Favorites.size(); i++)
+    {
+        UISettingsSaveStringIndex(UserInterface_ShellFavoriteIndex, (int32_t)i, m_Favorites[i]);
+    }
+    for (size_t i = m_Favorites.size(); i < PreviousCount; i++)
+    {
+        UISettingsDeleteSettingIndex(UserInterface_ShellFavoriteIndex, (int32_t)i);
+    }
+}
+
+bool CShell64::IsFavorite(const CRomList::ROM_INFO * Info) const
+{
+    if (Info == nullptr)
+    {
+        return false;
+    }
+    for (size_t i = 0; i < m_Favorites.size(); i++)
+    {
+        if (_stricmp(m_Favorites[i].c_str(), Info->szFullFileName) == 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void CShell64::ToggleFavorite(const CRomList::ROM_INFO * Info)
+{
+    if (Info == nullptr)
+    {
+        return;
+    }
+
+    bool Removed = false;
+    for (size_t i = 0; i < m_Favorites.size(); i++)
+    {
+        if (_stricmp(m_Favorites[i].c_str(), Info->szFullFileName) == 0)
+        {
+            m_Favorites.erase(m_Favorites.begin() + i);
+            Removed = true;
+            break;
+        }
+    }
+    if (!Removed)
+    {
+        m_Favorites.push_back(Info->szFullFileName);
+    }
+
+    SaveFavorites();
+    m_HoverTile = -1;
+    m_HoverHit = Hit_None;
+    if (m_Section == Section_Favorites || m_SortColumn == Column_Favorite)
+    {
+        BuildView();
+    }
     if (m_hWnd != nullptr)
     {
         InvalidateRect(m_hWnd, nullptr, TRUE);
@@ -3406,13 +3603,47 @@ void CShell64::UpdateHoverHint(SHELL_HIT Hit, int X, int Y)
         {
             Anchor = m_SectionRects[Section];
         }
-        Hint = Section == Section_Recent ? L"Show recently played games" : L"Show all games in your library";
+        if (Section == Section_Recent)
+        {
+            Hint = L"Show recently played games";
+        }
+        else if (Section == Section_Favorites)
+        {
+            Hint = L"Show your favorite games";
+        }
+        else
+        {
+            Hint = L"Show all games in your library";
+        }
         break;
     }
     case Hit_SearchClear:
         Hint = L"Clear the search";
         Anchor = m_SearchClearRect;
         break;
+    case Hit_Favorite:
+    {
+        int Item = m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y);
+        const RECT * FavoriteRect = nullptr;
+        int RomIndex = -1;
+        if (Item >= 0 && m_ViewMode == ShellView_Table && Item < (int)m_Rows.size())
+        {
+            FavoriteRect = &m_Rows[Item].FavoriteIconRect;
+            RomIndex = m_Rows[Item].RomIndex;
+        }
+        else if (Item >= 0 && Item < (int)m_Tiles.size())
+        {
+            FavoriteRect = &m_Tiles[Item].FavoriteIconRect;
+            RomIndex = m_Tiles[Item].RomIndex;
+        }
+        const CRomList::ROM_INFO * Info = m_RomBrowser.RomInfo(RomIndex);
+        if (FavoriteRect != nullptr && Info != nullptr)
+        {
+            Hint = IsFavorite(Info) ? L"Remove from favorites" : L"Add to favorites";
+            Anchor = *FavoriteRect;
+        }
+        break;
+    }
     case Hit_Item:
     {
         int Item = m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y);
@@ -3549,7 +3780,7 @@ void CShell64::OnMouseMove(int X, int Y)
     UpdateTopBarRects(Client);
     UpdateHeaderRects(Client);
     SHELL_HIT Hit = HitTest(X, Y, Client);
-    int Item = Hit == Hit_Item ? (m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y)) : -1;
+    int Item = (Hit == Hit_Item || Hit == Hit_Favorite) ? (m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y)) : -1;
     int Section = Hit == Hit_Section ? SectionAt(X, Y) : -1;
     int Region = Hit == Hit_Region ? RegionAt(X, Y) : -1;
     int CoverStyle = Hit == Hit_CoverStyle ? CoverStyleAt(X, Y) : -1;
@@ -3664,13 +3895,23 @@ void CShell64::OnMouseDown(int X, int Y, bool DoubleClick)
         int Section = SectionAt(X, Y);
         if (Section >= 0)
         {
-            m_RecentOnly = Section == Section_Recent;
-            UISettingsSaveDword(UserInterface_ShellSection, m_RecentOnly ? 1u : 0u);
-            m_Cursor = 0;
-            m_ScrollY = 0;
-            SetSearchFocus(false);
-            BuildView();
-            InvalidateRect(m_hWnd, nullptr, TRUE);
+            SetSection(Section);
+        }
+        return;
+    }
+    case Hit_Favorite:
+    {
+        int Item = m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y);
+        size_t Count = m_ViewMode == ShellView_Table ? m_Rows.size() : m_Tiles.size();
+        if (Item >= 0 && Item < (int)Count)
+        {
+            int RomIndex = m_ViewMode == ShellView_Table ? m_Rows[Item].RomIndex : m_Tiles[Item].RomIndex;
+            const CRomList::ROM_INFO * Info = m_RomBrowser.RomInfo(RomIndex);
+            if (Info != nullptr)
+            {
+                SetSearchFocus(false);
+                ToggleFavorite(Info);
+            }
         }
         return;
     }
