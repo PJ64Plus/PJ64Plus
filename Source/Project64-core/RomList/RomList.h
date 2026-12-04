@@ -31,7 +31,7 @@ public:
         char UserNotes[250];
         char Developer[30];
         char ReleaseDate[30];
-        char Genre[15];
+        char Genre[32];
         int32_t Players;
         uint32_t TextColor;
         int32_t SelColor;
