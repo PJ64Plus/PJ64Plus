@@ -1340,6 +1340,13 @@ bool CMainGui::DrawMenuItem(const DRAWITEMSTRUCT * DrawItem)
 
     if (Label[0] == MenuSeparatorMarker)
     {
+        // Ownerdraw items are not erased by the menu window here; without this
+        // fill the separator row keeps the (black) background behind the popup
+        // while the normal items paint the menu surface themselves.
+        HBRUSH Background = CreateSolidBrush(ThemeMenuSurface);
+        FillRect(hdc, &Rect, Background);
+        DeleteObject(Background);
+
         int LineY = (Rect.top + Rect.bottom) / 2;
         HPEN Pen = CreatePen(PS_SOLID, 1, ThemeBorder);
         HPEN OldPen = (HPEN)SelectObject(hdc, Pen);
