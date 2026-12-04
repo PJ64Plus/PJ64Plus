@@ -45,7 +45,7 @@ struct XINPUT_STATE_LEAN
 
 const UINT_PTR XINPUT_TIMER_ID = 1;
 const UINT_PTR HINT_TIMER_ID = 2;
-const UINT HINT_DELAY_MS = 2000;
+const UINT HINT_DELAY_MS = 1000;
 
 const int ShellLogoLeft = 24;
 const int ShellLogoTop = 12;
