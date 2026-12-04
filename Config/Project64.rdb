@@ -65,9 +65,9 @@ Compatible=006600
 Compatible.Sel=006600
 Compatible.Seltext=FFFFFF
 
-Problems=827B00
-Problems.Sel=827B00
-Problems.Seltext=FFFFFF
+Issues=827B00
+Issues.Sel=827B00
+Issues.Seltext=FFFFFF
 
 Unsupported=990000
 Unsupported.Sel=990000
@@ -196,7 +196,7 @@ Status=Compatible
 [B98BA456-5B2B76AF-C:4A]
 Good Name=64 de Hakken!! Tamagotchi - Minna de Tamagotchi World (J)
 Internal Name=ÐÝÅÃÞÀÏºÞ¯ÁÜ°ÙÄÞ
-Status=Problems
+Status=Issues
 32bit=Yes
 Counter Factor=1
 RDRAM Size=4
@@ -541,7 +541,7 @@ RDRAM Size=4
 [E73C7C4F-AF93B838-C:4A]
 Good Name=Baku Bomberman 2 (J)
 Internal Name=BAKUBOMB2
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -872,7 +872,7 @@ RDRAM Size=4
 [237E73B4-D63B6B37-C:45]
 Good Name=Bomberman 64 - The Second Attack! (U)
 Internal Name=BOMBERMAN64U2
-Status=Problems
+Status=Issues
 32bit=Yes
 SMM-Cache=0
 SMM-FUNC=0
@@ -1453,14 +1453,14 @@ Save Type=16kbit Eeprom
 [D1A78A07-52A3DD3E-C:50]
 Good Name=CyberTiger (E)
 Internal Name=CyberTiger
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [E8FC8EA1-9F738391-C:45]
 Good Name=CyberTiger (U)
 Internal Name=CyberTiger
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -1475,7 +1475,7 @@ RDRAM Size=4
 [7ED67CD4-B4415E6D-C:50]
 Good Name=Dark Rift (E)
 Internal Name=DARK RIFT
-Status=Problems
+Status=Issues
 32bit=Yes
 Culling=1
 RDRAM Size=4
@@ -1483,7 +1483,7 @@ RDRAM Size=4
 [A4A52B58-23759841-C:45]
 Good Name=Dark Rift (U)
 Internal Name=DARK RIFT
-Status=Problems
+Status=Issues
 32bit=Yes
 Culling=1
 RDRAM Size=4
@@ -1882,7 +1882,7 @@ Status=Compatible
 [0DED0568-1502515E-C:4A]
 Good Name=Eikou no Saint Andrews (J)
 Internal Name=´²º³É¾ÝÄ±ÝÄÞØ­°½
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -1903,7 +1903,7 @@ RDRAM Size=4
 [02B1538F-C94B88D0-C:45]
 Good Name=Elmo's Number Journey (U)
 Internal Name=Elmo's Number Journe
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -2270,7 +2270,7 @@ RDRAM Size=4
 [4471C13E-CE7F44A9-C:0]
 Good Name=Freak Boy (U) (Alpha) (Unreleased)
 Internal Name=
-Status=Problems
+Status=Issues
 Core Note=Breakpoint error when firing missile with Recompiler
 CPU Type=Interpreter
 Linking=0
@@ -2333,21 +2333,21 @@ Status=Compatible
 [D543BCD6-2BA5E256-C:50]
 Good Name=Gauntlet Legends (E)
 Internal Name=GAUNTLET LEGENDS
-Status=Problems
+Status=Issues
 32bit=Yes
 RSP-Mfc0Count=10
 
 [70B0260E-6716D04C-C:4A]
 Good Name=Gauntlet Legends (J)
 Internal Name=GAUNTLET LEGENDS
-Status=Problems
+Status=Issues
 32bit=Yes
 RSP-Mfc0Count=10
 
 [729B5E32-B728D980-C:45]
 Good Name=Gauntlet Legends (U)
 Internal Name=GAUNTLET LEGENDS
-Status=Problems
+Status=Issues
 32bit=Yes
 Culling=1
 RSP-Mfc0Count=10
@@ -2955,7 +2955,7 @@ RDRAM Size=4
 
 [C99936D1-23D1D65D-C:4A]
 Good Name=Japan Pro Golf Tour 64 (J) [CART HACK]
-Status=Problems
+Status=Issues
 AllowROMWrites=Yes
 Counter Factor=1
 
@@ -3244,7 +3244,7 @@ RDRAM Size=4
 [519EA4E1-EB7584E8-C:4A]
 Good Name=King Hill 64 - Extreme Snowboarding (J)
 Internal Name=KING HILL 64
-Status=Problems
+Status=Issues
 Culling=1
 
 [75BC6AD6-78552BC9-C:4A]
@@ -3275,7 +3275,7 @@ Save Type=16kbit Eeprom
 [4A997C74-E2087F99-C:50]
 Good Name=Knife Edge - Nose Gunner (E)
 Internal Name=KNIFE EDGE
-Status=Problems
+Status=Issues
 32bit=Yes
 Culling=1
 RDRAM Size=4
@@ -3283,7 +3283,7 @@ RDRAM Size=4
 [931AEF3F-EF196B90-C:4A]
 Good Name=Knife Edge - Nose Gunner (J)
 Internal Name=KNIFE EDGE
-Status=Problems
+Status=Issues
 32bit=Yes
 Culling=1
 RDRAM Size=4
@@ -3337,19 +3337,19 @@ Save Type=4kbit Eeprom
 
 [0837F87A-D1436FF8-C:4A]
 Good Name=Kyojin no Doshin 1 (J) [CART HACK]
-Status=Problems
+Status=Issues
 AllowROMWrites=Yes
 Counter Factor=1
 
 [E7BDA0BE-ADA09CAC-C:4A]
 Good Name=Kyojin no Doshin 1 (J) (Kiosk Demo) [CART HACK]
-Status=Problems
+Status=Issues
 AllowROMWrites=Yes
 Counter Factor=1
 
 [8C47CE8B-06019FEF-C:4A]
 Good Name=Kyojin no Doshin - Kaihou Sensen Chibikko Chikko Daishuugou (J) [CART HACK]
-Status=Problems
+Status=Issues
 AllowROMWrites=Yes
 Counter Factor=1
 
@@ -3568,14 +3568,14 @@ RDRAM Size=4
 [CDB998BE-1024A5C8-C:50]
 Good Name=Major League Baseball Featuring Ken Griffey Jr. (E)
 Internal Name=MLB FEATURING K G JR
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [80C1C05C-EA065EF4-C:45]
 Good Name=Major League Baseball Featuring Ken Griffey Jr. (U)
 Internal Name=MLB FEATURING K G JR
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -3587,19 +3587,19 @@ Counter Factor=1
 
 [3A3EB7FB-0DDD515C-C:4A]
 Good Name=Mario Artist - Paint Studio (J) [CART HACK]
-Status=Problems
+Status=Issues
 AllowROMWrites=Yes
 Counter Factor=1
 
 [2D5EFCC5-98CF79D2-C:4A]
 Good Name=Mario Artist - Polygon Studio (J) [CART HACK]
-Status=Problems
+Status=Issues
 AllowROMWrites=Yes
 Counter Factor=1
 
 [4CBC3B56-FDB69B1C-C:4A]
 Good Name=Mario Artist - Talent Studio (J) [CART HACK]
-Status=Problems
+Status=Issues
 AllowROMWrites=Yes
 Counter Factor=1
 
@@ -3688,7 +3688,7 @@ RDRAM Size=4
 [9A9890AC-F0C313DF-C:4A]
 Good Name=Mario no Photopi (J)
 Internal Name=ÏØµÉÌ«ÄËß°
-Status=Problems
+Status=Issues
 32bit=Yes
 HLE GFX=No
 RDRAM Size=4
@@ -3782,21 +3782,21 @@ Save Type=FlashRam
 [839F3AD5-406D15FA-C:50]
 Good Name=Mario Tennis (E)
 Internal Name=MarioTennis
-Status=Problems
+Status=Issues
 Culling=1
 Save Type=16kbit Eeprom
 
 [5001CF4F-F30CB3BD-C:45]
 Good Name=Mario Tennis (U)
 Internal Name=MarioTennis
-Status=Problems
+Status=Issues
 Culling=1
 Save Type=16kbit Eeprom
 
 [3A6C42B5-1ACADA1B-C:4A]
 Good Name=Mario Tennis 64 (J)
 Internal Name=MarioTennis64
-Status=Problems
+Status=Issues
 Save Type=16kbit Eeprom
 
 [27C985A8-ED7CE5C6-C:0]
@@ -3865,14 +3865,14 @@ Culling=1
 [E4B35E4C-1AC45CC9-C:45]
 Good Name=Midway's Greatest Arcade Hits Volume 1 (U)
 Internal Name=MGAH VOL1
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [09D53E16-3AB268B9-C:45]
 Good Name=Mike Piazza's Strike Zone (U)
 Internal Name=PIAZZA STRIKEZONE
-Status=Problems
+Status=Issues
 32bit=Yes
 Culling=1
 RDRAM Size=4
@@ -4102,7 +4102,7 @@ RDRAM Size=4
 [1938525C-586E9656-C:45]
 Good Name=Ms. Pac-Man Maze Madness (U)
 Internal Name=MS. PAC-MAN MM
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -4159,7 +4159,7 @@ Status=Compatible
 [DF331A18-5FD4E044-C:45]
 Good Name=NASCAR 2000 (U)
 Internal Name=NASCAR 2000
-Status=Problems
+Status=Issues
 Clear Frame=2
 Counter Factor=1
 Culling=1
@@ -4167,7 +4167,7 @@ Culling=1
 [AE4992C9-9253B253-C:50]
 Good Name=NASCAR 99 (E) (M3)
 Internal Name=NASCAR 99
-Status=Problems
+Status=Issues
 Clear Frame=2
 Counter Factor=1
 
@@ -4190,14 +4190,14 @@ Save Type=FlashRam
 [C788DCAE-BD03000A-C:50]
 Good Name=NBA Hangtime (E)
 Internal Name=NBA HANGTIME
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [4E69B487-FE18E290-C:45]
 Good Name=NBA Hangtime (U)
 Internal Name=NBA HANGTIME
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -4314,7 +4314,7 @@ RDRAM Size=4
 [3FFE80F4-A7C15F7E-C:45]
 Good Name=NBA Showtime - NBA on NBC (U)
 Internal Name=NBA SHOWTIME
-Status=Problems
+Status=Issues
 32bit=Yes
 Audio Signal=Yes
 Counter Factor=1
@@ -4475,7 +4475,7 @@ ViRefresh=2200
 [CD3C3CDF-317793FA-C:4A]
 Good Name=Nintama Rantarou 64 Game Gallery (J)
 Internal Name=NINTAMAGAMEGALLERY64
-Status=Problems
+Status=Issues
 32bit=Yes
 Counter Factor=1
 RDRAM Size=4
@@ -4543,14 +4543,14 @@ RDRAM Size=4
 [812289D0-C2E53296-C:50]
 Good Name=Off Road Challenge (E)
 Internal Name=OFFROAD
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [319093EC-0FC209EF-C:45]
 Good Name=Off Road Challenge (U)
 Internal Name=OFFROAD
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -4768,7 +4768,7 @@ RDRAM Size=4
 [B54CE881-BCCB6126-C:45]
 Good Name=PGA European Tour (U)
 Internal Name=PGA European Tour
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -4853,7 +4853,7 @@ RDRAM Size=4
 [7BB18D40-83138559-C:55]
 Good Name=Pokemon Snap (A)
 Internal Name=POKEMON SNAP
-Status=Problems
+Status=Issues
 32bit=Yes
 Counter Factor=1
 RDRAM Size=4
@@ -4861,7 +4861,7 @@ RDRAM Size=4
 [4FF5976F-ACF559D8-C:50]
 Good Name=Pokemon Snap (E)
 Internal Name=POKEMON SNAP
-Status=Problems
+Status=Issues
 32bit=Yes
 Counter Factor=1
 RDRAM Size=4
@@ -4869,7 +4869,7 @@ RDRAM Size=4
 [BA6C293A-9FAFA338-C:46]
 Good Name=Pokemon Snap (F)
 Internal Name=POKEMON SNAP
-Status=Problems
+Status=Issues
 32bit=Yes
 Counter Factor=1
 RDRAM Size=4
@@ -4877,7 +4877,7 @@ RDRAM Size=4
 [5753720D-2A8A884D-C:44]
 Good Name=Pokemon Snap (G)
 Internal Name=POKEMON SNAP
-Status=Problems
+Status=Issues
 32bit=Yes
 Counter Factor=1
 RDRAM Size=4
@@ -4885,7 +4885,7 @@ RDRAM Size=4
 [C0C85046-61051B05-C:49]
 Good Name=Pokemon Snap (I)
 Internal Name=POKEMON SNAP
-Status=Problems
+Status=Issues
 32bit=Yes
 Counter Factor=1
 RDRAM Size=4
@@ -4893,7 +4893,7 @@ RDRAM Size=4
 [EC0F690D-32A7438C-C:4A]
 Good Name=Pokemon Snap (J) (V1.0)
 Internal Name=POKEMON SNAP
-Status=Problems
+Status=Issues
 32bit=Yes
 Counter Factor=1
 RDRAM Size=4
@@ -4901,7 +4901,7 @@ RDRAM Size=4
 [E0044E9E-CD659D0D-C:4A]
 Good Name=Pokemon Snap (J) (V1.1)
 Internal Name=POKEMON SNAP
-Status=Problems
+Status=Issues
 32bit=Yes
 Counter Factor=1
 RDRAM Size=4
@@ -4909,7 +4909,7 @@ RDRAM Size=4
 [817D286A-EF417416-C:53]
 Good Name=Pokemon Snap (S)
 Internal Name=POKEMON SNAP
-Status=Problems
+Status=Issues
 32bit=Yes
 Counter Factor=1
 RDRAM Size=4
@@ -4917,7 +4917,7 @@ RDRAM Size=4
 [CA12B547-71FA4EE4-C:45]
 Good Name=Pokemon Snap (U)
 Internal Name=POKEMON SNAP
-Status=Problems
+Status=Issues
 32bit=Yes
 Counter Factor=1
 RDRAM Size=4
@@ -4925,7 +4925,7 @@ RDRAM Size=4
 [39119872-07722E9F-C:45]
 Good Name=Pokemon Snap Station (U)
 Internal Name=POKEMON SNAP
-Status=Problems
+Status=Issues
 32bit=Yes
 Counter Factor=1
 RDRAM Size=4
@@ -5327,7 +5327,7 @@ RDRAM Size=4
 [20FD0BF1-F5CF1D87-C:50]
 Good Name=Rat Attack (E) (M6)
 Internal Name=RAT ATTACK
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 SMM-FUNC=0
@@ -5336,7 +5336,7 @@ Use TLB=No
 [0304C48E-AC4001B8-C:45]
 Good Name=Rat Attack (U) (M6)
 Internal Name=RAT ATTACK
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 SMM-FUNC=0
@@ -5750,7 +5750,7 @@ Status=Compatible
 
 [909535F8-118FEF8F-C:4A]
 Good Name=Sim City 64 (J) [CART HACK]
-Status=Problems
+Status=Issues
 AllowROMWrites=Yes
 Counter Factor=1
 HLE GFX=No
@@ -5858,13 +5858,13 @@ AudioResetOnLoad=Yes
 [C00CA948-8E60D34B-C:50]
 Good Name=South Park - Chef's Luv Shack (E)
 Internal Name=South Park Chef's Lu
-Status=Problems
+Status=Issues
 32bit=Yes
 
 [C00CA948-8E60D34B-C:45]
 Good Name=South Park - Chef's Luv Shack (U)
 Internal Name=South Park: Chef's L
-Status=Problems
+Status=Issues
 32bit=Yes
 
 [4F8AFC3A-F7912DF2-C:50]
@@ -5885,7 +5885,7 @@ RDRAM Size=4
 [37463412-EAC5388D-C:4A]
 Good Name=Space Dynamites (J)
 Internal Name=SPACE DYNAMITES
-Status=Problems
+Status=Issues
 32bit=Yes
 Culling=1
 
@@ -6064,7 +6064,7 @@ Clear Frame=1
 [827E4890-958468DC-C:4A]
 Good Name=Star Wars - Shutsugeki! Rogue Chuutai (J)
 Internal Name=rogue squadron
-Status=Problems
+Status=Issues
 RSP-JumpTableSize=3584
 
 [FE24AC63-1B41AA17-C:4A]
@@ -6177,7 +6177,7 @@ RDRAM Size=4
 [9510D8D7-35100DD2-C:45]
 Good Name=Stunt Racer 64 (U)
 Internal Name=Stunt Racer 64
-Status=Problems
+Status=Issues
 AudioResetOnLoad=Yes
 HLE GFX=No
 RSP-Mfc0Count=10
@@ -6185,21 +6185,21 @@ RSP-Mfc0Count=10
 [F4646B69-C5751095-C:4A]
 Good Name=Super B-Daman - Battle Phoenix 64 (J)
 Internal Name=BattlePhoenix64
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [F3F2F385-6E490C7F-C:4A]
 Good Name=Super Bowling (J)
 Internal Name=SUPER BOWLING
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [AA1D215A-91CBBE9A-C:45]
 Good Name=Super Bowling 64 (U)
 Internal Name=SUPER BOWLING
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -6246,7 +6246,7 @@ RDRAM Size=4
 [1649D810-F73AD6D2-C:4A]
 Good Name=Super Robot Taisen 64 (J)
 Internal Name=½°Êß°ÛÎÞ¯ÄÀ²¾Ý64
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -6778,25 +6778,25 @@ RDRAM Size=4
 [5F3F49C6-0DC714B0-C:50]
 Good Name=Top Gear Hyper Bike (E)
 Internal Name=Top Gear Hyper Bike
-Status=Problems
+Status=Issues
 32bit=Yes
 
 [845B0269-57DE9502-C:4A]
 Good Name=Top Gear Hyper Bike (J)
 Internal Name=Top Gear Hyper Bike
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [8ECC02F0-7F8BDE81-C:45]
 Good Name=Top Gear Hyper Bike (U)
 Internal Name=Top Gear Hyper Bike
-Status=Problems
+Status=Issues
 32bit=Yes
 
 [75FBDE20-A3189B31-C:0]
 Good Name=Top Gear Hyper Bike (Beta)
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -6827,19 +6827,19 @@ Direct3D8-Direct3DPipe=1
 [7F43E701-536328D1-C:50]
 Good Name=Top Gear Rally (E)
 Internal Name=TOP GEAR RALLY
-Status=Problems
+Status=Issues
 RDRAM Size=4
 
 [0E596247-753D4B8B-C:4A]
 Good Name=Top Gear Rally (J)
 Internal Name=TOP GEAR RALLY
-Status=Problems
+Status=Issues
 RDRAM Size=4
 
 [62269B3D-FE11B1E8-C:45]
 Good Name=Top Gear Rally (U)
 Internal Name=TOP GEAR RALLY
-Status=Problems
+Status=Issues
 RDRAM Size=4
 
 [BEBAB677-51B0B5E4-C:50]
@@ -7125,13 +7125,13 @@ RDRAM Size=4
 [E688A5B8-B14B3F18-C:50]
 Good Name=Twisted Edge Extreme Snowboarding (E)
 Internal Name=TWISTED EDGE
-Status=Problems
+Status=Issues
 Culling=1
 
 [BBC99D32-117DAA80-C:45]
 Good Name=Twisted Edge Extreme Snowboarding (U)
 Internal Name=TWISTED EDGE
-Status=Problems
+Status=Issues
 Culling=1
 
 //================  U  ================
@@ -7171,7 +7171,7 @@ RDRAM Size=4
 [151F79F4-8EEDC8E5-C:50]
 Good Name=Vigilante 8 (E)
 Internal Name=VIGILANTE 8
-Status=Problems
+Status=Issues
 32bit=Yes
 Counter Factor=1
 Linking=Off
@@ -7179,7 +7179,7 @@ Linking=Off
 [E2BC82A2-591CD694-C:46]
 Good Name=Vigilante 8 (F)
 Internal Name=VIGILANTE 8
-Status=Problems
+Status=Issues
 32bit=Yes
 Counter Factor=1
 Linking=Off
@@ -7187,7 +7187,7 @@ Linking=Off
 [6EDA5178-D396FEC1-C:44]
 Good Name=Vigilante 8 (G)
 Internal Name=VIGILANTE 8
-Status=Problems
+Status=Issues
 32bit=Yes
 Counter Factor=1
 Linking=Off
@@ -7195,7 +7195,7 @@ Linking=Off
 [EA71056A-E4214847-C:45]
 Good Name=Vigilante 8 (U)
 Internal Name=VIGILANTE 8
-Status=Problems
+Status=Issues
 32bit=Yes
 Counter Factor=1
 Culling=1
@@ -7204,7 +7204,7 @@ Linking=Off
 [DD10BC7E-F900B351-C:50]
 Good Name=Vigilante 8 - 2nd Offence (E)
 Internal Name=V8: SECOND OFFENSE
-Status=Problems
+Status=Issues
 32bit=Yes
 Counter Factor=1
 Linking=Off
@@ -7212,7 +7212,7 @@ Linking=Off
 [F5C5866D-052713D9-C:45]
 Good Name=Vigilante 8 - 2nd Offense (U)
 Internal Name=V8: SECOND OFFENSE
-Status=Problems
+Status=Issues
 32bit=Yes
 Counter Factor=1
 Linking=Off
@@ -7263,7 +7263,7 @@ RDRAM Size=4
 [045C08C4-4AFD798B-C:4A]
 Good Name=Virtual Pro Wrestling 64 (J)
 Internal Name=ÊÞ°Á¬Ù ÌßÛÚ½ØÝ¸Þ 64
-Status=Problems
+Status=Issues
 32bit=Yes
 Clear Frame=1
 RDRAM Size=4
@@ -7596,7 +7596,7 @@ Reg Cache=No
 [AC062778-DFADFCB8-C:50]
 Good Name=World Driver Championship (E) (M5)
 Internal Name=WORLD DRIVER CHAMP
-Status=Problems
+Status=Issues
 AudioResetOnLoad=Yes
 HLE GFX=No
 RDRAM Size=4
@@ -7605,7 +7605,7 @@ RSP-Mfc0Count=10
 [308DFEC8-CE2EB5F6-C:45]
 Good Name=World Driver Championship (U)
 Internal Name=WORLD DRIVER CHAMP
-Status=Problems
+Status=Issues
 AudioResetOnLoad=Yes
 HLE GFX=No
 RDRAM Size=4
@@ -7907,12 +7907,12 @@ Fixed Audio=0
 
 [2E91FFC8-D16E0037-C:4A]
 Good Name=Mario Artist Polygon Studio (J)
-Status=Problems
+Status=Issues
 Fixed Audio=0
 
 [7BD92DC6-8426D239-C:4A]
 Good Name=Sim City 64 (J)
-Status=Problems
+Status=Issues
 Linking=Off
 
 [905063EB-6FAF9C14-C:4A]
@@ -8014,14 +8014,14 @@ RDRAM Size=4
 [B0667DED-BB39A4B8-C:0]
 Good Name=Absolute Crap Intro 1 by Kid Stardust (PD)
 Internal Name=®
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [2E7E893C-4E68B642-C:0]
 Good Name=Absolute Crap Intro 2 by Lem (PD)
 Internal Name=Ð*E
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8070,21 +8070,21 @@ RDRAM Size=4
 [713FDDD3-72D6A0EF-C:20]
 Good Name=Bike Race '98 V1.0 by NAN (PD)
 Internal Name=Bike Race by NaN
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [F4B64159-46FC16CF-C:20]
 Good Name=Bike Race '98 V1.2 by NAN (PD)
 Internal Name=Bike Race V1.2 NaN
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [C2B35C2F-5CD995A2-C:0]
 Good Name=Birthday Demo for Steve by Nep (PD)
 Internal Name=happy b-day Steve
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8107,14 +8107,14 @@ Use TLB=No
 [EDA1A0C7-58EE0464-C:0]
 Good Name=Chaos 89 Demo (PD)
 Internal Name=Ð*E
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [B484EB31-D44B1928-C:0]
 Good Name=Christmas Flame Demo (PD)
 Internal Name=Flame Demo 12/25/01
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8155,14 +8155,14 @@ RDRAM Size=4
 [5B9D65DF-A18AB4AE-C:0]
 Good Name=CZN Module Player (PD)
 Internal Name=CZN module player
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [887C368D-D1663AA2-C:0]
 Good Name=Display List Ate My Mind Demo by Kid Stardust (PD)
 Internal Name=DL Ate My Mind - TSF
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8176,21 +8176,21 @@ RDRAM Size=4
 [B323E37C-BBC35EC4-C:0]
 Good Name=DKONG Demo (PD)
 Internal Name=DONKEY KONG (DEMO)
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [1194FFD2-808C6FB1-C:45]
 Good Name=DS1 Manager 1.0 by RBubba (PD)
 Internal Name=DS1 Manager V1.0
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [D7484C2A-56CFF26D-C:45]
 Good Name=DS1 Manager 1.1 by RBubba (PD)
 Internal Name=®
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8225,14 +8225,14 @@ RDRAM Size=4
 [93A94333-5A613C39-C:0]
 Good Name=Eurasia Intro by Ste (PD)
 Internal Name=Ste-Eurasia
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [D49DFF90-8DB53A8C-C:0]
 Good Name=Evek - V64jr Save Manager by WT_Riker (PD)
 Internal Name=OBS-Evek
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8246,7 +8246,7 @@ RDRAM Size=4
 [8E248649-2E1CDE52-C:0]
 Good Name=Fire_Demo_by_Lac_(PD)
 Internal Name=Fire Demo by Lac (PD)
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8274,14 +8274,14 @@ RDRAM Size=4
 [30E6FE79-3EEA5386-C:0]
 Good Name=Fractal Zoomer Demo by RedboX (PD)
 Internal Name=Test Program
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [714001E3-2EB04B67-C:0]
 Good Name=Freekworld BBS Intro by Rene (PD)
 Internal Name=h¼
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8302,7 +8302,7 @@ RDRAM Size=4
 [E8E5B179-44AA30E8-C:45]
 Good Name=Frogger 2 (U) (Unreleased Alpha)
 Internal Name=Frogger2
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8340,14 +8340,14 @@ RDRAM Size=4
 [2F67DC59-74AAD9F1-C:0]
 Good Name=Ghemor - CD64 Xfer & Save Util (CommsLink) by CrowTRobo (PD)
 Internal Name=Ghemor CL - OBSIDIAN
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [0D99E899-43E0FCD1-C:0]
 Good Name=Ghemor - CD64 Xfer & Save Util (Parallel) by CrowTRobo (PD)
 Internal Name=Ghemor PP - OBSIDIAN
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8367,7 +8367,7 @@ RDRAM Size=4
 [775AFA9C-0EB52EF6-C:45]
 Good Name=HardCoded by Iceage
 Internal Name=HardCoded by Iceage
-Status=Problems
+Status=Issues
 32bit=Yes
 Counter Factor=1
 RDRAM Size=4
@@ -8382,14 +8382,14 @@ RDRAM Size=4
 [4072572D-A23DB72C-C:45]
 Good Name=HiRes CFB Demo (PD)
 Internal Name=h¼
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [BD1263E5-388C9BE7-C:45]
 Good Name=HSD Quick Intro (PD)
 Internal Name=HSD Quick Intro
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8403,21 +8403,21 @@ RDRAM Size=4
 [A957851C-535A5667-C:0]
 Good Name=JPEG Slideshow Viewer by Garth Elgar (PD)
 Internal Name=Jpeg Viewer
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [64709212-699BCF3B-C:0]
 Good Name=Kid Stardust Intro with Sound by Kid Stardust (PD)
 Internal Name=(E
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [8E97A4A6-D1F31B33-C:0]
 Good Name=LaC MOD Player - The Temple Gates (PD)
 Internal Name=toms fucking demo
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8431,14 +8431,14 @@ RDRAM Size=4
 [7D292963-D5277C1F-C:45]
 Good Name=Light Force First N64 Demo by Fractal (PD)
 Internal Name=LFC Intro
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [8A8E474B-6458BF2B-C:0]
 Good Name=Liner V1.00 by Colin Phillipps of Memir (PD)
 Internal Name=h¼
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8459,14 +8459,14 @@ RDRAM Size=4
 [A47D4AD4-F5B0C6CB-C:45]
 Good Name=Manic Miner - Hidden Levels by RedboX (PD)
 Internal Name=Manic Miner 64
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [A47D4AD4-8BFA81F9-C:45]
 Good Name=Manic Miner by RedboX (PD)
 Internal Name=Manic Miner 64
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8522,14 +8522,14 @@ RDRAM Size=4
 [21548CA9-9059F32C-C:0]
 Good Name=Mini Racers (Unreleased)
 Internal Name=Mini Racers
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [9E6581AB-57CC8CED-C:0]
 Good Name=MMR by Count0 (PD)
 Internal Name=MMR By Count0
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8543,7 +8543,7 @@ RDRAM Size=4
 [947A4B47-90BFECA6-C:0]
 Good Name=Mortal Kombat SRAM Loader (PD)
 Internal Name=Mario Kart SRAM
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8564,14 +8564,14 @@ RDRAM Size=4
 [6D2C07F1-C884F0D0-C:0]
 Good Name=N64 Scene Gallery by CALi (PD)
 Internal Name=The N64 Scene
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [71255651-C6AE0EA6-C:0]
 Good Name=N64 Stars Demo (PD)
 Internal Name=N64 Stars Demo (PD)
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8591,35 +8591,35 @@ RDRAM Size=4
 [AB9F8D97-95EAA766-C:0]
 Good Name=NBC-LFC Kings of Porn Vol 01 (PD)
 Internal Name=Kings of Porn Vol 01
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [DD95F49D-2A9B8893-C:0]
 Good Name=NBC-LFC Kings of Porn Vol 01 [a1} (PD)
 Internal Name=The Kings of Porn
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [011F98B2-1E1C8263-C:0]
 Good Name=NBCG Special Edition (PD)
 Internal Name=NBCG Special Edition
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [61A5FCEE-B59FD8D3-C:0]
 Good Name=NBCG's Kings of Porn Demo (PD)
 Internal Name=The Kings Of Porn
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [15AA9AF2-FF33D333-C:0]
 Good Name=NBCG's Tag Gallery 01 by CALi (PD)
 Internal Name=NBCG TAG Gallery 01
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8644,7 +8644,7 @@ RDRAM Size=4
 [60E528A6-9500D4D3-C:0]
 Good Name=Nintendo Family by CALi (PD)
 Internal Name=The Nintendo Family
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8686,28 +8686,28 @@ RDRAM Size=4
 [26AD85C5-F908A36B-C:0]
 Good Name=Pamela Demo (padded) (PD)
 Internal Name=Pamela Demo Nr.1
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [7D1727F1-6C6B83EB-C:0]
 Good Name=Pause Demo by RedboX (PD)
 Internal Name=Test Program
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [9118F1B8-987DAC8C-C:0]
 Good Name=PC-Engine 64 Emulator (POM '99) (PD)
 Internal Name=PC-Engine 64
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [D072CFE7-CE134788-C:0]
 Good Name=Pip's Pong by Mr. Pips (PD)
 Internal Name=Pip's Pong by Mr. Pips (PD).v64
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8812,7 +8812,7 @@ RDRAM Size=4
 [45627CED-28005F9C-C:0]
 Good Name=Pipendo by Mr. Pips (PD)
 Internal Name=h¼
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8825,7 +8825,7 @@ RDRAM Size=4
 [E9F52336-6BEFAA5F-C:45]
 Good Name=Plasma Demo (PD)
 Internal Name=h¼
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8880,14 +8880,14 @@ RDRAM Size=4
 [DAA76993-D8ACF77C-C:0]
 Good Name=Pong by Oman (PD)
 Internal Name=h¼
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [C252F9B1-AD70338C-C:0]
 Good Name=Pong V0.01 by Omsk (PD)
 Internal Name=omsk - pong v0.01
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8922,14 +8922,14 @@ RDRAM Size=4
 [6FA4B821-29561690-C:0]
 Good Name=Rotating Demo USA by Rene (PD) [a1]
 Internal Name=h¼
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [79E318E1-86861726-C:0]
 Good Name=RPA Site Intro by Lem (PD)
 Internal Name=h¼
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8943,7 +8943,7 @@ RDRAM Size=4
 [9D9C362D-5BE66B08-C:0]
 Good Name=Shag'a'Delic Demo by Steve and NEP (PD)
 Internal Name=Shag-a-delic/CAMELOT
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8957,14 +8957,14 @@ RDRAM Size=4
 [18531B7D-074AF73E-C:0]
 Good Name=Simon for N64 V0.1a by Jean-Luc Picard (POM '99) (PD)
 Internal Name=h¼
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [C603175E-ACADF5EC-C:45]
 Good Name=Sinus (PD)
 Internal Name=h¼
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -8978,7 +8978,7 @@ RDRAM Size=4
 [5BBE6E34-088B6D0E-C:0]
 Good Name=SLiDeS (PD)
 Internal Name=LaMeRS PiC PRoGGie
-Status=Problems
+Status=Issues
 32bit=Yes
 Culling=1
 Emulate Clear=1
@@ -8994,14 +8994,14 @@ RDRAM Size=4
 [9303DD17-0813B398-C:0]
 Good Name=Soncrap Golden Eye Intro (PD) aka Rad's Bird
 Internal Name=Test Program
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [AAA66229-98CA5CAA-C:0]
 Good Name=Soncrap Intro by RedboX (PD) aka Rad's Bird
 Internal Name=SonCrap Intro
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -9015,7 +9015,7 @@ Counter Factor=1
 [8F5179C4-803526DC-C:0]
 Good Name=Spice Girls Rotator Demo by RedboX (PD) [a1]
 Internal Name=Space Rotator
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -9042,42 +9042,42 @@ RDRAM Size=4
 [029CAE05-2B8F9DF1-C:0]
 Good Name=SRAM Manager V1.0 Beta (32Mbit) (PD)
 Internal Name=SRAM BACKUP
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [4DEC9986-A8904450-C:0]
 Good Name=SRAM Manager V1.0 PAL Beta (PD)
 Internal Name=SRAM Manager
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [52BA5D2A-9BE3AB78-C:0]
 Good Name=SRAM to DS1 Tool by WT_Riker (PD)
 Internal Name=OBSIDIAN - SRAM2DS1
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [98A2BB11-EE4D4A86-C:0]
 Good Name=SRAM Upload Tool (PD)
 Internal Name=SRAM Upload Tool
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [3C524346-E4ABE776-C:0]
 Good Name=SRAM Upload Tool + Star Fox 64 SRAM (PD)
 Internal Name=STARFOX SRAM
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [EC9BECFF-CAB83632-C:0]
 Good Name=SRAM Uploader-Editor by BlackBag (PD)
 Internal Name=h¼
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -9097,7 +9097,7 @@ RDRAM Size=4
 [1AD61BB9-F1E2BE1A-C:45]
 Good Name=Super Fighter Demo (PD)
 Internal Name=Super Fighter Demo
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -9171,7 +9171,7 @@ RDRAM Size=4
 [2DD07E20-24D40CD6-C:0]
 Good Name=TRSI Intro by Ayatollah (POM '99) (PD)
 Internal Name=Live suxx!
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -9192,21 +9192,21 @@ RDRAM Size=4
 [4E7DE4EF-0DEC3712-C:0]
 Good Name=UltraMSX2 V1.0 (PD)
 Internal Name=ultraMSX2
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [504ABA0A-269AA7F4-C:0]
 Good Name=UltraMSX2 V1.0 (ROMS Inserted) (PD)
 Internal Name=ultraMSX2
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [F291B959-A24CBCAF-C:0]
 Good Name=UltraSMS V1.0 (PD)
 Internal Name=ultraSMS
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -9225,28 +9225,28 @@ Status=Compatible
 [5F44492A-18552A0A-C:0]
 Good Name=Unix SRAM-Upload Utility 1.0 by Madman (PD)
 Internal Name=h¼
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [3B8E7E01-6AE876A8-C:0]
 Good Name=UPload SRAM V1 by LaC (PD)
 Internal Name=p&E
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [760EF304-AD6D6A7C-C:45]
 Good Name=V64Jr 512M Backup Program by HKPhooey (PD)
 Internal Name=h¼
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [4BD245D4-4202B322-C:0]
 Good Name=V64Jr Backup Tool by WT_Riker (PD)
 Internal Name=OBSIDIAN - JR Backup
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -9267,7 +9267,7 @@ RDRAM Size=4
 [34B493C9-07654185-C:0]
 Good Name=View N64 Test Program (PD)
 Internal Name= R3 VIEWER
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -9302,7 +9302,7 @@ RDRAM Size=4
 [0E4B8C92-7F47A9B8-C:0]
 Good Name=VNES64 Emulator V0.12 by Jean-Luc Picard (PD)
 Internal Name=JL_Picard vNES64 .12
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -9335,14 +9335,14 @@ RDRAM Size=4
 [1EDA4DE0-22BF698D-C:0]
 Good Name=XtraLife Dextrose Demo by RedboX (PD)
 Internal Name=Test Program
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
 [83F9F2CB-E7BC4744-C:0]
 Good Name=Y2K Demo by WT_Riker (PD)
 Internal Name=OBS-Y2KD
-Status=Problems
+Status=Issues
 32bit=Yes
 RDRAM Size=4
 
@@ -9400,7 +9400,7 @@ RDRAM Size=4
 [D55891EB-2BEFD9C8-C:0]
 Good Name=MGC 2011 Demo (PD)
 Internal Name=shut up and code
-Status=Problems
+Status=Issues
 32bit=Yes
 CPU Type=Interpreter
 
