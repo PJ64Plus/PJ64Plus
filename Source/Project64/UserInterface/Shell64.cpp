@@ -1925,14 +1925,6 @@ std::wstring CShell64::MetaLine(const CRomList::ROM_INFO * Info) const
         }
         Meta += stdstr_f("%dP", Info->Players);
     }
-    if (Info->CartID[0] != 0)
-    {
-        if (!Meta.empty())
-        {
-            Meta += "  -  ";
-        }
-        Meta += Info->CartID;
-    }
     if (Info->Status[0] != 0 && strcmp(Info->Status, "Unknown") != 0)
     {
         if (!Meta.empty())
