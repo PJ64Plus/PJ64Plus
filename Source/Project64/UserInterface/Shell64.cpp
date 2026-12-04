@@ -1098,7 +1098,7 @@ UINT CompatibilityIcon(const char * Status)
     {
         return IDI_CompatOk;
     }
-    if (Key.compare(0, 6, "issues") == 0)
+    if (Key.compare(0, 7, "problem") == 0 || Key.compare(0, 6, "issues") == 0)
     {
         return IDI_CompatIssue;
     }
