@@ -2562,15 +2562,17 @@ void CShell64::DrawTiles(HDC hdc, const RECT & rc)
         RECT SubRect = TitleRect;
         SubRect.top = TitleRect.bottom + Scaled(2, Scale);
         SubRect.bottom = Tile.Rect.bottom - Scaled(8, Scale);
+        SelectObject(hdc, m_SmallFont);
         int RegionId = RomRegion(Info);
         if (RegionIconResource(RegionId) != 0)
         {
             int FlagSize = Scaled(16, Scale);
-            int FlagTop = SubRect.top + (SubRect.bottom - SubRect.top - FlagSize) / 2;
+            TEXTMETRICW Metrics = {0};
+            GetTextMetricsW(hdc, &Metrics);
+            int FlagTop = SubRect.top + (Metrics.tmHeight - FlagSize) / 2;
             DrawRegionIcon(hdc, SubRect.left, FlagTop, FlagSize, RegionId);
             SubRect.left += FlagSize + Scaled(6, Scale);
         }
-        SelectObject(hdc, m_SmallFont);
         SetTextColor(hdc, ShellColor_Muted());
         DrawTextW(hdc, Tile.Subtitle.c_str(), (int)Tile.Subtitle.length(), &SubRect,
                   DT_LEFT | DT_SINGLELINE | DT_NOPREFIX | DT_WORD_ELLIPSIS);
