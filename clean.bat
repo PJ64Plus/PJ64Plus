@@ -18,15 +18,15 @@ if not errorlevel 1 (
 
 set "FAILED=0"
 
-echo [1/4] Removing MSBuild intermediate folders...
+echo [1/6] Removing MSBuild intermediate folders...
 call :RemoveDir "%ROOT%\build"
 call :RemoveDir "%ROOT%\.vs"
 call :RemoveDir "%ROOT%\ipch"
 
-echo [2/4] Removing package staging folders...
+echo [2/6] Removing package staging folders...
 call :RemoveDir "%ROOT%\Package"
 
-echo [3/4] Removing build products from runtime folders...
+echo [3/6] Removing build products from runtime folders...
 for %%P in ("Release" "Debug" "Release64" "Debug64") do (
     set "OUT=%ROOT%\bin\%%~P"
     if exist "!OUT!" (
@@ -48,7 +48,49 @@ for %%P in ("Release" "Debug" "Release64" "Debug64") do (
     )
 )
 
-echo [4/4] Removing stray compiler leftovers under Source...
+echo [4/6] Removing freshly built plugins...
+rem Alleen de plugins die tijdens de build opnieuw worden gegenereerd.
+rem De gecommitte pre-built plugins (Jabo_Dsound.dll, Jabo_Direct3D8.dll)
+rem blijven staan.
+for %%F in (
+    "Project64-Audio.dll" "Project64-Audio_d.dll"
+    "Project64-Video.dll" "Project64-Video_d.dll"
+    "PJ64_NRage.dll" "PJ64_NRage_d.dll"
+    "Project64-Input.dll" "Project64-Input_d.dll"
+    "AndroidInput.dll" "AndroidInput_d.dll"
+    "RSP 1.7.dll" "RSP_d 1.7.dll"
+    "RSP-HLE.dll" "RSP-HLE_d.dll"
+) do (
+    call :RemoveFile "%ROOT%\Plugin\Audio\%%~F"
+    call :RemoveFile "%ROOT%\Plugin\GFX\%%~F"
+    call :RemoveFile "%ROOT%\Plugin\Input\%%~F"
+    call :RemoveFile "%ROOT%\Plugin\RSP\%%~F"
+    call :RemoveFile "%ROOT%\Plugin64\Audio\%%~F"
+    call :RemoveFile "%ROOT%\Plugin64\GFX\%%~F"
+    call :RemoveFile "%ROOT%\Plugin64\Input\%%~F"
+    call :RemoveFile "%ROOT%\Plugin64\RSP\%%~F"
+)
+rem GLideN64 (dll + ini + shaders) is volledig build-output.
+call :RemoveDir "%ROOT%\Plugin\GFX\GLideN64"
+call :RemoveDir "%ROOT%\Plugin64\GFX\GLideN64"
+rem lib/map/pdb horen bij de net gebouwde plugins.
+for %%D in (Audio GFX Input RSP) do (
+    call :RemoveDir "%ROOT%\Plugin\%%D\lib"
+    call :RemoveDir "%ROOT%\Plugin\%%D\map"
+    call :RemoveDir "%ROOT%\Plugin\%%D\pdb"
+    call :RemoveDir "%ROOT%\Plugin64\%%D\lib"
+    call :RemoveDir "%ROOT%\Plugin64\%%D\map"
+    call :RemoveDir "%ROOT%\Plugin64\%%D\pdb"
+)
+
+echo [5/6] Removing runtime caches...
+call :RemoveGlob "%ROOT%\Config\Covers.title.cache*"
+call :RemoveGlob "%ROOT%\Config\Covers.box.cache*"
+call :RemoveGlob "%ROOT%\Config\Covers.cache*"
+call :RemoveGlob "%ROOT%\Config\Project64.cache*"
+call :RemoveGlob "%ROOT%\Config\Project64.zcache*"
+
+echo [6/6] Removing stray compiler leftovers under Source...
 for %%E in (obj pch tlog lastbuildstate iobj ipdb res exp idb ilk) do (
     for /r "%ROOT%\Source" %%F in (*.%%E) do (
         del /F /Q "%%F" >nul 2>&1
@@ -69,7 +111,7 @@ if "!FAILED!"=="1" (
     endlocal & exit /B 1
 )
 
-echo CLEAN OK. User configuration, covers and runtime plugins were left alone.
+echo CLEAN OK. Source, Config, Lang en de gecommitte pre-built plugins zijn intact.
 endlocal & exit /B 0
 
 :RemoveDir
