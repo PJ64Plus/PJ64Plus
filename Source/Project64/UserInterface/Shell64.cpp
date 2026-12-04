@@ -987,6 +987,83 @@ std::string RegionNameText(int Region)
     }
 }
 
+// Map the ROM database's detailed genres onto a small set of display categories.
+std::string GenreCategory(const char * Genre)
+{
+    if (Genre == nullptr || Genre[0] == 0)
+    {
+        return std::string();
+    }
+
+    std::string Key = LowerAscii(Genre);
+    if (Key == "??" || Key == "unknown")
+    {
+        return std::string();
+    }
+
+    struct GENRE_CATEGORY
+    {
+        const char * Key;
+        const char * Category;
+    };
+    static const GENRE_CATEGORY Categories[] = {
+        {"action", "Action"},
+        {"action-general", "Action"},
+        {"battle", "Action"},
+        {"flight-action", "Action"},
+        {"action-adventure", "Adventure"},
+        {"adventure", "Adventure"},
+        {"board", "Board Game"},
+        {"board game", "Board Game"},
+        {"compilation", "Compilation"},
+        {"fight-action", "Fighting"},
+        {"fighting", "Fighting"},
+        {"fighthing", "Fighting"},
+        {"figthing", "Fighting"},
+        {"wrestling", "Sports"},
+        {"flight simulator", "Simulation"},
+        {"flight-simulation", "Simulation"},
+        {"growth simulation", "Simulation"},
+        {"simulation", "Simulation"},
+        {"miscellaneous (misc)", "Miscellaneous"},
+        {"misc-puzzle", "Puzzle"},
+        {"other", "Miscellaneous"},
+        {"party", "Party"},
+        {"platform", "Platformer"},
+        {"puzzle", "Puzzle"},
+        {"rpg", "RPG"},
+        {"rt strategy", "Strategy"},
+        {"strategy", "Strategy"},
+        {"shooter fp", "Shooter"},
+        {"shooter-editor", "Shooter"},
+    };
+    for (size_t i = 0; i < sizeof(Categories) / sizeof(Categories[0]); i++)
+    {
+        if (Key == Categories[i].Key)
+        {
+            return Categories[i].Category;
+        }
+    }
+
+    if (Key.compare(0, 6, "racing") == 0)
+    {
+        return "Racing";
+    }
+    if (Key.compare(0, 5, "sport") == 0)
+    {
+        return "Sports";
+    }
+    if (Key.compare(0, 7, "shooter") == 0)
+    {
+        return "Shooter";
+    }
+    if (Key.compare(0, 5, "fight") == 0)
+    {
+        return "Fighting";
+    }
+    return "Miscellaneous";
+}
+
 // EU, USA, JP, unknown: the fixed order used by the Region sort key.
 int RegionRank(int Region)
 {
@@ -1083,7 +1160,7 @@ std::string SortKeyForColumn(const CRomList::ROM_INFO * Info, int Column)
     case ColumnStatus:
         return LowerAscii(Info->Status);
     case ColumnGenre:
-        return LowerAscii(Info->Genre);
+        return LowerAscii(GenreCategory(Info->Genre));
     case ColumnPlayers:
     {
         // Fixed-width keeps numeric order intact (10 must not sort before 2).
@@ -1738,17 +1815,18 @@ std::wstring CShell64::MetaLine(const CRomList::ROM_INFO * Info) const
     }
 
     std::string Meta;
-    if (Info->Status[0] != 0 && strcmp(Info->Status, "Unknown") != 0)
+    std::string Genre = GenreCategory(Info->Genre);
+    if (!Genre.empty())
     {
-        Meta = Info->Status;
+        Meta = Genre;
     }
-    if (Info->Genre[0] != 0)
+    if (Info->Players > 0)
     {
         if (!Meta.empty())
         {
             Meta += "  -  ";
         }
-        Meta += Info->Genre;
+        Meta += stdstr_f("%dP", Info->Players);
     }
     if (Info->CartID[0] != 0)
     {
@@ -1758,13 +1836,13 @@ std::wstring CShell64::MetaLine(const CRomList::ROM_INFO * Info) const
         }
         Meta += Info->CartID;
     }
-    if (Info->Players > 0)
+    if (Info->Status[0] != 0 && strcmp(Info->Status, "Unknown") != 0)
     {
         if (!Meta.empty())
         {
             Meta += "  -  ";
         }
-        Meta += stdstr_f("%dP", Info->Players);
+        Meta += Info->Status;
     }
     return ToWide(Meta.empty() ? "Nintendo 64" : Meta.c_str());
 }
@@ -1794,9 +1872,10 @@ bool CShell64::MatchesSearch(const CRomList::ROM_INFO * Info) const
     int RegionId = RomRegion(Info);
     std::string Region = RegionCodeText(RegionId);
     std::string RegionName = RegionNameText(RegionId);
+    std::string Genre = GenreCategory(Info->Genre);
     const char * Fields[] = {
         Title, Info->Name, Info->FileName, Info->szFullFileName,
-        Info->InternalName, Info->CartID, Info->Status, Info->Genre, Info->Developer,
+        Info->InternalName, Info->CartID, Info->Status, Info->Genre, Genre.c_str(), Info->Developer,
         Version.c_str(), Region.c_str(), RegionName.c_str()};
     for (size_t i = 0; i < sizeof(Fields) / sizeof(Fields[0]); i++)
     {
@@ -1966,7 +2045,8 @@ void CShell64::BuildRows(void)
         Row.Status = Info->Status[0] != 0 && strcmp(Info->Status, "Unknown") != 0
                          ? ToWide(Info->Status)
                          : std::wstring(L"—");
-        Row.Genre = Info->Genre[0] != 0 ? ToWide(Info->Genre) : std::wstring(L"—");
+        std::string Genre = GenreCategory(Info->Genre);
+        Row.Genre = !Genre.empty() ? ToWide(Genre.c_str()) : std::wstring(L"—");
         Row.Players = Info->Players > 0 ? stdstr_f("%d", Info->Players).ToUTF16() : std::wstring(L"—");
         Row.FileName = Info->FileName[0] != 0 ? ToWide(Info->FileName) : std::wstring(L"—");
         m_Rows.push_back(Row);
