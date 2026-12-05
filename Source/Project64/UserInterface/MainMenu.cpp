@@ -4,10 +4,17 @@
 #include "Debugger/ScriptSystem.h"
 #include "DiscordRPC.h"
 #include "MainWindow.h"
+#include "ThemeColors.h"
 #include <Project64-core/N64System/N64Disk.h>
 #include <Project64\UserInterface\About.h>
 #include <windows.h>
 #include <commdlg.h>
+
+static void ShowPluginConfig(HWND hWnd, PLUGIN_TYPE Type)
+{
+    Shell64Theme::ScopedPluginDialogTheme DialogTheme;
+    g_Plugins->ConfigPlugin(hWnd, Type);
+}
 
 CMainMenu::CMainMenu(CMainGui * hMainWindow) :
     CBaseMenu(),
@@ -466,19 +473,19 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
         break;
     case ID_OPTIONS_CONFIG_RSP:
         WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_CONFIG_RSP");
-        g_Plugins->ConfigPlugin(hWnd, PLUGIN_TYPE_RSP);
+        ShowPluginConfig(hWnd, PLUGIN_TYPE_RSP);
         break;
     case ID_OPTIONS_CONFIG_GFX:
         WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_CONFIG_GFX");
-        g_Plugins->ConfigPlugin(hWnd, PLUGIN_TYPE_GFX);
+        ShowPluginConfig(hWnd, PLUGIN_TYPE_GFX);
         break;
     case ID_OPTIONS_CONFIG_AUDIO:
         WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_CONFIG_AUDIO");
-        g_Plugins->ConfigPlugin(hWnd, PLUGIN_TYPE_AUDIO);
+        ShowPluginConfig(hWnd, PLUGIN_TYPE_AUDIO);
         break;
     case ID_OPTIONS_CONFIG_CONT:
         WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_CONFIG_CONT");
-        g_Plugins->ConfigPlugin(hWnd, PLUGIN_TYPE_CONTROLLER);
+        ShowPluginConfig(hWnd, PLUGIN_TYPE_CONTROLLER);
         break;
     case ID_OPTIONS_CPU_USAGE:
         WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_CPU_USAGE");
