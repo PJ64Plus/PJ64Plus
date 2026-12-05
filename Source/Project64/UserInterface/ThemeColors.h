@@ -2,6 +2,7 @@
 
 #include <commctrl.h>
 #include <windows.h>
+#include <vector>
 
 // Shared Win32-GDI palette for Shell64 dialogs. No GDI+ or Direct2D needed.
 namespace Shell64Theme
@@ -1404,6 +1405,17 @@ inline LRESULT CALLBACK ListTreeFrameProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
     return ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
 }
 
+// Group boxes act as backgrounds. Their custom painter clears the whole
+// client to hide the native frame the common control redraws whenever the
+// label changes, so they must sit below the controls they surround. Collect
+// them during enumeration and lower them afterwards; reordering windows while
+// EnumChildWindows is walking the Z order could skip siblings.
+inline std::vector<HWND> &PendingGroupBoxes()
+{
+    static std::vector<HWND> List;
+    return List;
+}
+
 inline BOOL CALLBACK ThemeChildProc(HWND hWnd, LPARAM /*Param*/)
 {
     wchar_t ClassName[64];
@@ -1463,13 +1475,25 @@ inline BOOL CALLBACK ThemeChildProc(HWND hWnd, LPARAM /*Param*/)
         const LONG_PTR Style = ::GetWindowLongPtr(hWnd, GWL_STYLE);
         const LONG_PTR ExStyle = ::GetWindowLongPtr(hWnd, GWL_EXSTYLE);
         const LONG_PTR EdgeStyles = WS_EX_STATICEDGE | WS_EX_CLIENTEDGE;
-        // WS_CLIPSIBLINGS stops a group box (which now clears its whole client
-        // to hide the native frame the common control redraws on text changes)
-        // from covering the trackbar that sits inside it.
-        ::SetWindowLongPtr(hWnd, GWL_STYLE, (Style & ~(LONG_PTR)WS_BORDER) | WS_CLIPSIBLINGS);
+        // Only group boxes need WS_CLIPSIBLINGS: it keeps their full-client
+        // clear from covering the controls inside the group when the common
+        // control redraws the frame on a label change. Applying it to ordinary
+        // push buttons makes Windows clip the small mapping buttons against the
+        // group box above them, so they never paint and look missing.
+        LONG_PTR NewStyle = Style & ~(LONG_PTR)WS_BORDER;
+        const bool IsGroupBox = (Style & BS_TYPEMASK) == BS_GROUPBOX;
+        if (IsGroupBox)
+        {
+            NewStyle |= WS_CLIPSIBLINGS;
+        }
+        ::SetWindowLongPtr(hWnd, GWL_STYLE, NewStyle);
         ::SetWindowLongPtr(hWnd, GWL_EXSTYLE, ExStyle & ~EdgeStyles);
         ::SetWindowPos(hWnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
         ::SetWindowSubclass(hWnd, ButtonProc, 3, 0);
+        if (IsGroupBox)
+        {
+            PendingGroupBoxes().push_back(hWnd);
+        }
     }
     else if (Length > 0 && _wcsicmp(ClassName, L"SysTabControl32") == 0)
     {
@@ -1544,7 +1568,16 @@ inline BOOL CALLBACK ThemeChildProc(HWND hWnd, LPARAM /*Param*/)
 inline void ThemeControls(HWND hWnd)
 {
     SetDarkControl(hWnd);
+    PendingGroupBoxes().clear();
     ::EnumChildWindows(hWnd, ThemeChildProc, 0);
+    // Keep every group box below the controls it surrounds so its full-client
+    // clear can never paint over a sibling (for example the small key-mapping
+    // buttons in the controller plugin).
+    for (HWND GroupBox : PendingGroupBoxes())
+    {
+        ::SetWindowPos(GroupBox, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+    PendingGroupBoxes().clear();
     // Custom-painted children (trackbars) have already drawn their native
     // face by the time the subclass is attached; make sure they repaint once.
     ::RedrawWindow(hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
@@ -1592,6 +1625,16 @@ inline bool ThemeDialog(HWND hWnd)
         return false;
     }
     EnableProcessDarkMode();
+    // Dialogs and property-sheet pages erase their whole client with the
+    // background brush. Without WS_CLIPCHILDREN that erase paints over child
+    // controls and leaves them looking missing until something invalidates
+    // them again (for example the controller mapping buttons after the plugin
+    // destroys its scan overlay).
+    const LONG_PTR Style = ::GetWindowLongPtrW(hWnd, GWL_STYLE);
+    if ((Style & WS_CLIPCHILDREN) == 0)
+    {
+        ::SetWindowLongPtrW(hWnd, GWL_STYLE, Style | WS_CLIPCHILDREN);
+    }
     ThemeControls(hWnd);
     return ::SetWindowSubclass(hWnd, DialogCtlColorProc, 1, 0) != FALSE;
 }
