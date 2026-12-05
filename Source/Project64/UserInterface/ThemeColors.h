@@ -159,72 +159,105 @@ inline void DisableControlTheme(HWND hWnd)
     ::FreeLibrary(UxTheme);
 }
 
+inline void PaintButton(HWND hWnd, HDC hdc)
+{
+    RECT Rect;
+    ::GetClientRect(hWnd, &Rect);
+
+    const LONG Style = (LONG)::GetWindowLongPtr(hWnd, GWL_STYLE);
+    const UINT ButtonType = (UINT)Style & BS_TYPEMASK;
+    const bool Checked = ::SendMessage(hWnd, BM_GETCHECK, 0, 0) == BST_CHECKED;
+    const bool Focused = ::GetFocus() == hWnd;
+
+    wchar_t Label[512] = {0};
+    ::GetWindowTextW(hWnd, Label, _countof(Label));
+
+    HFONT Font = (HFONT)::SendMessage(hWnd, WM_GETFONT, 0, 0);
+    HGDIOBJ OldFont = ::SelectObject(hdc, Font != nullptr ? Font : ::GetStockObject(DEFAULT_GUI_FONT));
+
+    // Group boxes frame a group instead of acting like a button, so keep
+    // their native layout: a transparent interior, border and top-left
+    // label. Filling the whole rectangle would paint over sibling controls
+    // such as trackbars that sit inside the group.
+    if (ButtonType == BS_GROUPBOX)
+    {
+        ::FrameRect(hdc, &Rect, BorderBrush());
+        if (Label[0] != 0)
+        {
+            RECT LabelRect = Rect;
+            LabelRect.left += 8;
+            LabelRect.right -= 8;
+            SIZE LabelSize = {0};
+            ::GetTextExtentPoint32W(hdc, Label, (int)wcslen(Label), &LabelSize);
+            RECT Gap = {LabelRect.left - 3, Rect.top - 1, LabelRect.left + LabelSize.cx + 3, Rect.top + 2};
+            ::FillRect(hdc, &Gap, BackgroundBrush());
+            ::SetBkMode(hdc, TRANSPARENT);
+            ::SetTextColor(hdc, Muted);
+            ::DrawTextW(hdc, Label, -1, &LabelRect, DT_LEFT | DT_TOP | DT_SINGLELINE);
+        }
+        ::SelectObject(hdc, OldFont);
+        return;
+    }
+
+    HBRUSH Fill = ::CreateSolidBrush(Checked ? Selection : Surface);
+    ::FillRect(hdc, &Rect, Fill);
+    ::DeleteObject(Fill);
+
+    HBRUSH Edge = ::CreateSolidBrush((Checked || Focused) ? Accent : Border);
+    ::FrameRect(hdc, &Rect, Edge);
+    ::DeleteObject(Edge);
+
+    ::SetBkMode(hdc, TRANSPARENT);
+    ::SetTextColor(hdc, ::IsWindowEnabled(hWnd) ? (Checked ? Accent : Text) : Muted);
+
+    UINT Flags = DT_CENTER | DT_VCENTER;
+    Flags |= (Style & BS_MULTILINE) != 0 ? DT_WORDBREAK : DT_SINGLELINE;
+    ::DrawTextW(hdc, Label, -1, &Rect, Flags);
+    ::SelectObject(hdc, OldFont);
+}
+
 inline LRESULT CALLBACK ButtonProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, UINT_PTR /*uIDSubclass*/, DWORD_PTR /*dwRefData*/)
 {
     if (uMsg == WM_PAINT)
     {
         PAINTSTRUCT Paint;
         HDC hdc = ::BeginPaint(hWnd, &Paint);
-        RECT Rect;
-        ::GetClientRect(hWnd, &Rect);
-
-        const LONG Style = ::GetWindowLongPtr(hWnd, GWL_STYLE);
-        const UINT ButtonType = (UINT)Style & BS_TYPEMASK;
-        const bool Checked = ::SendMessage(hWnd, BM_GETCHECK, 0, 0) == BST_CHECKED;
-        const bool Focused = ::GetFocus() == hWnd;
-
-        wchar_t Label[512] = {0};
-        ::GetWindowTextW(hWnd, Label, _countof(Label));
-
-        HFONT Font = (HFONT)::SendMessage(hWnd, WM_GETFONT, 0, 0);
-        HGDIOBJ OldFont = ::SelectObject(hdc, Font != nullptr ? Font : ::GetStockObject(DEFAULT_GUI_FONT));
-
-        // Group boxes frame a group instead of acting like a button, so keep
-        // their native layout: a transparent interior, border and top-left
-        // label. Filling the whole rectangle would paint over sibling controls
-        // such as trackbars that sit inside the group.
-        if (ButtonType == BS_GROUPBOX)
-        {
-            ::FrameRect(hdc, &Rect, BorderBrush());
-            if (Label[0] != 0)
-            {
-                RECT LabelRect = Rect;
-                LabelRect.left += 8;
-                LabelRect.right -= 8;
-                SIZE LabelSize = {0};
-                ::GetTextExtentPoint32W(hdc, Label, (int)wcslen(Label), &LabelSize);
-                RECT Gap = {LabelRect.left - 3, Rect.top - 1, LabelRect.left + LabelSize.cx + 3, Rect.top + 2};
-                ::FillRect(hdc, &Gap, BackgroundBrush());
-                ::SetBkMode(hdc, TRANSPARENT);
-                ::SetTextColor(hdc, Muted);
-                ::DrawTextW(hdc, Label, -1, &LabelRect, DT_LEFT | DT_TOP | DT_SINGLELINE);
-            }
-            ::SelectObject(hdc, OldFont);
-            ::EndPaint(hWnd, &Paint);
-            return 0;
-        }
-
-        HBRUSH Fill = ::CreateSolidBrush(Checked ? Selection : Surface);
-        ::FillRect(hdc, &Rect, Fill);
-        ::DeleteObject(Fill);
-
-        HBRUSH Edge = ::CreateSolidBrush((Checked || Focused) ? Accent : Border);
-        ::FrameRect(hdc, &Rect, Edge);
-        ::DeleteObject(Edge);
-
-        ::SetBkMode(hdc, TRANSPARENT);
-        ::SetTextColor(hdc, ::IsWindowEnabled(hWnd) ? (Checked ? Accent : Text) : Muted);
-
-        UINT Flags = DT_CENTER | DT_VCENTER;
-        Flags |= (Style & BS_MULTILINE) != 0 ? DT_WORDBREAK : DT_SINGLELINE;
-        ::DrawTextW(hdc, Label, -1, &Rect, Flags);
-        ::SelectObject(hdc, OldFont);
+        PaintButton(hWnd, hdc);
         ::EndPaint(hWnd, &Paint);
+        return 0;
+    }
+    // The dialog manager and themed parents sometimes ask the control to
+    // render into a memory DC. Without this handler the native white button
+    // leaks back into the dialog after state changes.
+    if (uMsg == WM_PRINTCLIENT)
+    {
+        PaintButton(hWnd, (HDC)wParam);
         return 0;
     }
     if (uMsg == WM_ERASEBKGND)
     {
         return 1;
+    }
+    // Enabling the Apply/OK buttons after a settings change triggers a
+    // native repaint of the button face. Forward the message first (so the
+    // control updates its state), then repaint the whole button with our
+    // palette so it cannot stay stuck on the system white face.
+    switch (uMsg)
+    {
+    case WM_ENABLE:
+    case WM_SETFOCUS:
+    case WM_KILLFOCUS:
+    case WM_THEMECHANGED:
+    case WM_SYSCOLORCHANGE:
+    case BM_SETSTATE:
+    case BM_SETCHECK:
+        {
+            LRESULT Result = ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            ::RedrawWindow(hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
+            return Result;
+        }
+    default:
+        break;
     }
     return ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
 }
