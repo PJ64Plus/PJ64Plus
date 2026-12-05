@@ -688,6 +688,65 @@ inline LRESULT CALLBACK TrackBarProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM
     return ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
 }
 
+// Statics with WS_BORDER are used as read-only value fields (for example the
+// key names in the controller plugin). The native border is drawn with the
+// light system edge colours, so replace both the field and its border with the
+// palette and paint the text ourselves.
+inline LRESULT CALLBACK BorderedStaticProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, UINT_PTR /*uIDSubclass*/, DWORD_PTR /*dwRefData*/)
+{
+    if (uMsg == WM_ERASEBKGND)
+    {
+        return 1;
+    }
+    if (uMsg == WM_PAINT)
+    {
+        PAINTSTRUCT Paint;
+        HDC hdc = ::BeginPaint(hWnd, &Paint);
+        RECT Rect;
+        ::GetClientRect(hWnd, &Rect);
+        ::FillRect(hdc, &Rect, SurfaceBrush());
+        ::FrameRect(hdc, &Rect, BorderBrush());
+
+        wchar_t Label[512] = {0};
+        ::GetWindowTextW(hWnd, Label, _countof(Label));
+
+        HFONT Font = (HFONT)::SendMessageW(hWnd, WM_GETFONT, 0, 0);
+        HGDIOBJ OldFont = ::SelectObject(hdc, Font != nullptr ? Font : ::GetStockObject(DEFAULT_GUI_FONT));
+
+        RECT TextRect = Rect;
+        ::InflateRect(&TextRect, -3, -1);
+        ::SetBkMode(hdc, TRANSPARENT);
+        ::SetTextColor(hdc, ::IsWindowEnabled(hWnd) ? Text : Muted);
+
+        const LONG Style = (LONG)::GetWindowLongPtr(hWnd, GWL_STYLE);
+        UINT Flags = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX;
+        if ((Style & SS_CENTER) != 0)
+        {
+            Flags |= DT_CENTER;
+        }
+        else if ((Style & SS_RIGHT) != 0)
+        {
+            Flags |= DT_RIGHT;
+        }
+        else
+        {
+            Flags |= DT_LEFT;
+        }
+        ::DrawTextW(hdc, Label, -1, &TextRect, Flags);
+
+        ::SelectObject(hdc, OldFont);
+        ::EndPaint(hWnd, &Paint);
+        return 0;
+    }
+    if (uMsg == WM_SETTEXT)
+    {
+        LRESULT Result = ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
+        ::InvalidateRect(hWnd, nullptr, TRUE);
+        return Result;
+    }
+    return ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
+}
+
 inline LRESULT CALLBACK StaticFrameProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, UINT_PTR /*uIDSubclass*/, DWORD_PTR /*dwRefData*/)
 {
     if (uMsg == WM_ERASEBKGND)
@@ -1275,6 +1334,19 @@ inline BOOL CALLBACK ThemeChildProc(HWND hWnd, LPARAM /*Param*/)
     {
         // Push buttons and BS_PUSHLIKE radio buttons keep a light system face
         // even with DarkMode_Explorer; draw them in the theme palette instead.
+        // WS_EX_STATICEDGE/WS_EX_CLIENTEDGE add a light non-client border that
+        // would remain visible around the custom-painted button (the small
+        // mapping buttons in the controller plugin look like empty squares
+        // because of it), so drop those styles before subclassing.
+        const LONG_PTR Style = ::GetWindowLongPtr(hWnd, GWL_STYLE);
+        const LONG_PTR ExStyle = ::GetWindowLongPtr(hWnd, GWL_EXSTYLE);
+        const LONG_PTR EdgeStyles = WS_EX_STATICEDGE | WS_EX_CLIENTEDGE;
+        ::SetWindowLongPtr(hWnd, GWL_STYLE, Style & ~(LONG_PTR)WS_BORDER);
+        ::SetWindowLongPtr(hWnd, GWL_EXSTYLE, ExStyle & ~EdgeStyles);
+        if ((Style & WS_BORDER) != 0 || (ExStyle & EdgeStyles) != 0)
+        {
+            ::SetWindowPos(hWnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+        }
         ::SetWindowSubclass(hWnd, ButtonProc, 3, 0);
     }
     else if (Length > 0 && _wcsicmp(ClassName, L"SysTabControl32") == 0)
@@ -1313,6 +1385,8 @@ inline BOOL CALLBACK ThemeChildProc(HWND hWnd, LPARAM /*Param*/)
         // paint the separator or placeholder ourselves.
         const LONG_PTR Style = ::GetWindowLongPtr(hWnd, GWL_STYLE);
         const LONG_PTR Type = Style & SS_TYPEMASK;
+        const LONG_PTR ExStyle = ::GetWindowLongPtr(hWnd, GWL_EXSTYLE);
+        const LONG_PTR EdgeStyles = WS_EX_STATICEDGE | WS_EX_CLIENTEDGE;
         if (Type == SS_BLACKFRAME || Type == SS_GRAYFRAME || Type == SS_WHITEFRAME ||
             Type == SS_ETCHEDHORZ || Type == SS_ETCHEDVERT || Type == SS_ETCHEDFRAME ||
             (Style & SS_SUNKEN) != 0)
@@ -1320,12 +1394,22 @@ inline BOOL CALLBACK ThemeChildProc(HWND hWnd, LPARAM /*Param*/)
             // The 3D frame styles also come with a raised system edge
             // (WS_EX_STATICEDGE), which would still draw a light border around
             // the control even after the frame itself is replaced.
-            const LONG_PTR ExStyle = ::GetWindowLongPtr(hWnd, GWL_EXSTYLE);
-            const LONG_PTR EdgeStyles = WS_EX_STATICEDGE | WS_EX_CLIENTEDGE;
             ::SetWindowLongPtr(hWnd, GWL_STYLE, Style & ~(LONG_PTR)SS_TYPEMASK & ~(LONG_PTR)SS_SUNKEN);
             ::SetWindowLongPtr(hWnd, GWL_EXSTYLE, ExStyle & ~EdgeStyles);
             ::SetWindowPos(hWnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
             ::SetWindowSubclass(hWnd, StaticFrameProc, 7, 0);
+        }
+        else if ((Style & WS_BORDER) != 0 || (ExStyle & EdgeStyles) != 0)
+        {
+            // Read-only value fields (the controller plugin key boxes) keep a
+            // native light border even when the parent returns a dark brush.
+            // The resource compiler turns their WS_BORDER into WS_EX_CLIENTEDGE
+            // on some Windows versions, so drop both styles and paint the whole
+            // field ourselves.
+            ::SetWindowLongPtr(hWnd, GWL_STYLE, Style & ~(LONG_PTR)WS_BORDER);
+            ::SetWindowLongPtr(hWnd, GWL_EXSTYLE, ExStyle & ~EdgeStyles);
+            ::SetWindowPos(hWnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+            ::SetWindowSubclass(hWnd, BorderedStaticProc, 10, 0);
         }
     }
     else
