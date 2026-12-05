@@ -98,7 +98,7 @@
     </ResourceCompile>
   </ItemGroup>
   <ItemGroup>
-    <Image Include="Controller.bmp">
+    <Image Include="controller.png">
       <Filter>Resource Files</Filter>
     </Image>
   </ItemGroup>
