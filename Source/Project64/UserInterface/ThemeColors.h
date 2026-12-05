@@ -209,6 +209,12 @@ inline void PaintButton(HWND hWnd, HDC hdc)
     // such as trackbars that sit inside the group.
     if (ButtonType == BS_GROUPBOX)
     {
+        // The native group box repaints a 2px-inset frame whenever its label
+        // text changes (the deadzone slider updates it on every drag step).
+        // That frame uses the system face colour, so clear the whole client
+        // first; WS_CLIPSIBLINGS (set in ThemeChildProc) keeps this from
+        // painting over the slider that sits inside the group.
+        ::FillRect(hdc, &Rect, BackgroundBrush());
         ::FrameRect(hdc, &Rect, BorderBrush());
         if (Label[0] != 0)
         {
@@ -336,7 +342,7 @@ inline LRESULT CALLBACK ButtonProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
     // The dialog manager and themed parents sometimes ask the control to
     // render into a memory DC. Without this handler the native white button
     // leaks back into the dialog after state changes.
-    if (uMsg == WM_PRINTCLIENT)
+    if (uMsg == WM_PRINTCLIENT || uMsg == WM_PRINT)
     {
         PaintButton(hWnd, (HDC)wParam);
         return 0;
@@ -356,6 +362,7 @@ inline LRESULT CALLBACK ButtonProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
     case WM_KILLFOCUS:
     case WM_THEMECHANGED:
     case WM_SYSCOLORCHANGE:
+    case WM_SETTEXT:
     case BM_SETSTATE:
     case BM_SETCHECK:
         {
@@ -508,6 +515,87 @@ inline LRESULT CALLBACK TabProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPar
     return ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
 }
 
+// Map a client point to a trackbar value using the same geometry as the
+// custom painter below.
+inline int TrackBarValueFromPoint(HWND hWnd, POINT Point)
+{
+    RECT Client;
+    ::GetClientRect(hWnd, &Client);
+    const LONG Style = (LONG)::GetWindowLongPtr(hWnd, GWL_STYLE);
+    const bool Vertical = (Style & TBS_VERT) != 0;
+    const int Margin = 8;
+    const int MinValue = (int)::SendMessageW(hWnd, TBM_GETRANGEMIN, 0, 0);
+    const int MaxValue = (int)::SendMessageW(hWnd, TBM_GETRANGEMAX, 0, 0);
+    if (MaxValue <= MinValue)
+    {
+        return MinValue;
+    }
+
+    int Span;
+    int Offset;
+    if (Vertical)
+    {
+        const int Top = Client.top + Margin;
+        Span = (Client.bottom - Margin) - Top;
+        Offset = Point.y - Top;
+    }
+    else
+    {
+        const int Left = Client.left + Margin;
+        Span = (Client.right - Margin) - Left;
+        Offset = Point.x - Left;
+    }
+    if (Span <= 0)
+    {
+        return MinValue;
+    }
+    if (Offset < 0)
+    {
+        Offset = 0;
+    }
+    if (Offset > Span)
+    {
+        Offset = Span;
+    }
+    return MinValue + (int)(((LONGLONG)Offset * (MaxValue - MinValue) + Span / 2) / Span);
+}
+
+inline void NotifyTrackBar(HWND hWnd, int Code, bool Vertical)
+{
+    HWND Parent = ::GetParent(hWnd);
+    if (Parent == nullptr)
+    {
+        return;
+    }
+    const int Position = (int)::SendMessageW(hWnd, TBM_GETPOS, 0, 0);
+    ::SendMessageW(Parent, Vertical ? WM_VSCROLL : WM_HSCROLL,
+        MAKEWPARAM((WORD)Code, (WORD)Position), (LPARAM)hWnd);
+}
+
+// The native trackbar runs its own modal tracking loop while the thumb is
+// dragged. That loop paints the control directly with the classic 3D edge
+// colours and ignores our WM_PAINT, which is where the white border comes
+// from. Update the position ourselves instead, exactly like the painter maps
+// it, and never hand the drag to the common control.
+inline void UpdateTrackBarFromMouse(HWND hWnd, LPARAM lParam)
+{
+    POINT Point;
+    Point.x = (LONG)(short)LOWORD(lParam);
+    Point.y = (LONG)(short)HIWORD(lParam);
+    const bool Vertical = ((LONG)::GetWindowLongPtr(hWnd, GWL_STYLE) & TBS_VERT) != 0;
+    const int Value = TrackBarValueFromPoint(hWnd, Point);
+    const int Current = (int)::SendMessageW(hWnd, TBM_GETPOS, 0, 0);
+    if (Value != Current)
+    {
+        // Redraw ourselves; asking the control to redraw would repaint it with
+        // the classic theme for a frame.
+        ::SendMessageW(hWnd, TBM_SETPOS, FALSE, Value);
+    }
+    NotifyTrackBar(hWnd, TB_THUMBTRACK, Vertical);
+    ::InvalidateRect(hWnd, nullptr, FALSE);
+    ::UpdateWindow(hWnd);
+}
+
 inline LRESULT CALLBACK TrackBarProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, UINT_PTR /*uIDSubclass*/, DWORD_PTR /*dwRefData*/)
 {
     if (uMsg == WM_ERASEBKGND)
@@ -518,13 +606,47 @@ inline LRESULT CALLBACK TrackBarProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM
         ::FillRect(hdc, &Rect, BackgroundBrush());
         return 1;
     }
-    // While the user drags the thumb the native control only repaints the
-    // small strip it thinks changed, which leaves a trail of old pills
-    // behind. Forward the input first so the position is updated, then
-    // repaint the whole control.
-    if (uMsg == WM_MOUSEMOVE || uMsg == WM_LBUTTONDOWN || uMsg == WM_LBUTTONUP ||
-        uMsg == WM_LBUTTONDBLCLK || uMsg == WM_KEYDOWN || uMsg == WM_KEYUP ||
-        uMsg == WM_MOUSEWHEEL || uMsg == WM_TIMER || uMsg == WM_CAPTURECHANGED)
+    // Thumb dragging is handled entirely here: the native tracking loop would
+    // paint the groove and thumb with the light classic edge colours.
+    if (uMsg == WM_LBUTTONDOWN || uMsg == WM_LBUTTONDBLCLK)
+    {
+        if (!::IsWindowEnabled(hWnd))
+        {
+            return 0;
+        }
+        ::SetFocus(hWnd);
+        ::SetCapture(hWnd);
+        UpdateTrackBarFromMouse(hWnd, lParam);
+        return 0;
+    }
+    if (uMsg == WM_MOUSEMOVE)
+    {
+        if (::GetCapture() == hWnd)
+        {
+            UpdateTrackBarFromMouse(hWnd, lParam);
+            return 0;
+        }
+        return ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
+    }
+    if (uMsg == WM_LBUTTONUP)
+    {
+        if (::GetCapture() == hWnd)
+        {
+            const bool Vertical = ((LONG)::GetWindowLongPtr(hWnd, GWL_STYLE) & TBS_VERT) != 0;
+            UpdateTrackBarFromMouse(hWnd, lParam);
+            ::ReleaseCapture();
+            NotifyTrackBar(hWnd, TB_THUMBPOSITION, Vertical);
+            NotifyTrackBar(hWnd, TB_ENDTRACK, Vertical);
+            ::InvalidateRect(hWnd, nullptr, FALSE);
+        }
+        return 0;
+    }
+    if (uMsg == WM_CAPTURECHANGED)
+    {
+        ::InvalidateRect(hWnd, nullptr, FALSE);
+        return 0;
+    }
+    if (uMsg == WM_KEYDOWN || uMsg == WM_KEYUP || uMsg == WM_MOUSEWHEEL || uMsg == WM_TIMER)
     {
         LRESULT Result = ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
         ::RedrawWindow(hWnd, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
@@ -1341,12 +1463,12 @@ inline BOOL CALLBACK ThemeChildProc(HWND hWnd, LPARAM /*Param*/)
         const LONG_PTR Style = ::GetWindowLongPtr(hWnd, GWL_STYLE);
         const LONG_PTR ExStyle = ::GetWindowLongPtr(hWnd, GWL_EXSTYLE);
         const LONG_PTR EdgeStyles = WS_EX_STATICEDGE | WS_EX_CLIENTEDGE;
-        ::SetWindowLongPtr(hWnd, GWL_STYLE, Style & ~(LONG_PTR)WS_BORDER);
+        // WS_CLIPSIBLINGS stops a group box (which now clears its whole client
+        // to hide the native frame the common control redraws on text changes)
+        // from covering the trackbar that sits inside it.
+        ::SetWindowLongPtr(hWnd, GWL_STYLE, (Style & ~(LONG_PTR)WS_BORDER) | WS_CLIPSIBLINGS);
         ::SetWindowLongPtr(hWnd, GWL_EXSTYLE, ExStyle & ~EdgeStyles);
-        if ((Style & WS_BORDER) != 0 || (ExStyle & EdgeStyles) != 0)
-        {
-            ::SetWindowPos(hWnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
-        }
+        ::SetWindowPos(hWnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
         ::SetWindowSubclass(hWnd, ButtonProc, 3, 0);
     }
     else if (Length > 0 && _wcsicmp(ClassName, L"SysTabControl32") == 0)
@@ -1453,6 +1575,7 @@ inline LRESULT CALLBACK DialogCtlColorProc(HWND hWnd, UINT uMsg, WPARAM wParam, 
     {
     case WM_CTLCOLORDLG:
     case WM_CTLCOLORSTATIC:
+    case WM_CTLCOLORBTN:
         return CtlColor((HDC)wParam);
     case WM_CTLCOLOREDIT:
     case WM_CTLCOLORLISTBOX:
