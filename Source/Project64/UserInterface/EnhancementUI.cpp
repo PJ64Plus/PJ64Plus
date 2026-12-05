@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include <Project64\UserInterface\EnhancementUI.h>
 #include <Project64-core/N64System/Enhancement/Enhancements.h>
+#include "ThemeColors.h"
 
 class CEditEnhancement :
     public CDialogImpl < CEditEnhancement >
@@ -133,13 +134,16 @@ void CEnhancementUI::Display(HWND hParent, bool BlockExecution)
 
 LRESULT	CEnhancementUI::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
+    Shell64Theme::SetDarkCaption(m_hWnd);
+    Shell64Theme::ThemeDialog(m_hWnd);
+
     SetWindowText(wGS(ENHANCEMENT_TITLE).c_str());
 
     m_TreeList.Attach(GetDlgItem(IDC_ENHANCEMENTLIST));
     LONG Style = m_TreeList.GetWindowLong(GWL_STYLE);
     m_TreeList.SetWindowLong(GWL_STYLE, TVS_CHECKBOXES | TVS_SHOWSELALWAYS | Style);
 
-    HIMAGELIST hImageList = ImageList_Create(16, 16, ILC_COLOR | ILC_MASK, 40, 40);
+    HIMAGELIST hImageList = ImageList_Create(16, 16, ILC_COLOR24 | ILC_MASK, 40, 40);
     HBITMAP hBmp = LoadBitmap(GetModuleHandle(nullptr), MAKEINTRESOURCE(IDB_TRI_STATE));
     ImageList_AddMasked(hImageList, hBmp, RGB(255, 0, 255));
     DeleteObject(hBmp);
@@ -499,6 +503,9 @@ CEditEnhancement::CEditEnhancement(CEnhancementUI & EnhancementUI, CEnhancement 
 
 LRESULT	CEditEnhancement::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
+    Shell64Theme::SetDarkCaption(m_hWnd);
+    Shell64Theme::ThemeDialog(m_hWnd);
+
     m_Entries = m_EditEnhancement != nullptr ? m_EditEnhancement->GetEntries() : CEnhancement::CodeEntries();
     m_PluginList = m_EditEnhancement != nullptr ? m_EditEnhancement->GetPluginList() : CEnhancement::PluginList();
     GetDlgItem(IDC_CODE_NAME).SetWindowText(m_EditEnhancement != nullptr ? stdstr(m_EditEnhancement->GetName()).ToUTF16().c_str() : L"");
@@ -568,6 +575,9 @@ CEditGS::CEditGS(CEnhancement::CodeEntries & Entries, CEnhancement::PluginList &
 
 LRESULT	CEditGS::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
+    Shell64Theme::SetDarkCaption(m_hWnd);
+    Shell64Theme::ThemeDialog(m_hWnd);
+
     stdstr Buffer;
     for (size_t i = 0, n = m_Entries.size(); i < n; i++)
     {
@@ -699,6 +709,9 @@ CEditPluginList::CEditPluginList(CEnhancement::PluginList & List) :
 
 LRESULT	CEditPluginList::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL & /*bHandled*/)
 {
+    Shell64Theme::SetDarkCaption(m_hWnd);
+    Shell64Theme::ThemeDialog(m_hWnd);
+
     m_PluginListBox.Attach(GetDlgItem(IDC_PLUGIN_LIST));
     for (size_t i = 0, n = m_PluginList.size(); i < n; i++)
     {

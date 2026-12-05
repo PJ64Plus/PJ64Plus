@@ -1,5 +1,7 @@
 #include "stdafx.h"
 
+#include "../ThemeColors.h"
+
 BOOL CPartialGroupBox::Attach(HWND hWnd)
 {
 	ATLASSUME(m_hWnd == nullptr);
@@ -26,6 +28,15 @@ BOOL CPartialGroupBox::AttachToDlgItem(HWND parent, UINT dlgID)
 	return Attach(::GetDlgItem(parent, dlgID));
 }
 
+BOOL CPartialGroupBox::OnEraseBkgnd(HDC /*hDC*/)
+{
+	// Keep the interior transparent: the dialog page already painted the
+	// Shell64 background there, and filling it here would cover the sibling
+	// controls that sit inside the group box. Suppressing the native erase
+	// also prevents the system button face from flashing white.
+	return TRUE;
+}
+
 void CPartialGroupBox::Draw3dLine(CPaintDC & dc, LPCRECT lpRect, COLORREF clrTopLeft, COLORREF /*clrBottomRight*/)
 {
 	int x = lpRect->left;
@@ -46,13 +57,13 @@ void CPartialGroupBox::OnPaint(HDC /*hDC*/)
 	// Paint group box manually
 	CRect controlrect;
 	GetClientRect(controlrect);
-	//::MapWindowPoints(HWND_DESKTOP, GetParent(), (LPPOINT)(LPRECT)controlrect, (sizeof(RECT)/sizeof(POINT)));
 
 	CFontHandle font = GetFont();
 
 	dc.SelectFont(font);
 	dc.SetMapMode(MM_TEXT);
-	dc.SelectBrush(GetSysColorBrush(COLOR_BTNFACE));
+	dc.SetBkMode(TRANSPARENT);
+	dc.SetTextColor(Shell64Theme::Muted);
 
     stdstr grptext = GetCWindowText(m_hWnd);
 	CRect fontsizerect(0, 0, 0, 0);
@@ -62,17 +73,19 @@ void CPartialGroupBox::OnPaint(HDC /*hDC*/)
 	framerect.top += (fontsizerect.Height()) / 2;
 	long Style = GetStyle();
 
+	// The native 3D edge colours stay light in dark mode; use the palette
+	// border instead so the separator above the controls matches Shell64.
 	if ((Style & 0xF000) == BS_FLAT)
 	{
-		dc.Draw3dRect(framerect, RGB(0, 0, 0), RGB(0, 0, 0));
+		dc.Draw3dRect(framerect, Shell64Theme::Border, Shell64Theme::Border);
 		framerect.DeflateRect(1, 1);
-		dc.Draw3dRect(framerect, RGB(255, 255, 255), RGB(255, 255, 255));
+		dc.Draw3dRect(framerect, Shell64Theme::Border, Shell64Theme::Border);
 	}
 	else
 	{
-		Draw3dLine(dc, framerect, GetSysColor(COLOR_3DSHADOW), GetSysColor(COLOR_3DHILIGHT));
+		Draw3dLine(dc, framerect, Shell64Theme::Border, Shell64Theme::Border);
 		framerect.DeflateRect(1, 1);
-		Draw3dLine(dc, framerect, GetSysColor(COLOR_3DHILIGHT), GetSysColor(COLOR_3DSHADOW));
+		Draw3dLine(dc, framerect, Shell64Theme::Border, Shell64Theme::Border);
 	}
 
 	if (!grptext.empty())
@@ -97,12 +110,12 @@ void CPartialGroupBox::OnPaint(HDC /*hDC*/)
 		}
 
 		fontrect.InflateRect(2, 0);
-		dc.FillRect(fontrect, GetSysColor(COLOR_BTNFACE));
+		dc.FillRect(fontrect, Shell64Theme::BackgroundBrush());
 		fontrect.DeflateRect(2, 0);
 
 		// Draw caption
-		dc.SetBkMode(OPAQUE);
-		dc.SetBkColor(GetSysColor(COLOR_BTNFACE));
+		dc.SetBkMode(TRANSPARENT);
+		dc.SetTextColor(Shell64Theme::Muted);
 
 		dc.DrawText(grptext.ToUTF16().c_str(), -1, fontrect, DT_SINGLELINE | DT_LEFT);
 	}

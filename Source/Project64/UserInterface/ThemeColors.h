@@ -159,6 +159,34 @@ inline void DisableControlTheme(HWND hWnd)
     ::FreeLibrary(UxTheme);
 }
 
+// Scrollbars on classic common controls are painted by comctl32 itself, not by
+// the owning window's WM_NCPAINT, so they keep the light system colour even
+// when the control face is custom drawn. The dark Explorer theme is the only
+// supported way to get dark scrollbars; it does not affect the item colours
+// that the caller sets through the control's own messages.
+inline bool ApplyDarkExplorerTheme(HWND hWnd)
+{
+    typedef HRESULT(WINAPI * SET_WINDOW_THEME)(HWND, LPCWSTR, LPCWSTR);
+    HMODULE UxTheme = ::LoadLibraryW(L"uxtheme.dll");
+    if (UxTheme == nullptr || hWnd == nullptr)
+    {
+        if (UxTheme != nullptr)
+        {
+            ::FreeLibrary(UxTheme);
+        }
+        return false;
+    }
+    SET_WINDOW_THEME SetWindowTheme = (SET_WINDOW_THEME)::GetProcAddress(UxTheme, "SetWindowTheme");
+    bool Applied = false;
+    if (SetWindowTheme != nullptr)
+    {
+        AllowDarkModeForControl(hWnd);
+        Applied = SUCCEEDED(SetWindowTheme(hWnd, L"DarkMode_Explorer", nullptr));
+    }
+    ::FreeLibrary(UxTheme);
+    return Applied;
+}
+
 inline void PaintButton(HWND hWnd, HDC hdc)
 {
     RECT Rect;
@@ -195,6 +223,85 @@ inline void PaintButton(HWND hWnd, HDC hdc)
             ::SetTextColor(hdc, Muted);
             ::DrawTextW(hdc, Label, -1, &LabelRect, DT_LEFT | DT_TOP | DT_SINGLELINE);
         }
+        ::SelectObject(hdc, OldFont);
+        return;
+    }
+
+    // Check boxes and radio buttons are not push buttons. Painting them like
+    // one would fill the whole rectangle and remove the glyph, so draw the
+    // Shell64 glyph and label ourselves. BS_PUSHLIKE controls stay buttons.
+    const bool IsRadio = ButtonType == BS_RADIOBUTTON || ButtonType == BS_AUTORADIOBUTTON;
+    const bool IsCheck = ButtonType == BS_CHECKBOX || ButtonType == BS_AUTOCHECKBOX ||
+                         ButtonType == BS_3STATE || ButtonType == BS_AUTO3STATE;
+    if ((IsRadio || IsCheck) && (Style & BS_PUSHLIKE) == 0)
+    {
+        ::FillRect(hdc, &Rect, BackgroundBrush());
+
+        const int Height = Rect.bottom - Rect.top;
+        int GlyphSize = Height - 2;
+        if (GlyphSize > 13)
+        {
+            GlyphSize = 13;
+        }
+        if (GlyphSize < 7)
+        {
+            GlyphSize = 7;
+        }
+        RECT Glyph = {Rect.left + 1, Rect.top + (Height - GlyphSize) / 2,
+                      Rect.left + 1 + GlyphSize, Rect.top + (Height - GlyphSize) / 2 + GlyphSize};
+        if (Glyph.right > Rect.right)
+        {
+            Glyph.right = Rect.right;
+        }
+
+        HPEN BorderPen = ::CreatePen(PS_SOLID, 1, Border);
+        HGDIOBJ OldPen = ::SelectObject(hdc, BorderPen);
+        HGDIOBJ OldBrush = ::SelectObject(hdc, SurfaceBrush());
+
+        if (IsRadio)
+        {
+            ::Ellipse(hdc, Glyph.left, Glyph.top, Glyph.right, Glyph.bottom);
+            if (Checked)
+            {
+                RECT Dot = Glyph;
+                ::InflateRect(&Dot, -3, -3);
+                ::SelectObject(hdc, ::GetStockObject(NULL_PEN));
+                ::SelectObject(hdc, AccentBrush());
+                ::Ellipse(hdc, Dot.left, Dot.top, Dot.right, Dot.bottom);
+            }
+        }
+        else
+        {
+            ::Rectangle(hdc, Glyph.left, Glyph.top, Glyph.right, Glyph.bottom);
+            if (Checked)
+            {
+                HPEN CheckPen = ::CreatePen(PS_SOLID, 2, Accent);
+                HGDIOBJ OldCheckPen = ::SelectObject(hdc, CheckPen);
+                ::SelectObject(hdc, ::GetStockObject(NULL_BRUSH));
+                ::MoveToEx(hdc, Glyph.left + 3, Glyph.top + GlyphSize / 2, nullptr);
+                ::LineTo(hdc, Glyph.left + GlyphSize * 2 / 5, Glyph.top + GlyphSize - 4);
+                ::LineTo(hdc, Glyph.right - 3, Glyph.top + 3);
+                ::SelectObject(hdc, OldCheckPen);
+                ::DeleteObject(CheckPen);
+            }
+        }
+
+        ::SelectObject(hdc, OldPen);
+        ::SelectObject(hdc, OldBrush);
+        ::DeleteObject(BorderPen);
+
+        RECT TextRect = Rect;
+        TextRect.left = Glyph.right + 5;
+        TextRect.right -= 2;
+        ::SetBkMode(hdc, TRANSPARENT);
+        ::SetTextColor(hdc, ::IsWindowEnabled(hWnd) ? Text : Muted);
+        ::DrawTextW(hdc, Label, -1, &TextRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        if (Focused)
+        {
+            RECT FocusRect = TextRect;
+            ::DrawFocusRect(hdc, &FocusRect);
+        }
+
         ::SelectObject(hdc, OldFont);
         return;
     }
@@ -581,6 +688,541 @@ inline LRESULT CALLBACK TrackBarProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM
     return ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
 }
 
+inline LRESULT CALLBACK StaticFrameProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, UINT_PTR /*uIDSubclass*/, DWORD_PTR /*dwRefData*/)
+{
+    if (uMsg == WM_ERASEBKGND)
+    {
+        return 1;
+    }
+    if (uMsg == WM_PAINT)
+    {
+        PAINTSTRUCT Paint;
+        HDC hdc = ::BeginPaint(hWnd, &Paint);
+        RECT Rect;
+        ::GetClientRect(hWnd, &Rect);
+
+        // Framed statics are used as separators and page placeholders. The
+        // native frame colours stay light in dark mode, so redraw them with
+        // the palette border instead. Only the frame is painted: a large
+        // placeholder (IDC_SETTING_INFO) sits under the settings page and
+        // must stay transparent, otherwise it erases the page controls.
+        if (Rect.bottom - Rect.top <= 3)
+        {
+            ::FillRect(hdc, &Rect, BackgroundBrush());
+            RECT Line = Rect;
+            Line.bottom = Line.top + 1;
+            ::FillRect(hdc, &Line, BorderBrush());
+        }
+        else if (Rect.right - Rect.left <= 3)
+        {
+            ::FillRect(hdc, &Rect, BackgroundBrush());
+            RECT Line = Rect;
+            Line.right = Line.left + 1;
+            ::FillRect(hdc, &Line, BorderBrush());
+        }
+        else
+        {
+            ::FrameRect(hdc, &Rect, BorderBrush());
+        }
+
+        ::EndPaint(hWnd, &Paint);
+        return 0;
+    }
+    return ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
+}
+
+// TreeView and ListView keep a system client edge (WS_EX_CLIENTEDGE), which
+// stays light in dark mode. Keep its geometry but replace the non-client
+// painting with the palette border so the frame matches the rest of Shell64.
+inline void PaintScrollArrow(HDC hdc, const RECT & Button, bool Horizontal, bool Forward, bool Disabled)
+{
+    const COLORREF Color = Disabled ? Border : Muted;
+    HBRUSH Brush = ::CreateSolidBrush(Color);
+    HPEN Pen = ::CreatePen(PS_SOLID, 1, Color);
+    HGDIOBJ OldBrush = ::SelectObject(hdc, Brush);
+    HGDIOBJ OldPen = ::SelectObject(hdc, Pen);
+
+    const int CenterX = (Button.left + Button.right) / 2;
+    const int CenterY = (Button.top + Button.bottom) / 2;
+    POINT Points[3];
+    if (Horizontal)
+    {
+        if (Forward)
+        {
+            Points[0].x = CenterX - 2; Points[0].y = CenterY - 4;
+            Points[1].x = CenterX - 2; Points[1].y = CenterY + 4;
+            Points[2].x = CenterX + 3; Points[2].y = CenterY;
+        }
+        else
+        {
+            Points[0].x = CenterX + 2; Points[0].y = CenterY - 4;
+            Points[1].x = CenterX + 2; Points[1].y = CenterY + 4;
+            Points[2].x = CenterX - 3; Points[2].y = CenterY;
+        }
+    }
+    else
+    {
+        if (Forward)
+        {
+            Points[0].x = CenterX - 4; Points[0].y = CenterY - 2;
+            Points[1].x = CenterX + 4; Points[1].y = CenterY - 2;
+            Points[2].x = CenterX;     Points[2].y = CenterY + 3;
+        }
+        else
+        {
+            Points[0].x = CenterX - 4; Points[0].y = CenterY + 2;
+            Points[1].x = CenterX + 4; Points[1].y = CenterY + 2;
+            Points[2].x = CenterX;     Points[2].y = CenterY - 3;
+        }
+    }
+    ::Polygon(hdc, Points, 3);
+
+    ::SelectObject(hdc, OldBrush);
+    ::SelectObject(hdc, OldPen);
+    ::DeleteObject(Brush);
+    ::DeleteObject(Pen);
+}
+
+// Paints one scroll bar into the given rectangle using the Shell64 palette.
+// Shared by the non-client fallback and the click-through overlay window.
+inline void PaintScrollBarPixels(HDC hdc, const RECT & Bar, const SCROLLBARINFO & Info, bool Horizontal)
+{
+    const bool Disabled = (Info.rgstate[0] & STATE_SYSTEM_UNAVAILABLE) != 0;
+    const int ButtonSize = Info.dxyLineButton > 0 ? Info.dxyLineButton : 17;
+
+    ::FillRect(hdc, &Bar, SurfaceBrush());
+    RECT Edge = Bar;
+    ::FrameRect(hdc, &Edge, BorderBrush());
+
+    RECT Start = Bar;
+    RECT End = Bar;
+    if (Horizontal)
+    {
+        Start.right = Start.left + ButtonSize;
+        End.left = End.right - ButtonSize;
+    }
+    else
+    {
+        Start.bottom = Start.top + ButtonSize;
+        End.top = End.bottom - ButtonSize;
+    }
+    PaintScrollArrow(hdc, Start, Horizontal, false, Disabled);
+    PaintScrollArrow(hdc, End, Horizontal, true, Disabled);
+
+    RECT Thumb;
+    if (Horizontal)
+    {
+        Thumb.left = Bar.left + Info.xyThumbTop;
+        Thumb.right = Bar.left + Info.xyThumbBottom;
+        Thumb.top = Bar.top + 1;
+        Thumb.bottom = Bar.bottom - 1;
+    }
+    else
+    {
+        Thumb.top = Bar.top + Info.xyThumbTop;
+        Thumb.bottom = Bar.top + Info.xyThumbBottom;
+        Thumb.left = Bar.left + 1;
+        Thumb.right = Bar.right - 1;
+    }
+    if (Thumb.right > Thumb.left && Thumb.bottom > Thumb.top)
+    {
+        ::FillRect(hdc, &Thumb, TickBrush());
+        ::FrameRect(hdc, &Thumb, BorderBrush());
+    }
+}
+
+// comctl32 paints the scroll bars of classic common controls itself and does
+// not route them through the owner's WM_NCPAINT. Draw the palette scroll bar
+// on top of the non-client band so the thumb and arrows stay visible and dark
+// until the overlay window takes over.
+inline void PaintScrollBar(HWND hWnd, HDC hdc, LONG ObjectId)
+{
+    SCROLLBARINFO Info;
+    ZeroMemory(&Info, sizeof(Info));
+    Info.cbSize = sizeof(Info);
+    if (!::GetScrollBarInfo(hWnd, ObjectId, &Info))
+    {
+        return;
+    }
+    if ((Info.rgstate[0] & (STATE_SYSTEM_INVISIBLE | STATE_SYSTEM_OFFSCREEN)) != 0)
+    {
+        return;
+    }
+
+    RECT WindowRect;
+    ::GetWindowRect(hWnd, &WindowRect);
+    RECT Bar = Info.rcScrollBar;
+    ::OffsetRect(&Bar, -WindowRect.left, -WindowRect.top);
+    if (Bar.right <= Bar.left || Bar.bottom <= Bar.top)
+    {
+        return;
+    }
+
+    PaintScrollBarPixels(hdc, Bar, Info, ObjectId == OBJID_HSCROLL);
+}
+
+// The native common-control scroll bar cannot be custom drawn: comctl32 paints
+// it directly while the user interacts with it, which makes any colour set in
+// WM_NCPAINT flash back to the system scroll bar. Instead a small click-through
+// child window is placed exactly on top of the native scroll bar. It paints the
+// Shell64 palette and forwards all input to the native scroll bar underneath,
+// so scrolling keeps working while the system colours stay hidden.
+struct ScrollOverlayState
+{
+    HWND Owner;
+    bool Horizontal;
+    bool HasGeometry;
+    bool Visible;
+    RECT Geometry;
+    int ThumbTop;
+    int ThumbBottom;
+    bool Disabled;
+};
+
+const UINT ScrollOverlayUpdate = WM_APP + 0x51;
+
+inline void PositionScrollOverlay(HWND hOverlay, ScrollOverlayState * State)
+{
+    if (State == nullptr)
+    {
+        return;
+    }
+
+    const LONG ObjectId = State->Horizontal ? OBJID_HSCROLL : OBJID_VSCROLL;
+    SCROLLBARINFO Info;
+    ZeroMemory(&Info, sizeof(Info));
+    Info.cbSize = sizeof(Info);
+    if (!::IsWindow(State->Owner) || !::GetScrollBarInfo(State->Owner, ObjectId, &Info) ||
+        (Info.rgstate[0] & (STATE_SYSTEM_INVISIBLE | STATE_SYSTEM_OFFSCREEN)) != 0)
+    {
+        if (State->Visible)
+        {
+            State->Visible = false;
+            ::ShowWindow(hOverlay, SW_HIDE);
+        }
+        return;
+    }
+
+    HWND Parent = ::GetParent(State->Owner);
+    if (Parent == nullptr)
+    {
+        return;
+    }
+
+    POINT Points[2] = {{Info.rcScrollBar.left, Info.rcScrollBar.top},
+                       {Info.rcScrollBar.right, Info.rcScrollBar.bottom}};
+    ::MapWindowPoints(HWND_DESKTOP, Parent, Points, 2);
+    RECT Geometry = {Points[0].x, Points[0].y, Points[1].x, Points[1].y};
+    if (Geometry.right <= Geometry.left || Geometry.bottom <= Geometry.top)
+    {
+        if (State->Visible)
+        {
+            State->Visible = false;
+            ::ShowWindow(hOverlay, SW_HIDE);
+        }
+        return;
+    }
+
+    const bool Disabled = (Info.rgstate[0] & STATE_SYSTEM_UNAVAILABLE) != 0;
+    const bool GeometryChanged = !State->HasGeometry ||
+        Geometry.left != State->Geometry.left || Geometry.top != State->Geometry.top ||
+        Geometry.right != State->Geometry.right || Geometry.bottom != State->Geometry.bottom;
+
+    if (GeometryChanged || !State->Visible)
+    {
+        State->Geometry = Geometry;
+        State->HasGeometry = true;
+        State->Visible = true;
+        State->ThumbTop = Info.xyThumbTop;
+        State->ThumbBottom = Info.xyThumbBottom;
+        State->Disabled = Disabled;
+        ::SetWindowPos(hOverlay, HWND_TOP, Geometry.left, Geometry.top,
+                       Geometry.right - Geometry.left, Geometry.bottom - Geometry.top,
+                       SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        ::InvalidateRect(hOverlay, nullptr, FALSE);
+        return;
+    }
+
+    if (Info.xyThumbTop != State->ThumbTop || Info.xyThumbBottom != State->ThumbBottom ||
+        Disabled != State->Disabled)
+    {
+        State->ThumbTop = Info.xyThumbTop;
+        State->ThumbBottom = Info.xyThumbBottom;
+        State->Disabled = Disabled;
+        ::InvalidateRect(hOverlay, nullptr, FALSE);
+    }
+}
+
+inline void PaintScrollOverlay(HWND hOverlay, ScrollOverlayState * State)
+{
+    PAINTSTRUCT Paint;
+    HDC hdc = ::BeginPaint(hOverlay, &Paint);
+    RECT Client;
+    ::GetClientRect(hOverlay, &Client);
+    ::FillRect(hdc, &Client, SurfaceBrush());
+
+    SCROLLBARINFO Info;
+    ZeroMemory(&Info, sizeof(Info));
+    Info.cbSize = sizeof(Info);
+    const LONG ObjectId = State->Horizontal ? OBJID_HSCROLL : OBJID_VSCROLL;
+    if (::GetScrollBarInfo(State->Owner, ObjectId, &Info))
+    {
+        PaintScrollBarPixels(hdc, Client, Info, State->Horizontal);
+    }
+    ::EndPaint(hOverlay, &Paint);
+}
+
+inline LRESULT CALLBACK ScrollOverlayProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+
+inline void EnsureScrollOverlayClass()
+{
+    static bool Registered = false;
+    if (Registered)
+    {
+        return;
+    }
+
+    WNDCLASSEXW WindowClass;
+    ZeroMemory(&WindowClass, sizeof(WindowClass));
+    WindowClass.cbSize = sizeof(WindowClass);
+    WindowClass.style = CS_HREDRAW | CS_VREDRAW;
+    WindowClass.lpfnWndProc = ScrollOverlayProc;
+    WindowClass.hInstance = ::GetModuleHandleW(nullptr);
+    WindowClass.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
+    WindowClass.lpszClassName = L"Shell64ScrollOverlay";
+    ::RegisterClassExW(&WindowClass);
+    Registered = true;
+}
+
+inline LRESULT CALLBACK ScrollOverlayProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    ScrollOverlayState * State = (ScrollOverlayState *)::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
+    switch (uMsg)
+    {
+    case WM_NCHITTEST:
+        // Forward mouse input to the native scroll bar underneath.
+        return HTTRANSPARENT;
+    case WM_ERASEBKGND:
+        return 1;
+    case WM_PAINT:
+        if (State != nullptr)
+        {
+            PaintScrollOverlay(hWnd, State);
+        }
+        else
+        {
+            PAINTSTRUCT Paint;
+            ::BeginPaint(hWnd, &Paint);
+            ::EndPaint(hWnd, &Paint);
+        }
+        return 0;
+    case ScrollOverlayUpdate:
+        PositionScrollOverlay(hWnd, State);
+        return 0;
+    case WM_TIMER:
+        if (wParam == 1)
+        {
+            PositionScrollOverlay(hWnd, State);
+        }
+        return 0;
+    case WM_CREATE:
+        ::SetTimer(hWnd, 1, 50, nullptr);
+        return 0;
+    case WM_NCDESTROY:
+        ::KillTimer(hWnd, 1);
+        if (State != nullptr)
+        {
+            if (::IsWindow(State->Owner))
+            {
+                ::RemovePropW(State->Owner, State->Horizontal ? L"Shell64ScrollOverlayH" : L"Shell64ScrollOverlayV");
+            }
+            delete State;
+            ::SetWindowLongPtrW(hWnd, GWLP_USERDATA, 0);
+        }
+        return 0;
+    default:
+        return ::DefWindowProcW(hWnd, uMsg, wParam, lParam);
+    }
+}
+
+inline void AttachScrollOverlays(HWND hWnd)
+{
+    if (::GetPropW(hWnd, L"Shell64ScrollOverlayH") != nullptr)
+    {
+        return;
+    }
+
+    // The overlay clips the native scroll bar out, but only while the control
+    // itself clips against siblings that are above it.
+    const LONG_PTR Style = ::GetWindowLongPtrW(hWnd, GWL_STYLE);
+    if ((Style & WS_CLIPSIBLINGS) == 0)
+    {
+        ::SetWindowLongPtrW(hWnd, GWL_STYLE, Style | WS_CLIPSIBLINGS);
+        ::SetWindowPos(hWnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+    }
+
+    EnsureScrollOverlayClass();
+    HWND Parent = ::GetParent(hWnd);
+    if (Parent == nullptr)
+    {
+        return;
+    }
+
+    for (int Index = 0; Index < 2; ++Index)
+    {
+        const bool Horizontal = Index == 0;
+        ScrollOverlayState * State = new ScrollOverlayState();
+        ZeroMemory(State, sizeof(*State));
+        State->Owner = hWnd;
+        State->Horizontal = Horizontal;
+        State->ThumbTop = -1;
+        State->ThumbBottom = -1;
+
+        HWND Overlay = ::CreateWindowExW(0, L"Shell64ScrollOverlay", L"", WS_CHILD | WS_CLIPSIBLINGS,
+                                         0, 0, 0, 0, Parent, nullptr, ::GetModuleHandleW(nullptr), nullptr);
+        if (Overlay == nullptr)
+        {
+            delete State;
+            continue;
+        }
+
+        ::SetWindowLongPtrW(Overlay, GWLP_USERDATA, (LONG_PTR)State);
+        ::SetPropW(hWnd, Horizontal ? L"Shell64ScrollOverlayH" : L"Shell64ScrollOverlayV", (HANDLE)Overlay);
+        PositionScrollOverlay(Overlay, State);
+    }
+}
+
+inline void UpdateScrollOverlays(HWND hWnd)
+{
+    HWND Overlay = (HWND)::GetPropW(hWnd, L"Shell64ScrollOverlayH");
+    if (Overlay != nullptr)
+    {
+        ::SendMessageW(Overlay, ScrollOverlayUpdate, 0, 0);
+    }
+    Overlay = (HWND)::GetPropW(hWnd, L"Shell64ScrollOverlayV");
+    if (Overlay != nullptr)
+    {
+        ::SendMessageW(Overlay, ScrollOverlayUpdate, 0, 0);
+    }
+}
+
+inline LRESULT CALLBACK EditScrollFrameProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, UINT_PTR /*uIDSubclass*/, DWORD_PTR /*dwRefData*/)
+{
+    if (uMsg == WM_NCDESTROY)
+    {
+        HWND Overlay = (HWND)::GetPropW(hWnd, L"Shell64ScrollOverlayH");
+        if (Overlay != nullptr)
+        {
+            ::DestroyWindow(Overlay);
+        }
+        Overlay = (HWND)::GetPropW(hWnd, L"Shell64ScrollOverlayV");
+        if (Overlay != nullptr)
+        {
+            ::DestroyWindow(Overlay);
+        }
+        return ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
+    }
+
+    // The overlay polls as a fallback, but reacting to scrolling keeps the
+    // thumb in sync while the user drags the bar or the caret scrolls the text.
+    switch (uMsg)
+    {
+    case WM_SIZE:
+    case WM_WINDOWPOSCHANGED:
+    case WM_MOUSEWHEEL:
+    case WM_VSCROLL:
+    case WM_HSCROLL:
+    case WM_KEYDOWN:
+    case WM_SYSKEYDOWN:
+        {
+            const LRESULT Result = ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            UpdateScrollOverlays(hWnd);
+            return Result;
+        }
+    default:
+        break;
+    }
+    return ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
+}
+
+inline LRESULT CALLBACK ListTreeFrameProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, UINT_PTR /*uIDSubclass*/, DWORD_PTR /*dwRefData*/)
+{
+    if (uMsg == WM_NCPAINT)
+    {
+        HDC hdc = ::GetWindowDC(hWnd);
+        if (hdc != nullptr)
+        {
+            RECT WindowRect;
+            ::GetWindowRect(hWnd, &WindowRect);
+            const int WindowW = WindowRect.right - WindowRect.left;
+            const int WindowH = WindowRect.bottom - WindowRect.top;
+
+            POINT ClientOrigin = {0, 0};
+            ::ClientToScreen(hWnd, &ClientOrigin);
+            const int OffsetX = ClientOrigin.x - WindowRect.left;
+            const int OffsetY = ClientOrigin.y - WindowRect.top;
+
+            RECT ClientRect;
+            ::GetClientRect(hWnd, &ClientRect);
+            const int RightEdge = OffsetX + ClientRect.right;
+            const int BottomEdge = OffsetY + ClientRect.bottom;
+
+            HBRUSH Edge = BorderBrush();
+            RECT Band = {0, 0, WindowW, OffsetY};
+            ::FillRect(hdc, &Band, Edge);
+            Band = {0, BottomEdge, WindowW, WindowH};
+            ::FillRect(hdc, &Band, Edge);
+            Band = {0, OffsetY, OffsetX, BottomEdge};
+            ::FillRect(hdc, &Band, Edge);
+            Band = {RightEdge, OffsetY, WindowW, BottomEdge};
+            ::FillRect(hdc, &Band, Edge);
+
+            PaintScrollBar(hWnd, hdc, OBJID_HSCROLL);
+            PaintScrollBar(hWnd, hdc, OBJID_VSCROLL);
+
+            ::ReleaseDC(hWnd, hdc);
+        }
+        return 0;
+    }
+
+    if (uMsg == WM_NCDESTROY)
+    {
+        HWND Overlay = (HWND)::GetPropW(hWnd, L"Shell64ScrollOverlayH");
+        if (Overlay != nullptr)
+        {
+            ::DestroyWindow(Overlay);
+        }
+        Overlay = (HWND)::GetPropW(hWnd, L"Shell64ScrollOverlayV");
+        if (Overlay != nullptr)
+        {
+            ::DestroyWindow(Overlay);
+        }
+        return ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
+    }
+
+    // The overlay follows the control when it scrolls, resizes or changes its
+    // scroll ranges. The overlay itself polls as a fallback, but reacting to
+    // these messages keeps the thumb in sync while dragging.
+    switch (uMsg)
+    {
+    case WM_SIZE:
+    case WM_WINDOWPOSCHANGED:
+    case WM_MOUSEWHEEL:
+    case WM_VSCROLL:
+    case WM_HSCROLL:
+    case WM_KEYDOWN:
+    case WM_SYSKEYDOWN:
+        {
+            const LRESULT Result = ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            UpdateScrollOverlays(hWnd);
+            return Result;
+        }
+    default:
+        break;
+    }
+    return ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
+}
+
 inline BOOL CALLBACK ThemeChildProc(HWND hWnd, LPARAM /*Param*/)
 {
     wchar_t ClassName[64];
@@ -593,6 +1235,15 @@ inline BOOL CALLBACK ThemeChildProc(HWND hWnd, LPARAM /*Param*/)
         // The native client-edge draws a light 1px border around the brush.
         ::SetWindowLongPtr(hWnd, GWL_EXSTYLE, ::GetWindowLongPtr(hWnd, GWL_EXSTYLE) & ~WS_EX_CLIENTEDGE);
         ::SetWindowPos(hWnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+        // Multiline notes have a native scroll bar that keeps painting in the
+        // system colours even with the control theme removed. Cover it with the
+        // same click-through overlay used by the tree and list views.
+        const LONG_PTR Style = ::GetWindowLongPtr(hWnd, GWL_STYLE);
+        if ((Style & (WS_VSCROLL | WS_HSCROLL)) != 0)
+        {
+            ::SetWindowSubclass(hWnd, EditScrollFrameProc, 9, 0);
+            AttachScrollOverlays(hWnd);
+        }
     }
     else if (Length > 0 && _wcsicmp(ClassName, L"ComboBox") == 0)
     {
@@ -636,18 +1287,46 @@ inline BOOL CALLBACK ThemeChildProc(HWND hWnd, LPARAM /*Param*/)
     }
     else if (Length > 0 && _wcsicmp(ClassName, L"SysTreeView32") == 0)
     {
-        DisableControlTheme(hWnd);
+        ApplyDarkExplorerTheme(hWnd);
         ::SendMessageW(hWnd, TVM_SETBKCOLOR, 0, (LPARAM)Background);
         ::SendMessageW(hWnd, TVM_SETTEXTCOLOR, 0, (LPARAM)Text);
         ::SendMessageW(hWnd, TVM_SETLINECOLOR, 0, (LPARAM)Border);
         ::SendMessageW(hWnd, TVM_SETINSERTMARKCOLOR, 0, (LPARAM)Accent);
+        ::SetWindowSubclass(hWnd, ListTreeFrameProc, 8, 0);
+        AttachScrollOverlays(hWnd);
+        ::RedrawWindow(hWnd, nullptr, nullptr, RDW_FRAME | RDW_INVALIDATE);
     }
     else if (Length > 0 && _wcsicmp(ClassName, L"SysListView32") == 0)
     {
-        DisableControlTheme(hWnd);
+        ApplyDarkExplorerTheme(hWnd);
         ::SendMessageW(hWnd, LVM_SETBKCOLOR, 0, (LPARAM)Background);
         ::SendMessageW(hWnd, LVM_SETTEXTBKCOLOR, 0, (LPARAM)Background);
         ::SendMessageW(hWnd, LVM_SETTEXTCOLOR, 0, (LPARAM)Text);
+        ::SetWindowSubclass(hWnd, ListTreeFrameProc, 8, 0);
+        AttachScrollOverlays(hWnd);
+        ::RedrawWindow(hWnd, nullptr, nullptr, RDW_FRAME | RDW_INVALIDATE);
+    }
+    else if (Length > 0 && _wcsicmp(ClassName, L"Static") == 0)
+    {
+        // Etched/black/gray frames and SS_SUNKEN are drawn with the system
+        // 3D colours, which stay white in dark mode. Drop the frame bits and
+        // paint the separator or placeholder ourselves.
+        const LONG_PTR Style = ::GetWindowLongPtr(hWnd, GWL_STYLE);
+        const LONG_PTR Type = Style & SS_TYPEMASK;
+        if (Type == SS_BLACKFRAME || Type == SS_GRAYFRAME || Type == SS_WHITEFRAME ||
+            Type == SS_ETCHEDHORZ || Type == SS_ETCHEDVERT || Type == SS_ETCHEDFRAME ||
+            (Style & SS_SUNKEN) != 0)
+        {
+            // The 3D frame styles also come with a raised system edge
+            // (WS_EX_STATICEDGE), which would still draw a light border around
+            // the control even after the frame itself is replaced.
+            const LONG_PTR ExStyle = ::GetWindowLongPtr(hWnd, GWL_EXSTYLE);
+            const LONG_PTR EdgeStyles = WS_EX_STATICEDGE | WS_EX_CLIENTEDGE;
+            ::SetWindowLongPtr(hWnd, GWL_STYLE, Style & ~(LONG_PTR)SS_TYPEMASK & ~(LONG_PTR)SS_SUNKEN);
+            ::SetWindowLongPtr(hWnd, GWL_EXSTYLE, ExStyle & ~EdgeStyles);
+            ::SetWindowPos(hWnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+            ::SetWindowSubclass(hWnd, StaticFrameProc, 7, 0);
+        }
     }
     else
     {
@@ -670,6 +1349,22 @@ inline void ThemeControls(HWND hWnd)
 // without touching the individual WTL message maps.
 inline LRESULT CALLBACK DialogCtlColorProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, UINT_PTR /*uIDSubclass*/, DWORD_PTR /*dwRefData*/)
 {
+    // ATL's dialog procedure forwards the client erase to DefWindowProc,
+    // which uses the window class brush (the classic light COLOR_BTNFACE).
+    // WM_CTLCOLORDLG alone therefore leaves settings pages and plugin
+    // dialogs with a light background. Paint the client ourselves so every
+    // themed dialog gets the Shell64 background, including child pages.
+    if (uMsg == WM_ERASEBKGND)
+    {
+        HDC hdc = (HDC)wParam;
+        if (hdc != nullptr)
+        {
+            RECT Rect;
+            ::GetClientRect(hWnd, &Rect);
+            ::FillRect(hdc, &Rect, BackgroundBrush());
+        }
+        return 1;
+    }
     switch (uMsg)
     {
     case WM_CTLCOLORDLG:
