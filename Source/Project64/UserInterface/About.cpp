@@ -33,6 +33,36 @@ LRESULT CAboutDlg::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lPara
     SetWindowDetais(IDC_THANKYOU, IDC_CORE_THANK_LIST, L"Thanks also goes to:", m_BoldFont);
     SetWindowDetais(IDC_THANKYOU_LIST, IDC_THANKYOU, L"Jahra!n, Witten, RadeonUser, Azimer, Shygoo, Frank, LuigiBlood, theboy181, Gonetz, BlueToonYoshi, Kimbjo, Melchior, retroben, AIO, and krom", m_TextFont);
 
+    // The text above is reflowed at runtime, so place the Close button below
+    // the last control and grow the dialog if the text ended up taller than
+    // the template. Right-align it with the text column (the logo spans the
+    // same width); the reflowed paragraph itself can measure narrower than
+    // the column, which would pull the button away from the right edge.
+    CWindow Column = GetDlgItem(IDC_BMP_LOGO);
+    CWindow CloseButton = GetDlgItem(IDOK);
+    CRect rcColumn, rcLast, rcButton, rcClient;
+    Column.GetWindowRect(&rcColumn);
+    ::MapWindowPoints(nullptr, m_hWnd, (LPPOINT)&rcColumn, 2);
+    GetDlgItem(IDC_THANKYOU_LIST).GetWindowRect(&rcLast);
+    ::MapWindowPoints(nullptr, m_hWnd, (LPPOINT)&rcLast, 2);
+    CloseButton.GetWindowRect(&rcButton);
+    ::MapWindowPoints(nullptr, m_hWnd, (LPPOINT)&rcButton, 2);
+
+    const int Gap = (int)(8 * DPIScale);
+    const int Top = rcLast.bottom + Gap;
+    CloseButton.SetWindowPos(nullptr, rcColumn.right - rcButton.Width(), Top, 0, 0,
+                             SWP_NOACTIVATE | SWP_NOSIZE | SWP_NOOWNERZORDER);
+
+    GetClientRect(&rcClient);
+    const int Needed = Top + rcButton.Height() + Gap;
+    if (Needed > rcClient.Height())
+    {
+        CRect rcWindow;
+        GetWindowRect(&rcWindow);
+        SetWindowPos(nullptr, 0, 0, rcWindow.Width(), rcWindow.Height() + (Needed - rcClient.Height()),
+                     SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOOWNERZORDER | SWP_NOZORDER);
+    }
+
     return TRUE;
 }
 
@@ -49,9 +79,13 @@ void CAboutDlg::SetWindowDetais(int nIDDlgItem, int nAboveIDDlgItem, const wchar
     CRect rcWin;
     Wnd.GetWindowRect(&rcWin);
     ::MapWindowPoints(nullptr, m_hWnd, (LPPOINT)&rcWin, 2);
-    if (hDC.DrawText(Text, -1, &rcWin, DT_LEFT | DT_CALCRECT | DT_WORDBREAK | DT_NOCLIP) > 0)
+    // Keep the template width so every text box lines up as one column; only
+    // the height is recalculated for the reflowed text.
+    const int Width = rcWin.Width();
+    CRect rcCalc = rcWin;
+    if (hDC.DrawText(Text, -1, &rcCalc, DT_LEFT | DT_CALCRECT | DT_WORDBREAK | DT_NOCLIP) > 0)
     {
-        Wnd.SetWindowPos(nullptr, 0, 0, rcWin.Width(), rcWin.Height(), SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOOWNERZORDER);
+        Wnd.SetWindowPos(nullptr, 0, 0, Width, rcCalc.Height(), SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOOWNERZORDER);
     }
     
     CWindow AboveWnd = GetDlgItem(nAboveIDDlgItem);
