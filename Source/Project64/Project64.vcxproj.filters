@@ -523,9 +523,6 @@
     <Image Include="UserInterface\Bitmaps\AboutScreenLogo.bmp">
       <Filter>Resource Files</Filter>
     </Image>
-    <Image Include="UserInterface\Bitmaps\AboutScreenLogoHDPI.bmp">
-      <Filter>Resource Files</Filter>
-    </Image>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="UserInterface\UIResources.rc">
