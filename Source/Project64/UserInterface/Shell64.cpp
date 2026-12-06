@@ -1684,37 +1684,51 @@ void CShell64::UpdateTopBarRects(const RECT & Client)
     int Top = Scaled(12, Scale);
     int ButtonWidth = Scaled(36, Scale);
     int SearchWidth = Scaled(220, Scale);
-    const int SegmentBasis[ShellRegion_Count] = {60, 62, 54, 74};
-    const int CoverBasis[CoverStyle_Count] = {46, 46};
+    // Extra breathing room between the view, cover, region and search controls.
+    int GroupGap = Gap + Scaled(8, Scale);
     int SegmentWidths[ShellRegion_Count];
     int CoverWidths[CoverStyle_Count];
     int RegionWidth = 0;
     int CoverWidth = 0;
+    // Region and cover filters are icon-only, so every segment is the same
+    // size as the view buttons.
     for (int i = 0; i < ShellRegion_Count; i++)
     {
-        SegmentWidths[i] = Scaled(SegmentBasis[i], Scale);
+        SegmentWidths[i] = ButtonWidth;
         RegionWidth += SegmentWidths[i];
     }
     for (int i = 0; i < CoverStyle_Count; i++)
     {
-        CoverWidths[i] = Scaled(CoverBasis[i], Scale);
+        CoverWidths[i] = ButtonWidth;
         CoverWidth += CoverWidths[i];
     }
 
     int Right = Client.right - Margin;
     int TitleRight = Scaled(ShellLogoLeft + ShellLogoWidth, Scale) + Gap;
     int Available = Right - TitleRight;
-    int Needed = ButtonWidth * 3 + RegionWidth + CoverWidth + SearchWidth + Gap * 3;
+    int Needed = ButtonWidth * 3 + RegionWidth + CoverWidth + SearchWidth + GroupGap * 3;
     if (Available < Needed)
     {
         SearchWidth = ShellMax(Scaled(90, Scale),
-                               Available - ButtonWidth * 3 - RegionWidth - CoverWidth - Gap * 3);
-        if (Right - ButtonWidth * 3 - RegionWidth - CoverWidth - Gap * 3 - SearchWidth < TitleRight)
+                               Available - ButtonWidth * 3 - RegionWidth - CoverWidth - GroupGap * 3);
+        if (Right - ButtonWidth * 3 - RegionWidth - CoverWidth - GroupGap * 3 - SearchWidth < TitleRight)
         {
             ButtonWidth = Scaled(32, Scale);
+            RegionWidth = 0;
+            CoverWidth = 0;
+            for (int i = 0; i < ShellRegion_Count; i++)
+            {
+                SegmentWidths[i] = ButtonWidth;
+                RegionWidth += SegmentWidths[i];
+            }
+            for (int i = 0; i < CoverStyle_Count; i++)
+            {
+                CoverWidths[i] = ButtonWidth;
+                CoverWidth += CoverWidths[i];
+            }
         }
         // Narrow fallback: compress the segments instead of hiding the filter.
-        int RegionSpace = Available - ButtonWidth * 3 - CoverWidth - SearchWidth - Gap * 3;
+        int RegionSpace = Available - ButtonWidth * 3 - CoverWidth - SearchWidth - GroupGap * 3;
         if (RegionSpace < RegionWidth)
         {
             RegionSpace = ShellMax(Scaled(96, Scale), RegionSpace);
@@ -1726,7 +1740,7 @@ void CShell64::UpdateTopBarRects(const RECT & Client)
                 RegionWidth += SegmentWidths[i];
             }
         }
-        int CoverSpace = Available - ButtonWidth * 3 - RegionWidth - SearchWidth - Gap * 3;
+        int CoverSpace = Available - ButtonWidth * 3 - RegionWidth - SearchWidth - GroupGap * 3;
         if (CoverSpace < CoverWidth)
         {
             CoverSpace = ShellMax(Scaled(40, Scale), CoverSpace);
@@ -1745,7 +1759,7 @@ void CShell64::UpdateTopBarRects(const RECT & Client)
     m_SearchRect.right = Right;
     m_SearchRect.bottom = Top + Height;
 
-    m_RegionRect.left = m_SearchRect.left - Gap - RegionWidth;
+    m_RegionRect.left = m_SearchRect.left - GroupGap - RegionWidth;
     m_RegionRect.top = Top;
     m_RegionRect.right = m_RegionRect.left + RegionWidth;
     m_RegionRect.bottom = Top + Height;
@@ -1759,7 +1773,7 @@ void CShell64::UpdateTopBarRects(const RECT & Client)
         SegmentLeft = m_RegionSegments[i].right;
     }
 
-    m_CoverRect.left = m_RegionRect.left - Gap - CoverWidth;
+    m_CoverRect.left = m_RegionRect.left - GroupGap - CoverWidth;
     m_CoverRect.top = Top;
     m_CoverRect.right = m_CoverRect.left + CoverWidth;
     m_CoverRect.bottom = Top + Height;
@@ -1773,7 +1787,7 @@ void CShell64::UpdateTopBarRects(const RECT & Client)
         CoverLeft = m_CoverSegments[i].right;
     }
 
-    m_ViewTableRect.left = m_CoverRect.left - Gap - ButtonWidth;
+    m_ViewTableRect.left = m_CoverRect.left - GroupGap - ButtonWidth;
     m_ViewTableRect.top = Top;
     m_ViewTableRect.right = m_ViewTableRect.left + ButtonWidth;
     m_ViewTableRect.bottom = Top + Height;
@@ -2445,15 +2459,10 @@ void CShell64::DrawViewButtons(HDC hdc)
 
 void CShell64::DrawRegionFilter(HDC hdc)
 {
-    const wchar_t * Labels[ShellRegion_Count] = {L"ALL", L"EU", L"USA", L"JAPAN"};
     const UINT Icons[ShellRegion_Count] = {IDI_RegionAll, IDI_RegionEU, IDI_RegionUSA, IDI_RegionJapan};
 
     float Scale = ShellScale();
     const int IconSize = Scaled(18, Scale);
-    const int IconGap = Scaled(5, Scale);
-    const int Padding = Scaled(3, Scale);
-    HGDIOBJ OldFont = SelectObject(hdc, m_SmallFont);
-    SetBkMode(hdc, TRANSPARENT);
     for (int i = 0; i < ShellRegion_Count; i++)
     {
         int Region = ShellRegionOrder[i];
@@ -2464,31 +2473,15 @@ void CShell64::DrawRegionFilter(HDC hdc)
         FrameRect(hdc, &Segment, Active || Hovered ? m_AccentBrush : m_BorderBrush);
 
         HICON Icon = LoadShellIcon(Icons[Region], IconSize);
-        SIZE TextSize = {0, 0};
-        GetTextExtentPoint32W(hdc, Labels[Region], (int)wcslen(Labels[Region]), &TextSize);
-
-        // Center the icon + label as one group inside the segment.
-        int ContentWidth = (Icon != nullptr ? IconSize + IconGap : 0) + TextSize.cx;
-        int ContentLeft = Segment.left + (Segment.right - Segment.left - ContentWidth) / 2;
-        ContentLeft = ShellMax(ContentLeft, (int)Segment.left + Padding);
-        int CenterY = Segment.top + (Segment.bottom - Segment.top) / 2;
-
-        int TextLeft = ContentLeft;
         if (Icon != nullptr)
         {
-            DrawShellIcon(hdc, ContentLeft, CenterY - IconSize / 2, Icon, IconSize);
+            // Icon-only segment; the label lives in the hover hint.
+            int IconLeft = Segment.left + (Segment.right - Segment.left - IconSize) / 2;
+            int IconTop = Segment.top + (Segment.bottom - Segment.top - IconSize) / 2;
+            DrawShellIcon(hdc, IconLeft, IconTop, Icon, IconSize);
             DestroyIcon(Icon);
-            TextLeft += IconSize + IconGap;
         }
-
-        RECT TextRect = Segment;
-        TextRect.left = TextLeft;
-        TextRect.right = ShellMax(TextLeft + 1, (int)Segment.right - Padding);
-        SetTextColor(hdc, Active || Hovered ? ShellColor_Accent() : ShellColor_Muted());
-        DrawTextW(hdc, Labels[Region], (int)wcslen(Labels[Region]), &TextRect,
-                  DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
     }
-    SelectObject(hdc, OldFont);
 }
 
 void CShell64::DrawCoverStyleFilter(HDC hdc)
