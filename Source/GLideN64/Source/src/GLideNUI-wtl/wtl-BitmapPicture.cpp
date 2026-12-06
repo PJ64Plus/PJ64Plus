@@ -15,9 +15,17 @@ LRESULT CBitmapPicture::OnPaint(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lPara
 	CRect rect;
 	GetClientRect(&rect);
 
-	CBrush PaintBrush;
-	HBRUSH OldBrush = dc.SelectBrush(m_BackgroundBrush);
-	dc.PatBlt(rect.left, rect.top, rect.Width(), rect.Height(), PATCOPY);
+	// Ask the parent which brush it uses for static controls. The Shell64
+	// dialog theme answers with the dark page background, while an unthemed
+	// dialog returns the system face colour. Painting a fixed colour here
+	// would leave a visible square behind an icon with a transparent
+	// background.
+	HBRUSH Background = (HBRUSH)::SendMessage(::GetParent(m_hWnd), WM_CTLCOLORSTATIC, (WPARAM)dc.m_hDC, (LPARAM)m_hWnd);
+	if (Background == nullptr)
+	{
+		Background = m_BackgroundBrush;
+	}
+	::FillRect(dc.m_hDC, &rect, Background);
 	if (m_ResourceIcon)
 	{
 		CIcon hIcon = (HICON)::LoadImage(ModuleHelper::GetResourceInstance(), m_nResourceID > 0 ? MAKEINTRESOURCE(m_nResourceID) : m_strResourceName.c_str(), IMAGE_ICON, m_IconWidth, m_IconHeight, LR_DEFAULTCOLOR | LR_DEFAULTSIZE);
@@ -26,7 +34,6 @@ LRESULT CBitmapPicture::OnPaint(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lPara
 			dc.DrawIconEx(0, 0, hIcon, rect.Width(), rect.Height(), 0, NULL, DI_NORMAL);
 		}
 	}
-	dc.SelectBrush(OldBrush);
 	return 0;
 }
 
