@@ -301,16 +301,7 @@ LRESULT CSettingConfig::OnPageListItemChanged(NMHDR* /*phdr*/)
     HTREEITEM hItem = m_PagesTreeList.GetSelectedItem();
     CSettingsPage * Page = (CSettingsPage *)m_PagesTreeList.GetItemData(hItem);
 
-    if (Page)
-    {
-        if (m_CurrentPage)
-        {
-            m_CurrentPage->HidePage();
-        }
-        m_CurrentPage = Page;
-        m_CurrentPage->ShowPage();
-        ::EnableWindow(GetDlgItem(IDC_RESET_PAGE), m_CurrentPage->EnableReset());
-    }
+    SwitchToPage(Page);
 
     return 0;   // Return value ignored
 }
@@ -340,17 +331,51 @@ LRESULT CSettingConfig::OnPageListClicked(NMHDR*)
 
 	CSettingsPage * Page = (CSettingsPage *)m_PagesTreeList.GetItemData(hItem);
 
-	if (Page)
-	{
-		if (m_CurrentPage)
-		{
-			m_CurrentPage->HidePage();
-		}
-		m_CurrentPage = Page;
-		m_CurrentPage->ShowPage();
-		::EnableWindow(GetDlgItem(IDC_RESET_PAGE), m_CurrentPage->EnableReset());
-	}
+	SwitchToPage(Page);
 	return 0;
+}
+
+void CSettingConfig::SwitchToPage(CSettingsPage * Page)
+{
+    if (Page == nullptr)
+    {
+        return;
+    }
+
+    if (m_CurrentPage)
+    {
+        m_CurrentPage->HidePage();
+    }
+    m_CurrentPage = Page;
+    m_CurrentPage->ShowPage();
+
+    // The pages are sibling dialogs that share the same rectangle. Their
+    // background erase is clipped around their child windows (WS_CLIPCHILDREN),
+    // so transparent children such as the group boxes would keep the pixels of
+    // the page that was just hidden and the two pages end up drawn over each
+    // other. Put the new page on top and make it repaint its complete client,
+    // background and children included, before anything else can paint there.
+    HWND hPage = nullptr;
+    for (HWND hChild = ::GetWindow(m_hWnd, GW_CHILD); hChild != nullptr; hChild = ::GetWindow(hChild, GW_HWNDNEXT))
+    {
+        WCHAR ClassName[64];
+        if (::GetClassNameW(hChild, ClassName, (int)_countof(ClassName)) == 0 ||
+            _wcsicmp(ClassName, L"#32770") != 0 ||
+            !::IsWindowVisible(hChild))
+        {
+            continue;
+        }
+        hPage = hChild;
+        break;
+    }
+
+    if (hPage != nullptr)
+    {
+        ::SetWindowPos(hPage, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        ::RedrawWindow(hPage, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW | RDW_ALLCHILDREN);
+    }
+
+    ::EnableWindow(GetDlgItem(IDC_RESET_PAGE), m_CurrentPage->EnableReset());
 }
 
 LRESULT	CSettingConfig::OnSettingPageChanged(UINT /*uMsg*/, WPARAM /*wPage*/, LPARAM /*lParam*/)

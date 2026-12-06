@@ -28,12 +28,21 @@ BOOL CPartialGroupBox::AttachToDlgItem(HWND parent, UINT dlgID)
 	return Attach(::GetDlgItem(parent, dlgID));
 }
 
-BOOL CPartialGroupBox::OnEraseBkgnd(HDC /*hDC*/)
+BOOL CPartialGroupBox::OnEraseBkgnd(HDC hDC)
 {
-	// Keep the interior transparent: the dialog page already painted the
-	// Shell64 background there, and filling it here would cover the sibling
-	// controls that sit inside the group box. Suppressing the native erase
-	// also prevents the system button face from flashing white.
+	// The dialog page erases its background with WS_CLIPCHILDREN, so the
+	// rectangle this group box covers is skipped. When the interior stays
+	// transparent the pixels of the page that was shown before are never
+	// cleared and the old page shows through the new one. Clear the client
+	// with the Shell64 background instead of the native button face. Group
+	// boxes are kept at the bottom of the z-order and carry WS_CLIPSIBLINGS,
+	// so this cannot paint over the controls that sit inside the group.
+	if (hDC != nullptr)
+	{
+		CRect Client;
+		GetClientRect(Client);
+		::FillRect(hDC, Client, Shell64Theme::BackgroundBrush());
+	}
 	return TRUE;
 }
 
@@ -57,6 +66,12 @@ void CPartialGroupBox::OnPaint(HDC /*hDC*/)
 	// Paint group box manually
 	CRect controlrect;
 	GetClientRect(controlrect);
+
+	// Clear the interior with the page background. The parent page erases its
+	// client with WS_CLIPCHILDREN, so without this the area covered by the
+	// group box keeps the pixels of the previously shown page. WS_CLIPSIBLINGS
+	// keeps the fill from covering the controls that sit inside the group.
+	dc.FillRect(controlrect, Shell64Theme::BackgroundBrush());
 
 	CFontHandle font = GetFont();
 

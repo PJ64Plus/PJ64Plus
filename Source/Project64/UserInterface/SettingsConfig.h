@@ -37,6 +37,7 @@ private:
     void UpdateAdvanced(bool AdvancedMode, HTREEITEM hItem);
     void ApplySettings(bool UpdateScreen);
     void BoldChangedPages(HTREEITEM hItem);
+    void SwitchToPage(CSettingsPage * Page);
 
     typedef std::list<CConfigSettingSection *> SETTING_SECTIONS;
 
