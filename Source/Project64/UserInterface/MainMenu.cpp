@@ -630,17 +630,20 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
         }
         if (MenuID >= ID_LANG_START && MenuID < ID_LANG_END)
         {
-            MENUITEMINFO menuinfo;
-            wchar_t String[300];
-
-            menuinfo.cbSize = sizeof(MENUITEMINFO);
-            menuinfo.fMask = MIIM_TYPE;
-            menuinfo.fType = MFT_STRING;
-            menuinfo.dwTypeData = String;
-            menuinfo.cch = sizeof(String);
-            GetMenuItemInfo((HMENU)m_MenuHandle, MenuID, FALSE, &menuinfo);
-
-            g_Lang->SetLanguage(stdstr().FromUTF16(String).c_str());
+            // The language entries live in the File submenu, so asking the menu
+            // bar for the item by command ID cannot find them and leaves the
+            // name unread. The IDs are assigned in the same order as the
+            // language list that builds that submenu, so use the list directly.
+            LanguageList & LangList = g_Lang->GetLangList();
+            int Offset = MenuID - ID_LANG_START;
+            for (LanguageList::iterator Language = LangList.begin(); Language != LangList.end(); Language++)
+            {
+                if (Offset-- == 0)
+                {
+                    g_Lang->SetLanguage(Language->LanguageName.c_str());
+                    break;
+                }
+            }
             break;
         }
         return false;
