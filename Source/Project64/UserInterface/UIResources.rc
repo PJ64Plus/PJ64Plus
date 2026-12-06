@@ -109,6 +109,10 @@ IDI_SubmenuBorder       ICON                    "Icons\\submenu-border.ico"
 
 IDI_SubmenuAccent       ICON                    "Icons\\submenu-accent.ico"
 
+IDI_CheatsExpand        ICON                    "Icons\\cheats-expand.ico"
+
+IDI_CheatsCollapse      ICON                    "Icons\\cheats-collapse.ico"
+
 IDI_RegionAll           ICON                    "Icons\\globe.ico"
 
 IDI_RegionEU            ICON                    "Icons\\eu.ico"

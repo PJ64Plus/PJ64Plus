@@ -84,7 +84,7 @@ LRESULT CCheatsUI::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lPara
         CRect rc;
         GetClientRect(&rc);
         m_StateBtn.SetWindowPos(HWND_TOP, rc.Width() - 16, 0, 16, rc.Height(), 0);
-        m_StateBtn.SetIcon(AtlLoadIconImage(MAKEINTRESOURCE(IDI_RIGHT), LR_DEFAULTCOLOR));
+        m_StateBtn.SetIcon(AtlLoadIconImage(MAKEINTRESOURCE(IDI_CheatsExpand), LR_DEFAULTCOLOR));
     }
     CRect rcDlg, rcParent;
     GetWindowRect(&rcDlg);
@@ -142,7 +142,7 @@ LRESULT CCheatsUI::OnStateChange(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWnd
 
         RECT clientrect;
         GetClientRect(&clientrect);
-        m_StateBtn.SetIcon(AtlLoadIconImage(MAKEINTRESOURCE(IDI_LEFT), LR_DEFAULTCOLOR));
+        m_StateBtn.SetIcon(AtlLoadIconImage(MAKEINTRESOURCE(IDI_CheatsCollapse), LR_DEFAULTCOLOR));
         m_StateBtn.SetWindowPos(HWND_TOP, (clientrect.right - clientrect.left) - 16, 0, 16, clientrect.bottom - clientrect.top, 0);
         m_EditCheat.ShowWindow(SW_SHOW);
     }
@@ -154,7 +154,7 @@ LRESULT CCheatsUI::OnStateChange(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWnd
 
         RECT clientrect;
         GetClientRect(&clientrect);
-        m_StateBtn.SetIcon(AtlLoadIconImage(MAKEINTRESOURCE(IDI_RIGHT), LR_DEFAULTCOLOR));
+        m_StateBtn.SetIcon(AtlLoadIconImage(MAKEINTRESOURCE(IDI_CheatsExpand), LR_DEFAULTCOLOR));
         m_StateBtn.SetWindowPos(HWND_TOP, (clientrect.right - clientrect.left) - 16, 0, 16, clientrect.bottom - clientrect.top, 0);
         m_EditCheat.ShowWindow(SW_HIDE);
     }
@@ -189,6 +189,9 @@ LRESULT CCheatList::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lPar
         WS_CHILD | WS_VISIBLE | WS_VSCROLL | TVS_HASLINES | TVS_HASBUTTONS | TVS_LINESATROOT | TVS_DISABLEDRAGDROP | WS_TABSTOP | TVS_FULLROWSELECT,
         WS_EX_CLIENTEDGE, (HMENU)IDC_MYTREE);
     m_hCheatTree.SetWindowLong(GWL_STYLE, TVS_CHECKBOXES | TVS_SHOWSELALWAYS | m_hCheatTree.GetWindowLong(GWL_STYLE));
+    // The tree is created after ThemeDialog() enumerated the dialog, so theme
+    // it explicitly or it keeps the white system background.
+    Shell64Theme::ThemeControl(m_hCheatTree);
 
     CImageList hImageList;
     hImageList.Create(16, 16, ILC_COLOR24 | ILC_MASK, 40, 40);

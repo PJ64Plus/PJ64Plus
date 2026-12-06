@@ -43,6 +43,8 @@
 #define IDI_CompatUnknown               40239
 #define IDI_StarMuted                   40240
 #define IDI_StarAccent                  40241
+#define IDI_CheatsExpand                40242
+#define IDI_CheatsCollapse              40243
 #define IDB_TRI_STATE                   113
 #define IDD_Cheats_DumpMemory           117
 #define IDD_Debugger_Memory             118

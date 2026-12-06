@@ -327,9 +327,56 @@ inline void PaintButton(HWND hWnd, HDC hdc)
     ::FillRect(hdc, &Rect, Fill);
     ::DeleteObject(Fill);
 
-    HBRUSH Edge = ::CreateSolidBrush((Checked || Focused) ? Accent : Border);
+    const bool IsIconButton = (Style & BS_ICON) != 0;
+    HBRUSH Edge = ::CreateSolidBrush((Checked || (Focused && !IsIconButton)) ? Accent : Border);
     ::FrameRect(hdc, &Rect, Edge);
     ::DeleteObject(Edge);
+
+    // Icon buttons have an empty caption and an HICON instead (the cheat
+    // panel uses a full-height 16px strip). Drawing the caption gives a
+    // stretched "Button1" over the strip, so paint the icon itself at its
+    // native size and centre it in the client area.
+    if ((Style & BS_ICON) != 0)
+    {
+        HICON Icon = (HICON)::SendMessageW(hWnd, BM_GETIMAGE, IMAGE_ICON, 0);
+        if (Icon != nullptr)
+        {
+            int IconWidth = 16;
+            int IconHeight = 16;
+            ICONINFO Info = {0};
+            if (::GetIconInfo(Icon, &Info))
+            {
+                BITMAP ColorBitmap = {0};
+                if (::GetObject(Info.hbmColor, sizeof(ColorBitmap), &ColorBitmap) != 0)
+                {
+                    IconWidth = ColorBitmap.bmWidth;
+                    IconHeight = ColorBitmap.bmHeight;
+                }
+                if (Info.hbmColor != nullptr)
+                {
+                    ::DeleteObject(Info.hbmColor);
+                }
+                if (Info.hbmMask != nullptr)
+                {
+                    ::DeleteObject(Info.hbmMask);
+                }
+            }
+            const int IconX = Rect.left + (Rect.right - Rect.left - IconWidth) / 2;
+            const int IconY = Rect.top + (Rect.bottom - Rect.top - IconHeight) / 2;
+            if (Focused)
+            {
+                // A full-height accent frame around a 16px strip looks like a
+                // giant teal box, so highlight only the area around the icon.
+                RECT Band = {Rect.left + 1, IconY - 3, Rect.right - 1, IconY + IconHeight + 3};
+                HBRUSH BandBrush = ::CreateSolidBrush(Selection);
+                ::FillRect(hdc, &Band, BandBrush);
+                ::DeleteObject(BandBrush);
+            }
+            ::DrawIconEx(hdc, IconX, IconY, Icon, IconWidth, IconHeight, 0, nullptr, DI_NORMAL);
+            ::SelectObject(hdc, OldFont);
+            return;
+        }
+    }
 
     ::SetBkMode(hdc, TRANSPARENT);
     ::SetTextColor(hdc, ::IsWindowEnabled(hWnd) ? (Checked ? Accent : Text) : Muted);
@@ -1452,7 +1499,7 @@ inline std::vector<HWND> &PendingGroupBoxes()
     return List;
 }
 
-inline BOOL CALLBACK ThemeChildProc(HWND hWnd, LPARAM /*Param*/)
+inline void ThemeControl(HWND hWnd)
 {
     wchar_t ClassName[64];
     const int Length = ::GetClassNameW(hWnd, ClassName, _countof(ClassName));
@@ -1598,6 +1645,11 @@ inline BOOL CALLBACK ThemeChildProc(HWND hWnd, LPARAM /*Param*/)
     {
         SetDarkControl(hWnd);
     }
+}
+
+inline BOOL CALLBACK ThemeChildProc(HWND hWnd, LPARAM /*Param*/)
+{
+    ThemeControl(hWnd);
     return TRUE;
 }
 
