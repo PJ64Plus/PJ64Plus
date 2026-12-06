@@ -117,13 +117,11 @@ for %%F in ("RSP 1.7.dll" RSP-HLE.dll) do (
 
 call :CopyRequired "%ROOT%\%PLUGINDIR%\GFX\GLideN64\GLideN64.dll" "%OUT%\Plugin\GFX\GLideN64\"
 if errorlevel 1 exit /B 1
-for %%F in (GLideN64.ini GLideN64.custom.ini) do (
-    if exist "%ROOT%\%PLUGINDIR%\GFX\GLideN64\%%F" copy /Y "%ROOT%\%PLUGINDIR%\GFX\GLideN64\%%F" "%OUT%\Plugin\GFX\GLideN64\" >nul
-)
-if exist "%ROOT%\%PLUGINDIR%\GFX\GLideN64\shaders" (
-    call :CopyTree "%ROOT%\%PLUGINDIR%\GFX\GLideN64\shaders" "%OUT%\Plugin\GFX\GLideN64\shaders"
-    if errorlevel 1 exit /B 1
-)
+rem GLideN64.ini is generated at runtime and contains absolute paths for the
+rem machine that ran the plugin, so it is not shipped. GLideN64 creates a clean
+rem one on first start. Fork-specific overrides live in GLideN64.custom.ini.
+if exist "%ROOT%\%PLUGINDIR%\GFX\GLideN64\GLideN64.custom.ini" copy /Y "%ROOT%\%PLUGINDIR%\GFX\GLideN64\GLideN64.custom.ini" "%OUT%\Plugin\GFX\GLideN64\" >nul
+rem Shader caches are GPU/driver specific and are rebuilt on demand.
 if exist "%ROOT%\%PLUGINDIR%\GFX\GLideN64\translations" (
     call :CopyTree "%ROOT%\%PLUGINDIR%\GFX\GLideN64\translations" "%OUT%\Plugin\GFX\GLideN64\translations"
     if errorlevel 1 exit /B 1

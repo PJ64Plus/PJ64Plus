@@ -161,7 +161,7 @@ if not exist "%VSINSTALL%\VC\Tools\MSVC" (
 
 echo [3/7] Checking required project files...
 set "MISSING=0"
-for %%F in (Project64.sln Source\Project64\Project64.vcxproj Source\Project64-input\Project64-input.vcxproj Source\GLideN64\GLideN64.vcxproj Source\UpdateVersion\UpdateVersion.vcxproj external\sdl.vcxproj PropertySheets\Platform.props) do (
+for %%F in (Project64.sln Source\Project64\Project64.vcxproj Source\Project64-input\Project64-input.vcxproj Source\GLideN64\GLideN64.vcxproj Source\GLideN64\ts2lang.vcxproj Source\UpdateVersion\UpdateVersion.vcxproj external\sdl.vcxproj PropertySheets\Platform.props) do (
     if not exist "%%F" (
         echo [ERROR] Missing file: %%F
         set "MISSING=1"
@@ -257,6 +257,9 @@ if "%BUILD_INPUT%"=="1" (
 if "%BUILD_GLIDEN64%"=="1" (
     echo   - GLideN64 plugin
     "%MSBUILD%" "Source\GLideN64\GLideN64.vcxproj" %MSBOPTS% /t:%ACTION%
+    if errorlevel 1 goto fail
+    echo   - GLideN64 translations
+    "%MSBUILD%" "Source\GLideN64\ts2lang.vcxproj" %MSBOPTS% /t:%ACTION%
     if errorlevel 1 goto fail
 )
 

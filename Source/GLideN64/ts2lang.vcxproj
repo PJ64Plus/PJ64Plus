@@ -36,9 +36,11 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ItemDefinitionGroup>
     <PostBuildEvent>
-      <Command>if not exist "$(SolutionDir)Plugin\$(Platform)\GFX\GLideN64" mkdir "$(SolutionDir)Plugin\$(Platform)\GFX\GLideN64"
-if not exist "$(SolutionDir)Plugin\$(Platform)\GFX\GLideN64\translations" mkdir "$(SolutionDir)Plugin\$(Platform)\GFX\GLideN64\translations"
-"$(TargetDir)ts2lang.exe" "$(SolutionDir)Source\GLideN64\Source\translations" "$(SolutionDir)Plugin\$(Platform)\GFX\GLideN64\translations"
+      <Command Condition="'$(Platform)'=='Win32'">if not exist "$(SolutionDir)Plugin\GFX\GLideN64\translations" mkdir "$(SolutionDir)Plugin\GFX\GLideN64\translations"
+"$(TargetDir)ts2lang.exe" "$(SolutionDir)Source\GLideN64\Source\translations" "$(SolutionDir)Plugin\GFX\GLideN64\translations"
+</Command>
+      <Command Condition="'$(Platform)'=='x64'">if not exist "$(SolutionDir)Plugin64\GFX\GLideN64\translations" mkdir "$(SolutionDir)Plugin64\GFX\GLideN64\translations"
+"$(TargetDir)ts2lang.exe" "$(SolutionDir)Source\GLideN64\Source\translations" "$(SolutionDir)Plugin64\GFX\GLideN64\translations"
 </Command>
       <Message>Converting .ts translations to .Lang...</Message>
     </PostBuildEvent>
