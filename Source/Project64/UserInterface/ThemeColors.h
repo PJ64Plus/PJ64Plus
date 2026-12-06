@@ -305,8 +305,18 @@ inline void PaintButton(HWND hWnd, HDC hdc)
         ::DrawTextW(hdc, Label, -1, &TextRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         if (Focused)
         {
+            // DrawFocusRect XORs against the dark face and therefore shows up
+            // as a bright white dotted box. Use a themed dotted accent frame
+            // instead so keyboard focus stays visible without breaking the
+            // dark palette (the controller tabs auto-focus their check box).
             RECT FocusRect = TextRect;
-            ::DrawFocusRect(hdc, &FocusRect);
+            HPEN FocusPen = ::CreatePen(PS_DOT, 1, Accent);
+            HGDIOBJ OldFocusPen = ::SelectObject(hdc, FocusPen);
+            HGDIOBJ OldFocusBrush = ::SelectObject(hdc, ::GetStockObject(NULL_BRUSH));
+            ::Rectangle(hdc, FocusRect.left, FocusRect.top, FocusRect.right, FocusRect.bottom);
+            ::SelectObject(hdc, OldFocusBrush);
+            ::SelectObject(hdc, OldFocusPen);
+            ::DeleteObject(FocusPen);
         }
 
         ::SelectObject(hdc, OldFont);
@@ -828,7 +838,23 @@ inline LRESULT CALLBACK BorderedStaticProc(HWND hWnd, UINT uMsg, WPARAM wParam, 
         RECT Rect;
         ::GetClientRect(hWnd, &Rect);
         ::FillRect(hdc, &Rect, SurfaceBrush());
-        ::FrameRect(hdc, &Rect, BorderBrush());
+
+        // The input plugin puts this property on the value field it is
+        // currently scanning for. Draw a two pixel accent frame so it stays
+        // obvious which mapping is waiting for a key press, including during
+        // the sequential "Setup" walk. Keep the property name in sync with
+        // wtl-ScanButton.cpp.
+        if (::GetPropW(hWnd, L"Shell64ScanHighlight") != nullptr)
+        {
+            RECT Highlight = Rect;
+            ::FrameRect(hdc, &Highlight, AccentBrush());
+            ::InflateRect(&Highlight, -1, -1);
+            ::FrameRect(hdc, &Highlight, AccentBrush());
+        }
+        else
+        {
+            ::FrameRect(hdc, &Rect, BorderBrush());
+        }
 
         wchar_t Label[512] = {0};
         ::GetWindowTextW(hWnd, Label, _countof(Label));
@@ -865,6 +891,16 @@ inline LRESULT CALLBACK BorderedStaticProc(HWND hWnd, UINT uMsg, WPARAM wParam, 
     {
         LRESULT Result = ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
         ::InvalidateRect(hWnd, nullptr, TRUE);
+        return Result;
+    }
+    // Enabling/disabling the page (the controller "plugged in" check box) makes
+    // Windows erase these value fields to the dialog background without asking
+    // the subclass to repaint, so the boxes appear to vanish. Forward the
+    // message first, then repaint the field with the palette.
+    if (uMsg == WM_ENABLE)
+    {
+        LRESULT Result = ::DefSubclassProc(hWnd, uMsg, wParam, lParam);
+        ::RedrawWindow(hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
         return Result;
     }
     return ::DefSubclassProc(hWnd, uMsg, wParam, lParam);

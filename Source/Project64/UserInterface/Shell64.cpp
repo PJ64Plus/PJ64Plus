@@ -4132,6 +4132,20 @@ void CShell64::OnTimer(void)
         return;
     }
 
+    // A modal dialog (for example the controller plugin's configuration
+    // sheet) disables the main window, but this child window keeps receiving
+    // its polling timer. Do not let the ROM browser react to the controller
+    // in the background, otherwise scanning A/Start for a mapping would also
+    // launch the selected game. Keep the previous state in sync so a button
+    // held while the dialog was open is not treated as a fresh press after it
+    // closes.
+    HWND RootWindow = ::GetAncestor(m_hWnd, GA_ROOT);
+    if (RootWindow == nullptr || !::IsWindowEnabled(RootWindow))
+    {
+        m_PrevButtons = State.wButtons;
+        return;
+    }
+
     WORD Pressed = (WORD)(State.wButtons & ~m_PrevButtons);
     m_PrevButtons = State.wButtons;
 
