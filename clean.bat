@@ -34,6 +34,7 @@ for %%P in ("Release" "Debug" "Release64" "Debug64") do (
         rem Textures; only the generated executables and symbol data go.
         call :RemoveFile "!OUT!\Project64.exe"
         call :RemoveFile "!OUT!\UpdateVersion.exe"
+        call :RemoveFile "!OUT!\ts2lang.exe"
         call :RemoveFile "!OUT!\JoinSettings.exe"
         call :RemoveFile "!OUT!\crash.dmp"
         call :RemoveDir  "!OUT!\lib"
