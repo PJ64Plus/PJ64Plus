@@ -1542,7 +1542,7 @@ void CMainGui::MeasureMenuItem(MEASUREITEMSTRUCT * MeasureItem)
         SelectObject(hdc, OldFont);
         DeleteObject(Font);
         ReleaseDC(m_hMainWindow, hdc);
-        int Extra = (int)((IconId != 0 ? 72 : 32) * DPIScale(m_hMainWindow) + 0.5f);
+        int Extra = (int)((IconId != 0 ? 68 : 32) * DPIScale(m_hMainWindow) + 0.5f);
         if (ShortcutWidth > 0)
         {
             Extra += ShortcutWidth + (int)(24 * DPIScale(m_hMainWindow) + 0.5f);
@@ -1622,7 +1622,7 @@ bool CMainGui::DrawMenuItem(const DRAWITEMSTRUCT * DrawItem)
     const bool Checked = (DrawItem->itemState & ODS_CHECKED) != 0;
     if (IconId != 0)
     {
-        int IconSize = (int)(24 * Scale + 0.5f);
+        int IconSize = (int)(20 * Scale + 0.5f);
         int IconLeft = Rect.left + (int)(12 * Scale + 0.5f);
         int IconTop = Rect.top + (Rect.bottom - Rect.top - IconSize) / 2;
         if (Checked)
@@ -1650,7 +1650,7 @@ bool CMainGui::DrawMenuItem(const DRAWITEMSTRUCT * DrawItem)
         }
     }
 
-    int TextLeft = Rect.left + (IconId != 0 ? (int)(44 * Scale + 0.5f) : 10);
+    int TextLeft = Rect.left + (IconId != 0 ? (int)(40 * Scale + 0.5f) : 10);
     if (Checked && IconId == 0)
     {
         RECT CheckRect = {Rect.left + 2, Rect.top, Rect.left + 18, Rect.bottom};
