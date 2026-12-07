@@ -67,7 +67,7 @@ END
 
 // Icon with lowest ID value placed first to ensure application icon
 // remains consistent on all systems.
-IDI_PJ64_Icon           ICON                    "Icons\\PJ64.ICO"
+IDI_PJ64_Icon           ICON                    "Icons\\p64plus.ico"
 
 IDI_RIGHT               ICON                    "Icons\\right.ico"
 

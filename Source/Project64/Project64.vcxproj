@@ -262,7 +262,7 @@
     <Image Include="UserInterface\Bitmaps\ListItems.bmp" />
     <Image Include="UserInterface\Bitmaps\tri-state.bmp" />
     <Image Include="UserInterface\Icons\left.ico" />
-    <Image Include="UserInterface\Icons\PJ64.ICO" />
+    <Image Include="UserInterface\Icons\p64plus.ico" />
     <Image Include="UserInterface\Icons\right.ico" />
   </ItemGroup>
   <ItemGroup>

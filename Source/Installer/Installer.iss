@@ -11,13 +11,13 @@ OutputDir={#BaseDir}\Bin\{#Configuration}
 OutputBaseFilename=Setup P64Plus 3.0
 VersionInfoDescription=Installation Setup of P64+ 3.0
 Compression=lzma2/ultra64
-WizardImageFile=Installer-Sidebar.bmp
-WizardSmallImageFile=Pj64LogoSmallImage.bmp
+WizardImageFile=installer_sidebar.bmp
+WizardSmallImageFile=P64Plus.bmp
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
 Uninstallable=not IsTaskSelected('portablemode')
 UninstallDisplayIcon={uninstallexe}
-SetupIconFile={#BaseDir}\Source\Project64\UserInterface\Icons\pj64.ico
+SetupIconFile={#BaseDir}\Source\Project64\UserInterface\Icons\p64plus.ico
 
 [Run]
 Filename: "{app}\P64Plus.exe"; Description: "{cm:LaunchProgram,{#StringChange('P64+', '&', '&&')}}"; Flags: nowait postinstall skipifsilent

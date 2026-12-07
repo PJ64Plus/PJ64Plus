@@ -505,7 +505,7 @@
     <Image Include="res\ListItems.bmp">
       <Filter>Resource Files</Filter>
     </Image>
-    <Image Include="UserInterface\Icons\PJ64.ICO">
+    <Image Include="UserInterface\Icons\p64plus.ico">
       <Filter>Resource Files</Filter>
     </Image>
     <Image Include="UserInterface\Icons\right.ico">
