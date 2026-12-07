@@ -12,9 +12,13 @@ if "%zip%" == "" (
 	)
 )
 
-set ZipFileName=project64
+set ZipFileName=P64Plus
 if not "%1" == "" set ZipFileName=%1
-if "%~2" == "x64" set VSPlatform=64
+set EXENAME=P64Plus.exe
+if "%~2" == "x64" (
+    set VSPlatform=64
+    set EXENAME=Project64.exe
+)
 
 
 SET current_dir=%cd%
@@ -42,12 +46,12 @@ md "%base_dir%\Bin\Package\Plugin%VSPlatform%\RSP"
 IF EXIST "%base_dir%\Plugin%VSPlatform%\GFX\GLideN64" (
 md "%base_dir%\Bin\Package\Plugin%VSPlatform%\GFX\GLideN64"
 copy "%base_dir%\Plugin%VSPlatform%\GFX\GLideN64\GLideN64.dll" "%base_dir%\Bin\Package\Plugin%VSPlatform%\GFX\GLideN64\GLideN64.dll"
-copy "%base_dir%\Plugin%VSPlatform%\GFX\GLideN64\*.ini" "%base_dir%\Bin\Package\Plugin%VSPlatform%\GFX\GLideN64"
+if exist "%base_dir%\Plugin%VSPlatform%\GFX\GLideN64\GLideN64.custom.ini" copy "%base_dir%\Plugin%VSPlatform%\GFX\GLideN64\GLideN64.custom.ini" "%base_dir%\Bin\Package\Plugin%VSPlatform%\GFX\GLideN64"
 md "%base_dir%\Bin\Package\Plugin%VSPlatform%\GFX\GLideN64\translations"
 copy "%base_dir%\Plugin%VSPlatform%\GFX\GLideN64\translations\*.Lang" "%base_dir%\Bin\Package\Plugin%VSPlatform%\GFX\GLideN64\translations"
 )
 
-copy "%base_dir%\Bin\Release%VSPlatform%\Project64.exe" "%base_dir%\Bin\Package"
+copy "%base_dir%\Bin\Release%VSPlatform%\%EXENAME%" "%base_dir%\Bin\Package"
 copy "%base_dir%\Config\Video.rdb" "%base_dir%\Bin\Package\Config"
 copy "%base_dir%\Config\Audio.rdb" "%base_dir%\Bin\Package\Config"
 copy "%base_dir%\Config\Cheats\*.cht" "%base_dir%\Bin\Package\Config\Cheats"

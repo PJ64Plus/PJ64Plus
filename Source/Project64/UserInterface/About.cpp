@@ -8,8 +8,8 @@ CAboutDlg::CAboutDlg()
 
 LRESULT CAboutDlg::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL & /*bHandled*/)
 {
-    Shell64Theme::SetDarkCaption(m_hWnd);
-    Shell64Theme::ThemeDialog(m_hWnd);
+    P64PlusTheme::SetDarkCaption(m_hWnd);
+    P64PlusTheme::ThemeDialog(m_hWnd);
 
     m_Logo.SubclassWindow(GetDlgItem(IDC_BMP_LOGO));
     m_Logo.SetBitmap(MAKEINTRESOURCE(IDB_ABOUT_LOGO));
@@ -101,12 +101,12 @@ void CAboutDlg::SetWindowDetais(int nIDDlgItem, int nAboveIDDlgItem, const wchar
 
 LRESULT CAboutDlg::OnColorStatic(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-    return Shell64Theme::CtlColor((HDC)wParam);
+    return P64PlusTheme::CtlColor((HDC)wParam);
 }
 
 LRESULT CAboutDlg::OnColorDialog(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-    return Shell64Theme::CtlColor((HDC)wParam);
+    return P64PlusTheme::CtlColor((HDC)wParam);
 }
 
 LRESULT CAboutDlg::OnEraseBackground(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/)
@@ -116,7 +116,7 @@ LRESULT CAboutDlg::OnEraseBackground(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lPar
     {
         RECT rect;
         GetClientRect(&rect);
-        FillRect(dc, &rect, Shell64Theme::BackgroundBrush());
+        FillRect(dc, &rect, P64PlusTheme::BackgroundBrush());
     }
     return TRUE;
 }

@@ -38,8 +38,8 @@ void WelcomeScreen::SelectGameDir(UINT /*Code*/, int /*id*/, HWND /*ctl*/)
 
 LRESULT WelcomeScreen::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-    Shell64Theme::SetDarkCaption(m_hWnd);
-    Shell64Theme::ThemeDialog(m_hWnd);
+    P64PlusTheme::SetDarkCaption(m_hWnd);
+    P64PlusTheme::ThemeDialog(m_hWnd);
 
     m_Logo.SubclassWindow(GetDlgItem(IDC_BMP_LOGO));
     m_Logo.SetBitmap(MAKEINTRESOURCE(IDB_ABOUT_LOGO));
@@ -64,37 +64,37 @@ LRESULT WelcomeScreen::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*l
 
 LRESULT WelcomeScreen::OnCtlColorStatic(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-    return Shell64Theme::CtlColor((HDC)wParam);
+    return P64PlusTheme::CtlColor((HDC)wParam);
 }
 
 LRESULT WelcomeScreen::OnColorDialog(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-    return Shell64Theme::CtlColor((HDC)wParam);
+    return P64PlusTheme::CtlColor((HDC)wParam);
 }
 
 LRESULT WelcomeScreen::OnColorEdit(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-    return Shell64Theme::CtlColor((HDC)wParam, true);
+    return P64PlusTheme::CtlColor((HDC)wParam, true);
 }
 
 LRESULT WelcomeScreen::OnColorListBox(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-    return Shell64Theme::CtlColor((HDC)wParam, true);
+    return P64PlusTheme::CtlColor((HDC)wParam, true);
 }
 
 BOOL WelcomeScreen::OnEraseBackground(CDCHandle dc)
 {
     RECT rect;
     GetClientRect(&rect);
-    dc.FillRect(&rect, Shell64Theme::BackgroundBrush());
+    dc.FillRect(&rect, P64PlusTheme::BackgroundBrush());
     return TRUE;
 }
 
 HBRUSH WelcomeScreen::OnCtlColorStatic(CDCHandle dc, CStatic /*wndStatic*/)
 {
-    dc.SetTextColor(Shell64Theme::Text);
+    dc.SetTextColor(P64PlusTheme::Text);
     dc.SetBkMode(TRANSPARENT);
-    return Shell64Theme::BackgroundBrush();
+    return P64PlusTheme::BackgroundBrush();
 }
 
 LRESULT WelcomeScreen::OnOkCmd(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL & /*bHandled*/)

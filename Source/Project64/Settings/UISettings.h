@@ -56,7 +56,7 @@ enum UISettingID
     DebuggerUI_TLBPos,
     DebuggerUI_ExceptionBPPos,
 
-    // Shell64
+    // P64Plus
     UserInterface_ShellViewMode,
     UserInterface_ShellRegionFilter,
     UserInterface_ShellCoverStyle,

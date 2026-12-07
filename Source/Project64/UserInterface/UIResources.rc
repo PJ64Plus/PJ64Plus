@@ -105,6 +105,72 @@ IDI_MenuDebugger        ICON                    "Icons\\menu-debugger.ico"
 
 IDI_MenuHelp            ICON                    "Icons\\menu-help.ico"
 
+IDI_MenuFolderOpen      ICON                    "Icons\\menu-folder-open.ico"
+
+IDI_MenuPackage         ICON                    "Icons\\menu-package.ico"
+
+IDI_MenuInfo            ICON                    "Icons\\menu-info.ico"
+
+IDI_MenuPlay            ICON                    "Icons\\menu-play.ico"
+
+IDI_MenuStop            ICON                    "Icons\\menu-stop.ico"
+
+IDI_MenuLanguages       ICON                    "Icons\\menu-languages.ico"
+
+IDI_MenuFolder          ICON                    "Icons\\menu-folder.ico"
+
+IDI_MenuRefresh         ICON                    "Icons\\menu-refresh.ico"
+
+IDI_MenuHistory         ICON                    "Icons\\menu-history.ico"
+
+IDI_MenuFolderClock     ICON                    "Icons\\menu-folder-clock.ico"
+
+IDI_MenuLogOut          ICON                    "Icons\\menu-log-out.ico"
+
+IDI_MenuRotate          ICON                    "Icons\\menu-rotate.ico"
+
+IDI_MenuPower           ICON                    "Icons\\menu-power.ico"
+
+IDI_MenuPause           ICON                    "Icons\\menu-pause.ico"
+
+IDI_MenuCamera          ICON                    "Icons\\menu-camera.ico"
+
+IDI_MenuGauge           ICON                    "Icons\\menu-gauge.ico"
+
+IDI_MenuDisc            ICON                    "Icons\\menu-disc.ico"
+
+IDI_MenuSave            ICON                    "Icons\\menu-save.ico"
+
+IDI_MenuUndo            ICON                    "Icons\\menu-undo.ico"
+
+IDI_MenuBookmark        ICON                    "Icons\\menu-bookmark.ico"
+
+IDI_MenuSparkles        ICON                    "Icons\\menu-sparkles.ico"
+
+IDI_MenuWand            ICON                    "Icons\\menu-wand.ico"
+
+IDI_MenuGamepad         ICON                    "Icons\\menu-gamepad.ico"
+
+IDI_MenuMaximize        ICON                    "Icons\\menu-maximize.ico"
+
+IDI_MenuPin             ICON                    "Icons\\menu-pin.ico"
+
+IDI_MenuMonitor         ICON                    "Icons\\menu-monitor.ico"
+
+IDI_MenuVolume          ICON                    "Icons\\menu-volume.ico"
+
+IDI_MenuCpu             ICON                    "Icons\\menu-cpu.ico"
+
+IDI_MenuActivity        ICON                    "Icons\\menu-activity.ico"
+
+IDI_MenuSettings        ICON                    "Icons\\menu-settings.ico"
+
+IDI_MenuMessage         ICON                    "Icons\\menu-message.ico"
+
+IDI_MenuGlobe           ICON                    "Icons\\menu-globe.ico"
+
+IDI_MenuHelpCircle      ICON                    "Icons\\menu-help-circle.ico"
+
 IDI_SubmenuBorder       ICON                    "Icons\\submenu-border.ico"
 
 IDI_SubmenuAccent       ICON                    "Icons\\submenu-accent.ico"
@@ -139,7 +205,7 @@ IDI_StarMuted           ICON                    "Icons\\star-muted.ico"
 
 IDI_StarAccent          ICON                    "Icons\\star-accent.ico"
 
-IDR_SHELL64_LOGO        RCDATA                  "Icons\\P64Plus_Logo_side.png"
+IDR_P64PLUS_LOGO        RCDATA                  "Icons\\P64Plus_Logo_side.png"
 
 IDR_FONT_PLAY_REGULAR   RCDATA                  "Fonts\\Play-Regular.ttf"
 

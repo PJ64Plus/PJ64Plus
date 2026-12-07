@@ -21,6 +21,7 @@
   <PropertyGroup Label="Globals">
     <ProjectGuid>{7E534C8E-1ACE-4A88-8807-39A11ED4DA18}</ProjectGuid>
     <RootNamespace>Project64</RootNamespace>
+    <TargetName Condition="'$(Platform)'=='Win32'">P64Plus</TargetName>
   </PropertyGroup>
   <PropertyGroup Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
@@ -98,7 +99,7 @@
     <ClCompile Include="UserInterface\MenuShortCuts.cpp" />
     <ClCompile Include="UserInterface\Notification.cpp" />
     <ClCompile Include="UserInterface\RomBrowser.cpp" />
-    <ClCompile Include="UserInterface\Shell64.cpp" />
+    <ClCompile Include="UserInterface\P64Plus.cpp" />
     <ClCompile Include="UserInterface\RomInformation.cpp" />
     <ClCompile Include="UserInterface\SettingsConfig.cpp" />
     <ClCompile Include="UserInterface\Settings\SettingsPage-AdvancedOptions.cpp" />
@@ -171,7 +172,7 @@
     <ClInclude Include="UserInterface\Notification.h" />
     <ClInclude Include="UserInterface\resource.h" />
     <ClInclude Include="UserInterface\RomBrowser.h" />
-    <ClInclude Include="UserInterface\Shell64.h" />
+    <ClInclude Include="UserInterface\P64Plus.h" />
     <ClInclude Include="UserInterface\ThemeColors.h" />
     <ClInclude Include="UserInterface\RomInformation.h" />
     <ClInclude Include="UserInterface\SettingsConfig.h" />

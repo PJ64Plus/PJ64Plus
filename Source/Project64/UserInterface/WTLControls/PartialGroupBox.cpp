@@ -34,14 +34,14 @@ BOOL CPartialGroupBox::OnEraseBkgnd(HDC hDC)
 	// rectangle this group box covers is skipped. When the interior stays
 	// transparent the pixels of the page that was shown before are never
 	// cleared and the old page shows through the new one. Clear the client
-	// with the Shell64 background instead of the native button face. Group
+	// with the P64Plus background instead of the native button face. Group
 	// boxes are kept at the bottom of the z-order and carry WS_CLIPSIBLINGS,
 	// so this cannot paint over the controls that sit inside the group.
 	if (hDC != nullptr)
 	{
 		CRect Client;
 		GetClientRect(Client);
-		::FillRect(hDC, Client, Shell64Theme::BackgroundBrush());
+		::FillRect(hDC, Client, P64PlusTheme::BackgroundBrush());
 	}
 	return TRUE;
 }
@@ -71,14 +71,14 @@ void CPartialGroupBox::OnPaint(HDC /*hDC*/)
 	// client with WS_CLIPCHILDREN, so without this the area covered by the
 	// group box keeps the pixels of the previously shown page. WS_CLIPSIBLINGS
 	// keeps the fill from covering the controls that sit inside the group.
-	dc.FillRect(controlrect, Shell64Theme::BackgroundBrush());
+	dc.FillRect(controlrect, P64PlusTheme::BackgroundBrush());
 
 	CFontHandle font = GetFont();
 
 	dc.SelectFont(font);
 	dc.SetMapMode(MM_TEXT);
 	dc.SetBkMode(TRANSPARENT);
-	dc.SetTextColor(Shell64Theme::Muted);
+	dc.SetTextColor(P64PlusTheme::Muted);
 
     stdstr grptext = GetCWindowText(m_hWnd);
 	CRect fontsizerect(0, 0, 0, 0);
@@ -89,18 +89,18 @@ void CPartialGroupBox::OnPaint(HDC /*hDC*/)
 	long Style = GetStyle();
 
 	// The native 3D edge colours stay light in dark mode; use the palette
-	// border instead so the separator above the controls matches Shell64.
+	// border instead so the separator above the controls matches P64Plus.
 	if ((Style & 0xF000) == BS_FLAT)
 	{
-		dc.Draw3dRect(framerect, Shell64Theme::Border, Shell64Theme::Border);
+		dc.Draw3dRect(framerect, P64PlusTheme::Border, P64PlusTheme::Border);
 		framerect.DeflateRect(1, 1);
-		dc.Draw3dRect(framerect, Shell64Theme::Border, Shell64Theme::Border);
+		dc.Draw3dRect(framerect, P64PlusTheme::Border, P64PlusTheme::Border);
 	}
 	else
 	{
-		Draw3dLine(dc, framerect, Shell64Theme::Border, Shell64Theme::Border);
+		Draw3dLine(dc, framerect, P64PlusTheme::Border, P64PlusTheme::Border);
 		framerect.DeflateRect(1, 1);
-		Draw3dLine(dc, framerect, Shell64Theme::Border, Shell64Theme::Border);
+		Draw3dLine(dc, framerect, P64PlusTheme::Border, P64PlusTheme::Border);
 	}
 
 	if (!grptext.empty())
@@ -125,12 +125,12 @@ void CPartialGroupBox::OnPaint(HDC /*hDC*/)
 		}
 
 		fontrect.InflateRect(2, 0);
-		dc.FillRect(fontrect, Shell64Theme::BackgroundBrush());
+		dc.FillRect(fontrect, P64PlusTheme::BackgroundBrush());
 		fontrect.DeflateRect(2, 0);
 
 		// Draw caption
 		dc.SetBkMode(TRANSPARENT);
-		dc.SetTextColor(Shell64Theme::Muted);
+		dc.SetTextColor(P64PlusTheme::Muted);
 
 		dc.DrawText(grptext.ToUTF16().c_str(), -1, fontrect, DT_SINGLELINE | DT_LEFT);
 	}

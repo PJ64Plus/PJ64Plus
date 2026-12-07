@@ -4,16 +4,18 @@ setlocal EnableExtensions EnableDelayedExpansion
 cd /d "%~dp0"
 set "ROOT=%CD%"
 
-echo Shell64 clean
+echo P64Plus clean
 echo   Root: %ROOT%
 echo.
 
 rem Never delete files that the emulator has open. This only checks the name;
 rem the production install lives elsewhere and is not touched by this script.
-tasklist /FI "IMAGENAME eq Project64.exe" 2>nul | find /I "Project64.exe" >nul
-if not errorlevel 1 (
-    echo [ERROR] Project64.exe is running. Close it and run clean.bat again.
-    endlocal & exit /B 1
+for %%E in (P64Plus.exe Project64.exe) do (
+    tasklist /FI "IMAGENAME eq %%E" 2>nul | find /I "%%E" >nul
+    if not errorlevel 1 (
+        echo [ERROR] %%E is running. Close it and run clean.bat again.
+        endlocal & exit /B 1
+    )
 )
 
 set "FAILED=0"
@@ -32,6 +34,7 @@ for %%P in ("Release" "Debug" "Release64" "Debug64") do (
     if exist "!OUT!" (
         rem Keep Config\Project64.cfg, Save, Logs, Screenshots, Scripts and
         rem Textures; only the generated executables and symbol data go.
+        call :RemoveFile "!OUT!\P64Plus.exe"
         call :RemoveFile "!OUT!\Project64.exe"
         call :RemoveFile "!OUT!\UpdateVersion.exe"
         call :RemoveFile "!OUT!\ts2lang.exe"
@@ -45,6 +48,7 @@ for %%P in ("Release" "Debug" "Release64" "Debug64") do (
         call :RemoveGlob "!OUT!\*.pdb"
         call :RemoveGlob "!OUT!\*.ilk"
         call :RemoveGlob "!OUT!\*.idb"
+        call :RemoveGlob "!OUT!\Setup P64Plus*.exe"
         call :RemoveGlob "!OUT!\Setup Project64*.exe"
     )
 )

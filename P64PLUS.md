@@ -1,6 +1,6 @@
-# Shell64
+# P64Plus
 
-Shell64 is de enige ROM-browser in Project64. De oude `SysListView32`-lijst,
+P64Plus is de enige ROM-browser in Project64. De oude `SysListView32`-lijst,
 de classic-weergave en alle schakelaars zijn verwijderd.
 
 ## Gedrag
@@ -62,7 +62,7 @@ Hover- en selectievlakken in de shell en de menubalk gebruiken `#202B34`.
 
 ## Venster en fullscreen
 
-Tijdens een spel in een gewoon venster blijft de Shell64-menubalk zichtbaar en
+Tijdens een spel in een gewoon venster blijft de P64Plus-menubalk zichtbaar en
 klikbaar. Het venster reserveert daarvoor ruimte boven het spelbeeld, zodat de
 menubalk het spel nooit overlapt. In fullscreen wordt de menubalk verborgen.
 
@@ -70,7 +70,7 @@ Maximaliseren tijdens een spel laat het beeld het beschikbare venster vullen
 met behoud van de aspect ratio uit de graphics-instellingen. Start een spel
 terwijl het shell-venster al gemaximaliseerd is, dan blijft het gemaximaliseerd:
 de game vult direct de bestaande clientruimte zonder eerst naar de windowed-maat
-terug te springen. Bij terugkeren naar een gewoon venster herstelt Shell64 de
+terug te springen. Bij terugkeren naar een gewoon venster herstelt P64Plus de
 ingestelde windowed-resolutie; de menubalk en statusbalk blijven daarbij op hun
 plaats.
 
@@ -107,7 +107,7 @@ Bin\x64\Release\Config\Covers\...
 ```
 
 In de werkbalk kies je met **TITLE** of **BOX** welke set de tegels gebruiken;
-de keuze wordt onthouden in `Shell64.ini`. Ontbreekt een cover in de gekozen
+de keuze wordt onthouden in `Project64.cfg`. Ontbreekt een cover in de gekozen
 set, dan toont de tegel een voorloopletter; er wordt niet teruggevallen op de
 andere set, zodat titelart en box-art nooit door elkaar staan. Voorbeeld:
 `NSME.png` of `Super_Mario_64.png`. Covers worden aspect-ratio-behoudend en
@@ -174,9 +174,8 @@ melding; clone de repository dan opnieuw.
 Vereisten: Visual Studio met de workload `Desktop development with C++` (plus
 de Windows 10 SDK). Git is niet nodig om te bouwen: de broncode van GLideN64 en
 SDL zit in de repository, dus ook een gedownloade zip (zonder `.git`) bouwt.
-Git heb je alleen nodig om te klonen of bij te werken. De bats draaien een
-volledige `rebuild -allplugins`; de uitvoer staat in
-`Bin\<platform>\Release\Project64.exe`.
+Git heb je alleen nodig om te klonen of bij te werken. De uitvoer staat in
+`bin\Release\P64Plus.exe` (Win32) en `bin\Release64\Project64.exe` (x64).
 
 Zonder platformargument bouwt `build.bat` zowel Win32 als x64 (Release, alle
 plugins); met `Win32` of `x64` bouw je één platform. Standaard gebeurt dat
@@ -187,6 +186,24 @@ zowel over projecten als binnen een project (`/MP`):
 ```bat
 build.bat -fast
 build.bat Release Win32 -allplugins -fast
+```
+
+Voor een complete release in één keer is er `build_all.bat`. Dat bouwt Release
+Win32 met alle plugins, de installer, de draagbare ZIP en het coverpakket, en
+controleert daarna of alle artefacten bestaan. Het script roept `build.bat` en
+`package.bat` aan, dus er is geen dubbele buildlogica:
+
+```bat
+build_all.bat
+```
+
+Het resultaat:
+
+```text
+bin\Release\P64Plus.exe
+bin\Release\Setup P64Plus 3.0.exe
+Package\P64Plus-Win32.zip
+Package\P64Plus-Covers.zip
 ```
 
 Is een build afgebroken of blijven er oude objectbestanden staan, gebruik dan
@@ -209,9 +226,9 @@ source-map. Dat is bewust: je hoeft dan niet bij elke build je eigen
 instellingen en covers te kopiëren.
 
 Voor distributeurs is er `package.bat`. Dat maakt een losstaande map
-`Package\Shell64-<platform>` met daarin de EXE, `Config`, `Plugin`, `Lang`,
+`Package\P64Plus-<platform>` met daarin de EXE, `Config`, `Plugin`, `Lang`,
 `Scripts` en lege `Save`/`Logs`/`Screenshots`/`Textures`-mappen. De map krijgt
-geen `Project64.cfg` mee; bij de eerste start maakt Shell64 die zelf aan. Alle
+geen `Project64.cfg` mee; bij de eerste start maakt P64Plus die zelf aan. Alle
 instellingen, covers en caches komen daardoor in `Config` van die draagbare map
 terecht, niet in de repository. De PNG-covers worden meegeleverd;
 `Covers.title.cache` en `Covers.box.cache` niet, want die worden bij de eerste
@@ -224,13 +241,37 @@ package.bat
 ```
 
 Zonder argument worden beide platformen verpakt. Het resultaat staat in
-`Package\Shell64-<platform>.zip` en kan direct naar iemand anders worden
+`Package\P64Plus-<platform>.zip` en kan direct naar iemand anders worden
 gestuurd. Zip je handmatig, pak dan de inhoud van de losstaande map in, niet de
 `Bin`-map.
 
+Naast de platform-ZIP maakt `package.bat` ook `Package\P64Plus-Covers.zip` met
+alleen `Config\Covers`. Dat is een optionele download voor wie de installer
+gebruikt of alleen de cover-art wil bijwerken: uitpakken en de `Config`-map
+samenvoegen met de bestaande `Config`-map naast `P64Plus.exe`. De covers zitten
+dus én in de draagbare ZIP én in dit aparte archief. Alleen het coverpakket
+maken kan met:
+
+```bat
+package.bat covers
+```
+
+## Installer
+
+`build.bat release win32 -installer` bouwt naast de EXE ook
+`Bin\Release\Setup P64Plus 3.0.exe`. Die installeert naar
+`C:\Program Files (x86)\P64+` en zet daar de EXE, de RDB's, de plug-ins,
+`Lang`, cheats, enhancements en de licenties neer. Er zit geen
+`Project64.cfg` in, dus de eerste start maakt een schone config aan.
+
+De installer bevat **geen covers**: hij maakt alleen lege
+`Config\Covers\title_covers` en `Config\Covers\box_covers`-mappen aan. Wie
+cover-art wil, pakt `P64Plus-Covers.zip` uit boven die installatiemap. Zo
+blijft de setup klein (ca. 6 MB) in plaats van ca. 235 MB.
+
 ## Licenties
 
-Shell64/Project64 valt onder de GNU GPL v2 (`license.md`). De ingebouwde
+P64Plus/Project64 valt onder de GNU GPL v2 (`license.md`). De ingebouwde
 GLideN64-plugin is ook GPLv2 en wordt door dit project aangepast; de vendored
 revisie en de lokale wijzigingen staan in `Source\GLideN64\VENDORED.md`. SDL
 valt onder de zlib-licentie.
@@ -243,5 +284,5 @@ beschikbaar is; de GPLv2 vraagt dat bij verspreiding.
 ## Revertpunt
 
 Revertpunt vóór de GUI-wijzigingen: tag `pre-xbox-shell` / commit `06eb2af7f`.
-De tagnaam is historisch en blijft ongewijzigd; de huidige naam is Shell64.
-Een kopie van de source vóór de themawijzigingen staat in `D:\AI\projects\project64_source`.
+De tagnaam is historisch en blijft ongewijzigd; de huidige naam is P64Plus.
+Een kopie van de source vóór de themawijzigingen is apart bewaard.

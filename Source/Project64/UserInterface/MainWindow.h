@@ -14,7 +14,7 @@ class CControl_Plugin; // Controller needs hwnd to see if it is the focused wind
 class CBaseMenu;           // Menu for the GUI
 class CN64System;
 class CriticalSection;
-class CShell64;
+class CP64Plus;
 
 enum
 {
@@ -101,7 +101,7 @@ private:
 
     void ApplyWindowTheme(void);
     void ThemeMenu(HMENU hMenu);
-    void ThemeMenuItems(HMENU hMenu, bool TopLevel = false);
+    void ThemeMenuItems(HMENU hMenu, int Depth = 0);
     bool DrawMenuItem(const DRAWITEMSTRUCT * DrawItem);
     void MeasureMenuItem(MEASUREITEMSTRUCT * MeasureItem);
     void PaintCustomMenuBar(HWND hWnd, HDC hdc);
@@ -125,7 +125,7 @@ private:
 
     HWND m_hMainWindow, m_hStatusWnd, m_hMenuBarWnd;
     DWORD m_ThreadId;
-    CShell64 * m_Shell64;
+    CP64Plus * m_P64Plus;
     HBRUSH m_MenuBrush;
     std::vector<wchar_t *> m_MenuLabels;
     int m_HotMenuItem;

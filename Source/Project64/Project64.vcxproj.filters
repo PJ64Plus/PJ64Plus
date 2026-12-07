@@ -243,7 +243,7 @@
     <ClCompile Include="UserInterface\RomBrowser.cpp">
       <Filter>Source Files\User Interface Source</Filter>
     </ClCompile>
-    <ClCompile Include="UserInterface\Shell64.cpp">
+    <ClCompile Include="UserInterface\P64Plus.cpp">
       <Filter>Source Files\User Interface Source</Filter>
     </ClCompile>
   </ItemGroup>
@@ -266,7 +266,7 @@
     <ClInclude Include="UserInterface\RomBrowser.h">
       <Filter>Header Files\User Interface Headers</Filter>
     </ClInclude>
-    <ClInclude Include="UserInterface\Shell64.h">
+    <ClInclude Include="UserInterface\P64Plus.h">
       <Filter>Header Files\User Interface Headers</Filter>
     </ClInclude>
     <ClInclude Include="UserInterface\ThemeColors.h">

@@ -1,6 +1,6 @@
 # Play font
 
-The Shell64 UI uses the **Play** typeface by Jonas Hecksher / Playtypes.
+The P64Plus UI uses the **Play** typeface by Jonas Hecksher / Playtypes.
 
 - Source: https://fonts.google.com/specimen/Play
 - Upstream files: https://github.com/google/fonts/tree/main/ofl/play

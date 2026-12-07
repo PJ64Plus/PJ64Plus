@@ -12,7 +12,7 @@
 
 static void ShowPluginConfig(HWND hWnd, PLUGIN_TYPE Type)
 {
-    Shell64Theme::ScopedPluginDialogTheme DialogTheme;
+    P64PlusTheme::ScopedPluginDialogTheme DialogTheme;
     g_Plugins->ConfigPlugin(hWnd, Type);
 }
 

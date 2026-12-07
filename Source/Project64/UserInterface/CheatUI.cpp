@@ -39,8 +39,8 @@ void CCheatsUI::Display(HWND hParent, bool BlockExecution)
 
 LRESULT CCheatsUI::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-    Shell64Theme::SetDarkCaption(m_hWnd);
-    Shell64Theme::ThemeDialog(m_hWnd);
+    P64PlusTheme::SetDarkCaption(m_hWnd);
+    P64PlusTheme::ThemeDialog(m_hWnd);
 
     bool inBasicMode = g_Settings->LoadBool(UserInterface_BasicMode);
     m_StateBtn.Attach(GetDlgItem(IDC_STATE));
@@ -175,7 +175,7 @@ CCheatList::~CCheatList()
 
 LRESULT CCheatList::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-    Shell64Theme::ThemeDialog(m_hWnd);
+    P64PlusTheme::ThemeDialog(m_hWnd);
 
     GetDlgItem(IDC_NOTESFRAME).SetWindowText(wGS(CHEAT_NOTES_FRAME).c_str());
     GetDlgItem(IDC_UNMARK).SetWindowText(wGS(CHEAT_MARK_NONE).c_str());
@@ -191,7 +191,7 @@ LRESULT CCheatList::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lPar
     m_hCheatTree.SetWindowLong(GWL_STYLE, TVS_CHECKBOXES | TVS_SHOWSELALWAYS | m_hCheatTree.GetWindowLong(GWL_STYLE));
     // The tree is created after ThemeDialog() enumerated the dialog, so theme
     // it explicitly or it keeps the white system background.
-    Shell64Theme::ThemeControl(m_hCheatTree);
+    P64PlusTheme::ThemeControl(m_hCheatTree);
 
     CImageList hImageList;
     hImageList.Create(16, 16, ILC_COLOR24 | ILC_MASK, 40, 40);
@@ -629,8 +629,8 @@ CEditCheat::~CEditCheat()
 
 LRESULT CEditCheat::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-    Shell64Theme::SetDarkCaption(m_hWnd);
-    Shell64Theme::ThemeDialog(m_hWnd);
+    P64PlusTheme::SetDarkCaption(m_hWnd);
+    P64PlusTheme::ThemeDialog(m_hWnd);
 
     GetDlgItem(IDC_NAME).SetWindowText(wGS(CHEAT_ADDCHEAT_NAME).c_str());
     GetDlgItem(IDC_CODE).SetWindowText(wGS(CHEAT_ADDCHEAT_CODE).c_str());
@@ -914,8 +914,8 @@ CEnhancementCodeEx::CEnhancementCodeEx(CEnhancement * Enhancement) :
 
 LRESULT CEnhancementCodeEx::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-    Shell64Theme::SetDarkCaption(m_hWnd);
-    Shell64Theme::ThemeDialog(m_hWnd);
+    P64PlusTheme::SetDarkCaption(m_hWnd);
+    P64PlusTheme::ThemeDialog(m_hWnd);
 
     SetWindowText(wGS(CHEAT_CODE_EXT_TITLE).c_str());
     GetDlgItem(IDC_NOTE).SetWindowText(wGS(CHEAT_CODE_EXT_TXT).c_str());

@@ -5,7 +5,7 @@
 #include "Debugger/ScriptAPI/N64Image.h"
 #include "MainWindow.h"
 #include "RomBrowser.h"
-#include "Shell64.h"
+#include "P64Plus.h"
 #include "ThemeColors.h"
 #include <algorithm>
 #include <cctype>
@@ -18,7 +18,7 @@
 
 namespace
 {
-const wchar_t SHELL_CLASS_NAME[] = L"Project64Shell64";
+const wchar_t SHELL_CLASS_NAME[] = L"Project64P64Plus";
 const wchar_t ShellMenuSeparatorMarker = (wchar_t)0xE000;
 
 const DWORD XINPUT_GAMEPAD_DPAD_UP = 0x0001;
@@ -52,7 +52,7 @@ const int ShellLogoTop = 12;
 const int ShellLogoWidth = 220;
 const int ShellLogoHeight = 56;
 
-// Mirror of the private CShell64 region/column enums for file-local helpers.
+// Mirror of the private CP64Plus region/column enums for file-local helpers.
 const int RegionAll = 0;
 const int RegionEU = 1;
 const int RegionUSA = 2;
@@ -62,7 +62,7 @@ const int RegionCount = 4;
 // Visual order of the region filter segments (ALL stays first).
 const int ShellRegionOrder[RegionCount] = {RegionAll, RegionUSA, RegionEU, RegionJapan};
 
-// Column indices for the file-local sort helpers; keep in sync with CShell64::Column_*.
+// Column indices for the file-local sort helpers; keep in sync with CP64Plus::Column_*.
 const int ColumnGame = 0;
 const int ColumnVersion = 1;
 const int ColumnRegion = 2;
@@ -1227,7 +1227,7 @@ void AddCoverIndexKeys(std::map<std::string, std::string> & Index, const std::st
 }
 } // namespace
 
-CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
+CP64Plus::CP64Plus(CRomBrowser & RomBrowser, HWND Parent) :
     m_RomBrowser(RomBrowser),
     m_Parent(Parent),
     m_hWnd(nullptr),
@@ -1354,7 +1354,7 @@ CShell64::CShell64(CRomBrowser & RomBrowser, HWND Parent) :
     LoadFavorites();
 }
 
-CShell64::~CShell64(void)
+CP64Plus::~CP64Plus(void)
 {
     Destroy();
     StopCoverLoader();
@@ -1367,7 +1367,7 @@ CShell64::~CShell64(void)
     DeleteCriticalSection(&m_CacheLock);
 }
 
-bool CShell64::RegisterShellClass(void)
+bool CP64Plus::RegisterShellClass(void)
 {
     WNDCLASS wc;
     memset(&wc, 0, sizeof(wc));
@@ -1385,7 +1385,7 @@ bool CShell64::RegisterShellClass(void)
     return GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
 }
 
-bool CShell64::Create(void)
+bool CP64Plus::Create(void)
 {
     if (m_hWnd != nullptr)
     {
@@ -1421,7 +1421,7 @@ bool CShell64::Create(void)
     }
     if (m_XInputModule != nullptr)
     {
-        m_XInputGetState = (SHELL64_XINPUTGETSTATE)GetProcAddress(m_XInputModule, "XInputGetState");
+        m_XInputGetState = (P64PLUS_XINPUTGETSTATE)GetProcAddress(m_XInputModule, "XInputGetState");
     }
     if (m_XInputGetState != nullptr)
     {
@@ -1430,7 +1430,7 @@ bool CShell64::Create(void)
     return true;
 }
 
-void CShell64::Destroy(void)
+void CP64Plus::Destroy(void)
 {
     StopCoverLoader();
 
@@ -1527,7 +1527,7 @@ void CShell64::Destroy(void)
     }
 }
 
-void CShell64::Show(bool ShowWindowFlag)
+void CP64Plus::Show(bool ShowWindowFlag)
 {
     if (m_hWnd == nullptr)
     {
@@ -1549,7 +1549,7 @@ void CShell64::Show(bool ShowWindowFlag)
     InvalidateRect(m_hWnd, nullptr, TRUE);
 }
 
-void CShell64::Refresh(void)
+void CP64Plus::Refresh(void)
 {
     // Rebuild the filename index and re-queue failed lookups so covers added
     // while the shell was hidden are picked up. Successful thumbnails stay
@@ -1577,7 +1577,7 @@ void CShell64::Refresh(void)
     }
 }
 
-void CShell64::Resize(int Width, int Height, int Top)
+void CP64Plus::Resize(int Width, int Height, int Top)
 {
     m_ClientWidth = Width;
     m_ClientHeight = Height;
@@ -1588,12 +1588,12 @@ void CShell64::Resize(int Width, int Height, int Top)
     }
 }
 
-int CShell64::TopBarHeight(void) const
+int CP64Plus::TopBarHeight(void) const
 {
     return Scaled(120, ShellScale());
 }
 
-int CShell64::TileColumns(void) const
+int CP64Plus::TileColumns(void) const
 {
     float Scale = ShellScale();
     int TileWidth = Scaled(m_GridZoom == GridZoom_Large ? 315 : 210, Scale);
@@ -1607,17 +1607,17 @@ int CShell64::TileColumns(void) const
     return (Available + Gap) / (TileWidth + Gap);
 }
 
-int CShell64::TableHeaderHeight(void) const
+int CP64Plus::TableHeaderHeight(void) const
 {
     return Scaled(34, ShellScale());
 }
 
-int CShell64::TableRowHeight(void) const
+int CP64Plus::TableRowHeight(void) const
 {
     return Scaled(52, ShellScale());
 }
 
-RECT CShell64::ContentRect(const RECT & Client) const
+RECT CP64Plus::ContentRect(const RECT & Client) const
 {
     float Scale = ShellScale();
     int Margin = Scaled(12, Scale);
@@ -1636,7 +1636,7 @@ RECT CShell64::ContentRect(const RECT & Client) const
     return Content;
 }
 
-void CShell64::ComputeColumnWidths(int Width, int Widths[Column_Count])
+void CP64Plus::ComputeColumnWidths(int Width, int Widths[Column_Count])
 {
     float Scale = ShellScale();
     const float Weights[Column_Count] = {0.30f, 0.08f, 0.08f, 0.10f, 0.05f, 0.10f, 0.06f, 0.23f, 0.00f};
@@ -1658,7 +1658,7 @@ void CShell64::ComputeColumnWidths(int Width, int Widths[Column_Count])
     Widths[ColumnFavorite] = FavoriteWidth;
 }
 
-void CShell64::UpdateHeaderRects(const RECT & Client)
+void CP64Plus::UpdateHeaderRects(const RECT & Client)
 {
     RECT Content = ContentRect(Client);
     int Widths[Column_Count];
@@ -1675,7 +1675,7 @@ void CShell64::UpdateHeaderRects(const RECT & Client)
     }
 }
 
-void CShell64::UpdateTopBarRects(const RECT & Client)
+void CP64Plus::UpdateTopBarRects(const RECT & Client)
 {
     float Scale = ShellScale();
     int Margin = Scaled(24, Scale);
@@ -1825,7 +1825,7 @@ void CShell64::UpdateTopBarRects(const RECT & Client)
     m_SearchClearRect.bottom = m_SearchClearRect.top + ClearSize;
 }
 
-void CShell64::OnSize(int Width, int Height)
+void CP64Plus::OnSize(int Width, int Height)
 {
     m_ClientWidth = Width;
     m_ClientHeight = Height;
@@ -1839,7 +1839,7 @@ void CShell64::OnSize(int Width, int Height)
     }
 }
 
-void CShell64::ScrollTo(int Offset)
+void CP64Plus::ScrollTo(int Offset)
 {
     int Max = m_ContentHeight - m_ClientHeight;
     if (Max < 0)
@@ -1919,7 +1919,7 @@ std::string StripNameTags(const std::string & Value)
     return Clean;
 }
 
-std::wstring CShell64::DisplayTitle(const CRomList::ROM_INFO * Info) const
+std::wstring CP64Plus::DisplayTitle(const CRomList::ROM_INFO * Info) const
 {
     if (Info == nullptr)
     {
@@ -1943,7 +1943,7 @@ std::wstring CShell64::DisplayTitle(const CRomList::ROM_INFO * Info) const
     return ToWide(Clean.c_str());
 }
 
-std::wstring CShell64::MetaLine(const CRomList::ROM_INFO * Info) const
+std::wstring CP64Plus::MetaLine(const CRomList::ROM_INFO * Info) const
 {
     if (Info == nullptr)
     {
@@ -1977,7 +1977,7 @@ std::wstring CShell64::MetaLine(const CRomList::ROM_INFO * Info) const
     return ToWide(Meta.empty() ? "Nintendo 64" : Meta.c_str());
 }
 
-bool CShell64::MatchesSearch(const CRomList::ROM_INFO * Info) const
+bool CP64Plus::MatchesSearch(const CRomList::ROM_INFO * Info) const
 {
     if (Info == nullptr || m_SearchText.empty())
     {
@@ -2017,12 +2017,12 @@ bool CShell64::MatchesSearch(const CRomList::ROM_INFO * Info) const
     return false;
 }
 
-int CShell64::RomRegion(const CRomList::ROM_INFO * Info) const
+int CP64Plus::RomRegion(const CRomList::ROM_INFO * Info) const
 {
     return DetectRomRegion(Info);
 }
 
-bool CShell64::MatchesRegion(const CRomList::ROM_INFO * Info) const
+bool CP64Plus::MatchesRegion(const CRomList::ROM_INFO * Info) const
 {
     if (m_RegionFilter == ShellRegion_All)
     {
@@ -2031,12 +2031,12 @@ bool CShell64::MatchesRegion(const CRomList::ROM_INFO * Info) const
     return RomRegion(Info) == m_RegionFilter;
 }
 
-bool CShell64::MatchesFilters(const CRomList::ROM_INFO * Info) const
+bool CP64Plus::MatchesFilters(const CRomList::ROM_INFO * Info) const
 {
     return MatchesSearch(Info) && MatchesRegion(Info);
 }
 
-void CShell64::BuildVisibleRoms(void)
+void CP64Plus::BuildVisibleRoms(void)
 {
     int PreviousRom = m_SelectedRom;
 
@@ -2136,7 +2136,7 @@ void CShell64::BuildVisibleRoms(void)
     m_SelectedRom = m_VisibleRoms[m_Cursor];
 }
 
-void CShell64::BuildView(void)
+void CP64Plus::BuildView(void)
 {
     BuildVisibleRoms();
     if (m_ViewMode == ShellView_Table)
@@ -2149,7 +2149,7 @@ void CShell64::BuildView(void)
     }
 }
 
-void CShell64::BuildRows(void)
+void CP64Plus::BuildRows(void)
 {
     m_Rows.clear();
 
@@ -2231,7 +2231,7 @@ void CShell64::BuildRows(void)
     }
 }
 
-void CShell64::BuildTiles(void)
+void CP64Plus::BuildTiles(void)
 {
     m_Tiles.clear();
 
@@ -2310,7 +2310,7 @@ void CShell64::BuildTiles(void)
     }
 }
 
-void CShell64::DrawBackground(HDC hdc, const RECT & rc)
+void CP64Plus::DrawBackground(HDC hdc, const RECT & rc)
 {
     FillRect(hdc, &rc, m_BackgroundBrush);
 
@@ -2329,7 +2329,7 @@ void CShell64::DrawBackground(HDC hdc, const RECT & rc)
     DeleteObject(Pen);
 }
 
-void CShell64::DrawSearchBox(HDC hdc, const RECT & rc)
+void CP64Plus::DrawSearchBox(HDC hdc, const RECT & rc)
 {
     float Scale = ShellScale();
     FillRect(hdc, &rc, m_WellBrush);
@@ -2391,7 +2391,7 @@ void CShell64::DrawSearchBox(HDC hdc, const RECT & rc)
     }
 }
 
-void CShell64::DrawGridGlyph(HDC hdc, const RECT & Button, bool Large, bool Highlight)
+void CP64Plus::DrawGridGlyph(HDC hdc, const RECT & Button, bool Large, bool Highlight)
 {
     float Scale = ShellScale();
     int Count = Large ? 2 : 3;
@@ -2415,7 +2415,7 @@ void CShell64::DrawGridGlyph(HDC hdc, const RECT & Button, bool Large, bool High
     }
 }
 
-void CShell64::DrawViewButtons(HDC hdc)
+void CP64Plus::DrawViewButtons(HDC hdc)
 {
     float Scale = ShellScale();
     const int IconSize = Scaled(14, Scale);
@@ -2457,7 +2457,7 @@ void CShell64::DrawViewButtons(HDC hdc)
     }
 }
 
-void CShell64::DrawRegionFilter(HDC hdc)
+void CP64Plus::DrawRegionFilter(HDC hdc)
 {
     const UINT Icons[ShellRegion_Count] = {IDI_RegionAll, IDI_RegionEU, IDI_RegionUSA, IDI_RegionJapan};
 
@@ -2484,7 +2484,7 @@ void CShell64::DrawRegionFilter(HDC hdc)
     }
 }
 
-void CShell64::DrawCoverStyleFilter(HDC hdc)
+void CP64Plus::DrawCoverStyleFilter(HDC hdc)
 {
     const UINT Icons[CoverStyle_Count][2] = {
         {IDI_CoverTitleMuted, IDI_CoverTitleAccent},
@@ -2511,7 +2511,7 @@ void CShell64::DrawCoverStyleFilter(HDC hdc)
     }
 }
 
-void CShell64::DrawTopBar(HDC hdc, const RECT & rc)
+void CP64Plus::DrawTopBar(HDC hdc, const RECT & rc)
 {
     UpdateTopBarRects(rc);
 
@@ -2540,7 +2540,7 @@ void CShell64::DrawTopBar(HDC hdc, const RECT & rc)
     DrawCoverStyleFilter(hdc);
 }
 
-void CShell64::DrawSectionTabs(HDC hdc)
+void CP64Plus::DrawSectionTabs(HDC hdc)
 {
     const wchar_t * Labels[Section_Count] = {L"Library", L"Recent", L"Favorites"};
     const UINT Icons[Section_Count][2] = {
@@ -2575,7 +2575,7 @@ void CShell64::DrawSectionTabs(HDC hdc)
     SelectObject(hdc, OldFont);
 }
 
-void CShell64::DrawContent(HDC hdc, const RECT & rc)
+void CP64Plus::DrawContent(HDC hdc, const RECT & rc)
 {
     if (m_ViewMode == ShellView_Table)
     {
@@ -2587,7 +2587,7 @@ void CShell64::DrawContent(HDC hdc, const RECT & rc)
     }
 }
 
-void CShell64::DrawTable(HDC hdc, const RECT & rc)
+void CP64Plus::DrawTable(HDC hdc, const RECT & rc)
 {
     float Scale = ShellScale();
     RECT Content = ContentRect(rc);
@@ -2769,7 +2769,7 @@ void CShell64::DrawTable(HDC hdc, const RECT & rc)
     DrawScrollBar(hdc, rc);
 }
 
-void CShell64::DrawTiles(HDC hdc, const RECT & rc)
+void CP64Plus::DrawTiles(HDC hdc, const RECT & rc)
 {
     float Scale = ShellScale();
     int ClipTop = TopBarHeight();
@@ -2893,7 +2893,7 @@ void CShell64::DrawTiles(HDC hdc, const RECT & rc)
     DrawScrollBar(hdc, rc);
 }
 
-RECT CShell64::ScrollBarTrack(const RECT & Client) const
+RECT CP64Plus::ScrollBarTrack(const RECT & Client) const
 {
     float Scale = ShellScale();
     int Width = Scaled(8, Scale);
@@ -2907,7 +2907,7 @@ RECT CShell64::ScrollBarTrack(const RECT & Client) const
     return Track;
 }
 
-RECT CShell64::ScrollBarThumb(const RECT & Client) const
+RECT CP64Plus::ScrollBarThumb(const RECT & Client) const
 {
     RECT Thumb = ScrollBarTrack(Client);
     int Max = m_ContentHeight - m_ClientHeight;
@@ -2924,7 +2924,7 @@ RECT CShell64::ScrollBarThumb(const RECT & Client) const
     return Thumb;
 }
 
-int CShell64::ScrollBarHitTest(int X, int Y, const RECT & Client) const
+int CP64Plus::ScrollBarHitTest(int X, int Y, const RECT & Client) const
 {
     if (m_ContentHeight - m_ClientHeight <= 0)
     {
@@ -2953,7 +2953,7 @@ int CShell64::ScrollBarHitTest(int X, int Y, const RECT & Client) const
     return ScrollHit_Thumb;
 }
 
-void CShell64::DrawScrollBar(HDC hdc, const RECT & rc)
+void CP64Plus::DrawScrollBar(HDC hdc, const RECT & rc)
 {
     if (m_ContentHeight - m_ClientHeight <= 0)
     {
@@ -2967,7 +2967,7 @@ void CShell64::DrawScrollBar(HDC hdc, const RECT & rc)
 }
 
 // Small dark tooltip shown under the hovered top-bar control.
-void CShell64::DrawTooltip(HDC hdc, const RECT & rc)
+void CP64Plus::DrawTooltip(HDC hdc, const RECT & rc)
 {
     if (m_HoverHint.empty())
     {
@@ -3010,7 +3010,7 @@ void CShell64::DrawTooltip(HDC hdc, const RECT & rc)
     SelectObject(hdc, OldFont);
 }
 
-void CShell64::OnPaint(HDC hdc)
+void CP64Plus::OnPaint(HDC hdc)
 {
     RECT rc;
     GetClientRect(m_hWnd, &rc);
@@ -3035,7 +3035,7 @@ void CShell64::OnPaint(HDC hdc)
     DeleteDC(MemDC);
 }
 
-int CShell64::TileAt(int X, int Y) const
+int CP64Plus::TileAt(int X, int Y) const
 {
     for (size_t i = 0; i < m_Tiles.size(); i++)
     {
@@ -3047,7 +3047,7 @@ int CShell64::TileAt(int X, int Y) const
     return -1;
 }
 
-int CShell64::RowAt(int X, int Y) const
+int CP64Plus::RowAt(int X, int Y) const
 {
     for (size_t i = 0; i < m_Rows.size(); i++)
     {
@@ -3059,7 +3059,7 @@ int CShell64::RowAt(int X, int Y) const
     return -1;
 }
 
-CShell64::SHELL_HIT CShell64::HitTest(int X, int Y, const RECT & Client) const
+CP64Plus::SHELL_HIT CP64Plus::HitTest(int X, int Y, const RECT & Client) const
 {
     if (m_ViewMode == ShellView_Table && HeaderAt(X, Y) >= 0)
     {
@@ -3132,7 +3132,7 @@ CShell64::SHELL_HIT CShell64::HitTest(int X, int Y, const RECT & Client) const
     return Hit_None;
 }
 
-int CShell64::SectionAt(int X, int Y) const
+int CP64Plus::SectionAt(int X, int Y) const
 {
     for (int i = 0; i < Section_Count; i++)
     {
@@ -3144,7 +3144,7 @@ int CShell64::SectionAt(int X, int Y) const
     return -1;
 }
 
-int CShell64::RegionAt(int X, int Y) const
+int CP64Plus::RegionAt(int X, int Y) const
 {
     for (int i = 0; i < ShellRegion_Count; i++)
     {
@@ -3156,7 +3156,7 @@ int CShell64::RegionAt(int X, int Y) const
     return -1;
 }
 
-int CShell64::CoverStyleAt(int X, int Y) const
+int CP64Plus::CoverStyleAt(int X, int Y) const
 {
     for (int i = 0; i < CoverStyle_Count; i++)
     {
@@ -3168,7 +3168,7 @@ int CShell64::CoverStyleAt(int X, int Y) const
     return -1;
 }
 
-int CShell64::HeaderAt(int X, int Y) const
+int CP64Plus::HeaderAt(int X, int Y) const
 {
     for (int i = 0; i < Column_Count; i++)
     {
@@ -3180,7 +3180,7 @@ int CShell64::HeaderAt(int X, int Y) const
     return -1;
 }
 
-void CShell64::SetViewMode(int View)
+void CP64Plus::SetViewMode(int View)
 {
     if (View < 0 || View >= ShellView_Count || View == m_ViewMode)
     {
@@ -3199,7 +3199,7 @@ void CShell64::SetViewMode(int View)
     }
 }
 
-void CShell64::SetGridZoom(int Zoom)
+void CP64Plus::SetGridZoom(int Zoom)
 {
     if (Zoom < 0 || Zoom >= GridZoom_Count || Zoom == m_GridZoom)
     {
@@ -3215,7 +3215,7 @@ void CShell64::SetGridZoom(int Zoom)
     }
 }
 
-void CShell64::SetSearchFocus(bool Focus)
+void CP64Plus::SetSearchFocus(bool Focus)
 {
     if (m_SearchFocused == Focus)
     {
@@ -3228,7 +3228,7 @@ void CShell64::SetSearchFocus(bool Focus)
     }
 }
 
-void CShell64::SetRegionFilter(int Region)
+void CP64Plus::SetRegionFilter(int Region)
 {
     if (Region < 0 || Region >= ShellRegion_Count)
     {
@@ -3238,7 +3238,7 @@ void CShell64::SetRegionFilter(int Region)
     UISettingsSaveDword(UserInterface_ShellRegionFilter, (uint32_t)Region);
 }
 
-void CShell64::SetCoverStyle(int Style)
+void CP64Plus::SetCoverStyle(int Style)
 {
     if (Style < 0 || Style >= CoverStyle_Count || Style == m_CoverStyle)
     {
@@ -3290,7 +3290,7 @@ void CShell64::SetCoverStyle(int Style)
     }
 }
 
-void CShell64::SetSortColumn(int Column)
+void CP64Plus::SetSortColumn(int Column)
 {
     if (Column < 0 || Column >= Column_Count)
     {
@@ -3313,7 +3313,7 @@ void CShell64::SetSortColumn(int Column)
     }
 }
 
-void CShell64::SetSection(int Section)
+void CP64Plus::SetSection(int Section)
 {
     if (Section < 0 || Section >= Section_Count || Section == m_Section)
     {
@@ -3333,7 +3333,7 @@ void CShell64::SetSection(int Section)
     }
 }
 
-void CShell64::LoadFavorites(void)
+void CP64Plus::LoadFavorites(void)
 {
     m_Favorites.clear();
 
@@ -3348,7 +3348,7 @@ void CShell64::LoadFavorites(void)
     }
 }
 
-void CShell64::SaveFavorites(void) const
+void CP64Plus::SaveFavorites(void) const
 {
     uint32_t PreviousCount = UISettingsLoadDword(UserInterface_ShellFavoriteCount);
     UISettingsSaveDword(UserInterface_ShellFavoriteCount, (uint32_t)m_Favorites.size());
@@ -3362,7 +3362,7 @@ void CShell64::SaveFavorites(void) const
     }
 }
 
-bool CShell64::IsFavorite(const CRomList::ROM_INFO * Info) const
+bool CP64Plus::IsFavorite(const CRomList::ROM_INFO * Info) const
 {
     if (Info == nullptr)
     {
@@ -3378,7 +3378,7 @@ bool CShell64::IsFavorite(const CRomList::ROM_INFO * Info) const
     return false;
 }
 
-void CShell64::ToggleFavorite(const CRomList::ROM_INFO * Info)
+void CP64Plus::ToggleFavorite(const CRomList::ROM_INFO * Info)
 {
     if (Info == nullptr)
     {
@@ -3413,7 +3413,7 @@ void CShell64::ToggleFavorite(const CRomList::ROM_INFO * Info)
     }
 }
 
-void CShell64::ApplyFilters(bool ResetScroll)
+void CP64Plus::ApplyFilters(bool ResetScroll)
 {
     if (ResetScroll)
     {
@@ -3426,7 +3426,7 @@ void CShell64::ApplyFilters(bool ResetScroll)
     }
 }
 
-void CShell64::ClearSearch(void)
+void CP64Plus::ClearSearch(void)
 {
     m_SearchText.clear();
     m_Caret = 0;
@@ -3434,7 +3434,7 @@ void CShell64::ClearSearch(void)
     ApplyFilters();
 }
 
-void CShell64::SelectCursor(int Index)
+void CP64Plus::SelectCursor(int Index)
 {
     size_t Count = m_ViewMode == ShellView_Table ? m_Rows.size() : m_Tiles.size();
     if (Count == 0)
@@ -3469,12 +3469,12 @@ void CShell64::SelectCursor(int Index)
     }
 }
 
-void CShell64::MoveCursor(int Delta)
+void CP64Plus::MoveCursor(int Delta)
 {
     SelectCursor(m_Cursor + Delta);
 }
 
-std::string CShell64::SelectedRomPath(void) const
+std::string CP64Plus::SelectedRomPath(void) const
 {
     if (m_Cursor < 0 || m_Cursor >= (int)m_VisibleRoms.size())
     {
@@ -3484,7 +3484,7 @@ std::string CShell64::SelectedRomPath(void) const
     return Info != nullptr ? std::string(Info->szFullFileName) : std::string();
 }
 
-void CShell64::LaunchSelected(void)
+void CP64Plus::LaunchSelected(void)
 {
     SetSearchFocus(false);
     if (m_Cursor < 0 || m_Cursor >= (int)m_VisibleRoms.size())
@@ -3494,7 +3494,7 @@ void CShell64::LaunchSelected(void)
     m_RomBrowser.LaunchRom(m_VisibleRoms[m_Cursor]);
 }
 
-void CShell64::OnChar(WPARAM wParam)
+void CP64Plus::OnChar(WPARAM wParam)
 {
     if (!m_SearchFocused || wParam < 32)
     {
@@ -3510,7 +3510,7 @@ void CShell64::OnChar(WPARAM wParam)
     ApplyFilters();
 }
 
-void CShell64::OnKeyDown(WPARAM wParam)
+void CP64Plus::OnKeyDown(WPARAM wParam)
 {
     if (m_SearchFocused)
     {
@@ -3605,7 +3605,7 @@ void CShell64::OnKeyDown(WPARAM wParam)
     }
 }
 
-void CShell64::UpdateHoverHint(SHELL_HIT Hit, int X, int Y)
+void CP64Plus::UpdateHoverHint(SHELL_HIT Hit, int X, int Y)
 {
     std::wstring Hint;
     RECT Anchor = {0, 0, 0, 0};
@@ -3785,7 +3785,7 @@ void CShell64::UpdateHoverHint(SHELL_HIT Hit, int X, int Y)
     SetTimer(m_hWnd, HINT_TIMER_ID, HINT_DELAY_MS, nullptr);
 }
 
-void CShell64::OnHintTimer(void)
+void CP64Plus::OnHintTimer(void)
 {
     if (m_hWnd != nullptr)
     {
@@ -3802,7 +3802,7 @@ void CShell64::OnHintTimer(void)
     InvalidateRect(m_hWnd, nullptr, TRUE);
 }
 
-void CShell64::OnMouseLeave(void)
+void CP64Plus::OnMouseLeave(void)
 {
     m_TrackingMouseLeave = false;
     if (m_hWnd != nullptr)
@@ -3818,7 +3818,7 @@ void CShell64::OnMouseLeave(void)
     }
 }
 
-void CShell64::OnMouseMove(int X, int Y)
+void CP64Plus::OnMouseMove(int X, int Y)
 {
     if (!m_TrackingMouseLeave)
     {
@@ -3865,7 +3865,7 @@ void CShell64::OnMouseMove(int X, int Y)
     }
 }
 
-void CShell64::OnMouseDown(int X, int Y, bool DoubleClick)
+void CP64Plus::OnMouseDown(int X, int Y, bool DoubleClick)
 {
     SetFocus(m_hWnd);
 
@@ -4006,7 +4006,7 @@ void CShell64::OnMouseDown(int X, int Y, bool DoubleClick)
     }
 }
 
-void CShell64::OnRightClick(int X, int Y)
+void CP64Plus::OnRightClick(int X, int Y)
 {
     RECT Client = {0, 0, m_ClientWidth, m_ClientHeight};
     int Item = -1;
@@ -4082,7 +4082,7 @@ void CShell64::OnRightClick(int X, int Y)
 
     std::deque<std::wstring> MenuLabels;
     ThemePopupMenuItems(Menu, MenuLabels);
-    Shell64Theme::ThemePopupMenu(Menu);
+    P64PlusTheme::ThemePopupMenu(Menu);
 
     POINT Screen = {X, Y};
     ::ClientToScreen(m_hWnd, &Screen);
@@ -4090,7 +4090,7 @@ void CShell64::OnRightClick(int X, int Y)
     ::DestroyMenu(Menu);
 }
 
-void CShell64::OnMouseUp(void)
+void CP64Plus::OnMouseUp(void)
 {
     if (!m_DraggingThumb)
     {
@@ -4104,13 +4104,13 @@ void CShell64::OnMouseUp(void)
     InvalidateRect(m_hWnd, nullptr, TRUE);
 }
 
-void CShell64::OnMouseWheel(int Delta)
+void CP64Plus::OnMouseWheel(int Delta)
 {
     int Step = Scaled(90, ShellScale());
     ScrollTo(m_ScrollY - (Delta / 120) * Step);
 }
 
-void CShell64::OnTimer(void)
+void CP64Plus::OnTimer(void)
 {
     if (m_XInputGetState == nullptr || !IsWindowVisible(m_hWnd))
     {
@@ -4181,7 +4181,7 @@ void CShell64::OnTimer(void)
     }
 }
 
-std::string CShell64::CoversRoot(void) const
+std::string CP64Plus::CoversRoot(void) const
 {
     CPath CoversPath(g_Settings->LoadStringVal(SupportFile_SettingsDirectory).c_str());
     CoversPath.AppendDirectory("Covers");
@@ -4193,12 +4193,12 @@ std::string CShell64::CoversRoot(void) const
     return CoversDir;
 }
 
-std::string CShell64::CoversDirectory(void) const
+std::string CP64Plus::CoversDirectory(void) const
 {
     return CoversDirectory(m_CoverStyle);
 }
 
-std::string CShell64::CoversDirectory(int Style) const
+std::string CP64Plus::CoversDirectory(int Style) const
 {
     if (Style < 0 || Style >= CoverStyle_Count)
     {
@@ -4207,7 +4207,7 @@ std::string CShell64::CoversDirectory(int Style) const
     return CoversRoot() + CoverFolderNames[Style] + "\\";
 }
 
-void CShell64::BuildCoverIndex(void)
+void CP64Plus::BuildCoverIndex(void)
 {
     m_CoverFiles.clear();
     m_CoverIndexBuilt = true;
@@ -4244,10 +4244,10 @@ void CShell64::BuildCoverIndex(void)
     FindClose(Find);
 }
 
-HBITMAP CShell64::LoadShellLogo(void)
+HBITMAP CP64Plus::LoadShellLogo(void)
 {
     HINSTANCE Instance = GetModuleHandle(nullptr);
-    HRSRC Resource = FindResource(Instance, MAKEINTRESOURCE(IDR_SHELL64_LOGO), RT_RCDATA);
+    HRSRC Resource = FindResource(Instance, MAKEINTRESOURCE(IDR_P64PLUS_LOGO), RT_RCDATA);
     if (Resource == nullptr)
     {
         return nullptr;
@@ -4371,7 +4371,7 @@ HBITMAP CShell64::LoadShellLogo(void)
     return Bitmap;
 }
 
-void CShell64::DrawShellLogo(HDC hdc, const RECT & rc)
+void CP64Plus::DrawShellLogo(HDC hdc, const RECT & rc)
 {
     if (m_LogoBitmap == nullptr)
     {
@@ -4394,12 +4394,12 @@ void CShell64::DrawShellLogo(HDC hdc, const RECT & rc)
     DeleteDC(MemDC);
 }
 
-std::string CShell64::CoverCacheFile(void) const
+std::string CP64Plus::CoverCacheFile(void) const
 {
     return CoverCacheFile(m_CoverStyle);
 }
 
-std::string CShell64::CoverCacheFile(int Style) const
+std::string CP64Plus::CoverCacheFile(int Style) const
 {
     if (Style < 0 || Style >= CoverStyle_Count)
     {
@@ -4413,7 +4413,7 @@ std::string CShell64::CoverCacheFile(int Style) const
     return SettingsDir + "Covers." + CoverCacheSuffixes[Style] + ".cache";
 }
 
-std::string CShell64::CoverKey(const CRomList::ROM_INFO * Info) const
+std::string CP64Plus::CoverKey(const CRomList::ROM_INFO * Info) const
 {
     if (Info == nullptr)
     {
@@ -4442,7 +4442,7 @@ std::string CShell64::CoverKey(const CRomList::ROM_INFO * Info) const
     return Key;
 }
 
-bool CShell64::ResolveCoverPaths(const CRomList::ROM_INFO * Info, std::string & Key,
+bool CP64Plus::ResolveCoverPaths(const CRomList::ROM_INFO * Info, std::string & Key,
                                  std::vector<std::string> & Paths)
 {
     if (Info == nullptr)
@@ -4537,7 +4537,7 @@ bool CShell64::ResolveCoverPaths(const CRomList::ROM_INFO * Info, std::string & 
     return !Paths.empty();
 }
 
-void CShell64::QueueCover(const std::string & Key, const std::vector<std::string> & Paths)
+void CP64Plus::QueueCover(const std::string & Key, const std::vector<std::string> & Paths)
 {
     if (Key.empty() || Paths.empty())
     {
@@ -4563,7 +4563,7 @@ void CShell64::QueueCover(const std::string & Key, const std::vector<std::string
     }
 }
 
-void CShell64::QueueAllCovers(void)
+void CP64Plus::QueueAllCovers(void)
 {
     if (!m_CoverIndexBuilt)
     {
@@ -4583,7 +4583,7 @@ void CShell64::QueueAllCovers(void)
     }
 }
 
-void CShell64::StartCoverLoader(void)
+void CP64Plus::StartCoverLoader(void)
 {
     if (m_CoverLoaderStarted)
     {
@@ -4607,7 +4607,7 @@ void CShell64::StartCoverLoader(void)
     QueueAllCovers();
 }
 
-void CShell64::StopCoverLoader(void)
+void CP64Plus::StopCoverLoader(void)
 {
     if (!m_CoverLoaderStarted)
     {
@@ -4628,7 +4628,7 @@ void CShell64::StopCoverLoader(void)
     m_CoverLoaderStarted = false;
 }
 
-void CShell64::CoverDirectoryStamp(DWORD & Count, ULARGE_INTEGER & LatestWrite) const
+void CP64Plus::CoverDirectoryStamp(DWORD & Count, ULARGE_INTEGER & LatestWrite) const
 {
     Count = 0;
     LatestWrite.QuadPart = 0;
@@ -4665,7 +4665,7 @@ void CShell64::CoverDirectoryStamp(DWORD & Count, ULARGE_INTEGER & LatestWrite) 
     }
 }
 
-void CShell64::LoadCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite)
+void CP64Plus::LoadCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite)
 {
     COVER_MAP Loaded;
     std::ifstream File(CoverCacheFile().c_str(), std::ios::binary | std::ios::ate);
@@ -4753,7 +4753,7 @@ void CShell64::LoadCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite)
     LeaveCriticalSection(&m_CoverLock);
 }
 
-void CShell64::SaveCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite)
+void CP64Plus::SaveCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite)
 {
     struct CACHE_ENTRY
     {
@@ -4857,7 +4857,7 @@ void CShell64::SaveCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite)
     LeaveCriticalSection(&m_CacheLock);
 }
 
-void CShell64::NotifyCoverReady(void)
+void CP64Plus::NotifyCoverReady(void)
 {
     if (m_hWnd != nullptr)
     {
@@ -4865,9 +4865,9 @@ void CShell64::NotifyCoverReady(void)
     }
 }
 
-DWORD WINAPI CShell64::CoverThreadProc(LPVOID Parameter)
+DWORD WINAPI CP64Plus::CoverThreadProc(LPVOID Parameter)
 {
-    CShell64 * Shell = (CShell64 *)Parameter;
+    CP64Plus * Shell = (CP64Plus *)Parameter;
 
     // Do the blocking disk work off the UI thread so the window appears
     // immediately. Cached covers become visible after this one notification.
@@ -5000,7 +5000,7 @@ DWORD WINAPI CShell64::CoverThreadProc(LPVOID Parameter)
     return 0;
 }
 
-HBITMAP CShell64::LoadCover(const CRomList::ROM_INFO * Info)
+HBITMAP CP64Plus::LoadCover(const CRomList::ROM_INFO * Info)
 {
     std::string Key = CoverKey(Info);
     if (Key.empty())
@@ -5030,7 +5030,7 @@ HBITMAP CShell64::LoadCover(const CRomList::ROM_INFO * Info)
     return nullptr;
 }
 
-void CShell64::ReleaseCovers(void)
+void CP64Plus::ReleaseCovers(void)
 {
     EnterCriticalSection(&m_CoverLock);
     for (COVER_MAP::iterator itr = m_Covers.begin(); itr != m_Covers.end(); itr++)
@@ -5045,16 +5045,16 @@ void CShell64::ReleaseCovers(void)
     LeaveCriticalSection(&m_CoverLock);
 }
 
-LRESULT CALLBACK CShell64::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+LRESULT CALLBACK CP64Plus::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
-    CShell64 * Shell = (CShell64 *)GetWindowLongPtr(hWnd, GWLP_USERDATA);
+    CP64Plus * Shell = (CP64Plus *)GetWindowLongPtr(hWnd, GWLP_USERDATA);
 
     switch (uMsg)
     {
     case WM_CREATE:
     {
         LPCREATESTRUCT CreateStruct = (LPCREATESTRUCT)lParam;
-        Shell = (CShell64 *)CreateStruct->lpCreateParams;
+        Shell = (CP64Plus *)CreateStruct->lpCreateParams;
         SetWindowLongPtr(hWnd, GWLP_USERDATA, (LONG_PTR)Shell);
         return 0;
     }

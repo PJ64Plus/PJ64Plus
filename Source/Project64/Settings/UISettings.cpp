@@ -63,13 +63,13 @@ void RegisterUISettings (void)
     AddUISetting(DebuggerUI_TLBPos, new CSettingTypeApplication("Debugger UI", "TLB Pos", Default_None));
     AddUISetting(DebuggerUI_ExceptionBPPos, new CSettingTypeApplication("Debugger UI", "Exception BP Pos", Default_None));
 
-    // Shell64
-    AddUISetting(UserInterface_ShellViewMode, new CSettingTypeApplication("Settings", "Shell64 View Mode", (uint32_t)1));
-    AddUISetting(UserInterface_ShellRegionFilter, new CSettingTypeApplication("Settings", "Shell64 Region Filter", (uint32_t)0));
-    AddUISetting(UserInterface_ShellCoverStyle, new CSettingTypeApplication("Settings", "Shell64 Cover Style", (uint32_t)0));
-    AddUISetting(UserInterface_ShellGridZoom, new CSettingTypeApplication("Settings", "Shell64 Grid Zoom", (uint32_t)0));
-    AddUISetting(UserInterface_ShellSection, new CSettingTypeApplication("Settings", "Shell64 Section", (uint32_t)0));
-    AddUISetting(UserInterface_ShellFavoriteCount, new CSettingTypeApplication("Settings", "Shell64 Favorite Count", (uint32_t)0));
+    // P64Plus
+    AddUISetting(UserInterface_ShellViewMode, new CSettingTypeApplication("Settings", "P64Plus View Mode", (uint32_t)1));
+    AddUISetting(UserInterface_ShellRegionFilter, new CSettingTypeApplication("Settings", "P64Plus Region Filter", (uint32_t)0));
+    AddUISetting(UserInterface_ShellCoverStyle, new CSettingTypeApplication("Settings", "P64Plus Cover Style", (uint32_t)0));
+    AddUISetting(UserInterface_ShellGridZoom, new CSettingTypeApplication("Settings", "P64Plus Grid Zoom", (uint32_t)0));
+    AddUISetting(UserInterface_ShellSection, new CSettingTypeApplication("Settings", "P64Plus Section", (uint32_t)0));
+    AddUISetting(UserInterface_ShellFavoriteCount, new CSettingTypeApplication("Settings", "P64Plus Favorite Count", (uint32_t)0));
     AddUISetting(UserInterface_ShellFavoriteIndex, new CSettingTypeApplicationIndex("Favorite File", "Favorite Rom", Default_None));
 }
 
