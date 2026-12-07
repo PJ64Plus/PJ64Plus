@@ -28,8 +28,6 @@ Open the `Project64.sln` file in Visual Studio. You can now build the solution f
 
 Building a Release build will also generate an installer file alongside the output binary that you can use to test the installation process.
 
-In the current state of Project64 (March 2021) you will get errors from trying to build the Android projects. These error messages don't mean anything for the Windows builds. You can safely unload the offending projects from the Solution View to reduce clutter in the Build Log if you are only planning to contribute to the Windows builds.
-
 ## Recommended additional steps
 
 * If you wish to quickly launch the Project64 application with Visual Studio's debugger you should right-click the Project64 project in the Solution View and choose "Set as Startup Project" in the context menu. Pressing F5 or the Local Windows Debugger option should now launch the Project64 application.

@@ -41,8 +41,6 @@ Thumbs.db
 /git.properties
 /ipch
 /Package
-/Plugin/Audio/AndroidAudio_d.dll
-/Plugin/Audio/AndroidAudio.dll
 /Plugin/Audio/Project64-Audio_d.dll
 /Plugin/Audio/Project64-Audio.dll
 /Plugin/GFX/lib
@@ -50,8 +48,6 @@ Thumbs.db
 /Plugin/GFX/pdb
 /Plugin/GFX/Project64-Video_d.dll
 /Plugin/GFX/Project64-Video.dll
-/Plugin/Input/AndroidInput_d.dll
-/Plugin/Input/AndroidInput.dll
 /Plugin/Input/lib
 /Plugin/Input/map
 /Plugin/Input/pdb
@@ -68,9 +64,6 @@ Thumbs.db
 /Plugin/RSP/RSP-HLE.dll
 /Plugin/GFX/GLideN64
 /Plugin64/GFX/GLideN64
-/Plugin64/AndroidAudio
-/Plugin64/Audio/AndroidAudio_d.dll
-/Plugin64/Audio/AndroidAudio.dll
 /Plugin64/Audio/Project64-Audio_d.dll
 /Plugin64/Audio/Project64-Audio.dll
 /Plugin64/GFX/lib
@@ -80,8 +73,6 @@ Thumbs.db
 /Plugin64/GFX/PJ64Glide64.dll
 /Plugin64/GFX/Project64-Video_d.dll
 /Plugin64/GFX/Project64-Video.dll
-/Plugin64/Input/AndroidInput_d.dll
-/Plugin64/Input/AndroidInput.dll
 /Plugin64/Input/lib
 /Plugin64/Input/map
 /Plugin64/Input/pdb

@@ -126,7 +126,7 @@ for %%F in (Project64-Audio.dll Jabo_Dsound.dll) do (
 for %%F in (Project64-Video.dll Jabo_Direct3D8.dll) do (
     if exist "%ROOT%\%PLUGINDIR%\GFX\%%F" copy /Y "%ROOT%\%PLUGINDIR%\GFX\%%F" "%OUT%\Plugin\GFX\" >nul
 )
-for %%F in (PJ64_NRage.dll Project64-Input.dll AndroidInput.dll) do (
+for %%F in (PJ64_NRage.dll Project64-Input.dll) do (
     if exist "%ROOT%\%PLUGINDIR%\Input\%%F" copy /Y "%ROOT%\%PLUGINDIR%\Input\%%F" "%OUT%\Plugin\Input\" >nul
 )
 for %%F in ("RSP 1.7.dll" RSP-HLE.dll) do (

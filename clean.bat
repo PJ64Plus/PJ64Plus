@@ -62,7 +62,6 @@ for %%F in (
     "Project64-Video.dll" "Project64-Video_d.dll"
     "PJ64_NRage.dll" "PJ64_NRage_d.dll"
     "Project64-Input.dll" "Project64-Input_d.dll"
-    "AndroidInput.dll" "AndroidInput_d.dll"
     "RSP 1.7.dll" "RSP_d 1.7.dll"
     "RSP-HLE.dll" "RSP-HLE_d.dll"
 ) do (

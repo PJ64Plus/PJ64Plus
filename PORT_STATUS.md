@@ -26,8 +26,7 @@ Voor alleen het UI-project: vervang `Project64.sln` door `Source\Project64\Proje
 - Taal: `Multilanguage.h`, `Multilanguage/Language.cpp`, alle `Lang/*.pj.Lang` (163 regels).
 - Code: `UserInterface.h`, `MainMenu.h/.cpp`, `About.h/.cpp`, `MainWindow.h`, `main.cpp`,
   `UISettings.h/.cpp`, `RomBrowser.cpp` (nag-window), `Project64.vcxproj(.filters)`,
-  `UIResources.rc`, `resource.h`, Android (`LanguageStringID.java`, `UISettings.h/.cpp`,
-  `GalleryActivity.java`).
+  `UIResources.rc`, `resource.h`).
 
 ### 2. Nieuwe GUI-bestanden — gekopieerd
 - `P64Plus.cpp/.h`, `ThemeColors.h`, `P64PLUS.md`, covers (`Config/Covers`, 746 PNG's),
@@ -63,8 +62,8 @@ Voor alleen het UI-project: vervang `Project64.sln` door `Source\Project64\Proje
 
 1. ✅ **`Source\Project64\Project64.vcxproj` bouwt volledig** (compileert + linkt → `bin\Release\P64Plus.exe`).
    Alleen een onschuldige warning (C4459 'Selection' in `ThemeColors.h`).
-2. **Volledige `Project64.sln` bouwen** (alle projecten). Opgelet: de Android/Installer-projecten
-   targeten mogelijk `v143_xp` en bouwen dan niet zonder die toolset — niet relevant voor de Windows-GUI.
+2. **Volledige `Project64.sln` bouwen** (alle projecten). Opgelet: het Installer-project
+   target mogelijk `v143_xp` en bouwen dan niet zonder die toolset — niet relevant voor de Windows-GUI.
 3. **Runtime-controle**: P64Plus start, covers laden, donkere thema's werken, donate/support weg.
    (Start met `bin\Release\P64Plus.exe`.)
 
