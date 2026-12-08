@@ -42,6 +42,6 @@ if errorlevel 1 (
 
 echo.
 echo CLONE OK: "%FOLDER%"
-echo Start de build in die map met build.bat.
+echo Build it in that folder with build_all.bat.
 endlocal
 exit /b 0

@@ -145,7 +145,7 @@ if exist "%ROOT%\%PLUGINDIR%\GFX\GLideN64\translations" (
     if errorlevel 1 exit /B 1
 )
 
-if exist "%ROOT%\JS-API-Documentation.html" copy /Y "%ROOT%\JS-API-Documentation.html" "%OUT%\" >nul
+if exist "%ROOT%\apidoc.htm" copy /Y "%ROOT%\apidoc.htm" "%OUT%\" >nul
 if exist "%ROOT%\license.md" copy /Y "%ROOT%\license.md" "%OUT%\license.md" >nul
 
 call :CopyRequired "%ROOT%\Source\GLideN64\Source\LICENSE" "%OUT%\licenses\GLideN64-LICENSE.txt"

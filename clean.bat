@@ -54,9 +54,8 @@ for %%P in ("Release" "Debug" "Release64" "Debug64") do (
 )
 
 echo [4/6] Removing freshly built plugins...
-rem Alleen de plugins die tijdens de build opnieuw worden gegenereerd.
-rem De gecommitte pre-built plugins (Jabo_Dsound.dll, Jabo_Direct3D8.dll)
-rem blijven staan.
+rem Only the plugins that are rebuilt during a build. The committed
+rem pre-built plugins (Jabo_Dsound.dll, Jabo_Direct3D8.dll) stay in place.
 for %%F in (
     "Project64-Audio.dll" "Project64-Audio_d.dll"
     "Project64-Video.dll" "Project64-Video_d.dll"
@@ -74,10 +73,10 @@ for %%F in (
     call :RemoveFile "%ROOT%\Plugin64\Input\%%~F"
     call :RemoveFile "%ROOT%\Plugin64\RSP\%%~F"
 )
-rem GLideN64 (dll + ini + shaders) is volledig build-output.
+rem GLideN64 (dll + ini + shaders) is entirely build output.
 call :RemoveDir "%ROOT%\Plugin\GFX\GLideN64"
 call :RemoveDir "%ROOT%\Plugin64\GFX\GLideN64"
-rem lib/map/pdb horen bij de net gebouwde plugins.
+rem lib/map/pdb belong to the plugins that were just built.
 for %%D in (Audio GFX Input RSP) do (
     call :RemoveDir "%ROOT%\Plugin\%%D\lib"
     call :RemoveDir "%ROOT%\Plugin\%%D\map"
@@ -115,7 +114,7 @@ if "!FAILED!"=="1" (
     endlocal & exit /B 1
 )
 
-echo CLEAN OK. Source, Config, Lang en de gecommitte pre-built plugins zijn intact.
+echo CLEAN OK. Source, Config, Lang and the committed pre-built plugins are intact.
 endlocal & exit /B 0
 
 :RemoveDir
