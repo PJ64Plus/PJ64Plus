@@ -5,7 +5,7 @@
 class CMainGui;
 
 /*
- * The ROM browser is now the data provider for P64Plus only.
+ * The ROM browser is now the data provider for PJ64Plus only.
  * The old SysListView32 based browser has been removed completely.
  */
 class CRomBrowser :

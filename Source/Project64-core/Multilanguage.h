@@ -93,7 +93,7 @@ enum LanguageStringID
     MENU_HELP = 180,
     MENU_ABOUT_PJ64 = 182,
     MENU_WEBSITE = 184,
-    MENU_DISCORD = 186,
+    MENU_GITHUB = 186,
 
     // Current save slot menu
     MENU_SLOT_DEFAULT = 190,
@@ -265,7 +265,6 @@ enum LanguageStringID
     OPTION_ENABLE_ENHANCEMENTS = 473,
     OPTION_SHOW_STATUS_BAR = 474,
     OPTION_EXIT_FULLSCREEN_ON_LOSE_FOCUS = 475,
-    OPTION_DISCORD_RPC = 476,
 
     // ROM browser tab
     RB_MAX_ROMS = 480,

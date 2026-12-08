@@ -12,7 +12,7 @@
 #define GIT_DIRTY                   ""
 #define GIT_VERSION                 "Unknown"
 
-#define VER_FILE_DESCRIPTION_STR    "P64+"
+#define VER_FILE_DESCRIPTION_STR    "PJ64+"
 #define VER_FILE_VERSION            VERSION_MAJOR, VERSION_MINOR, VERSION_REVISION, VERSION_BUILD
 #define VER_FILE_VERSION_STR        VERSION_PREFIX STRINGIZE(VERSION_MAJOR)        \
                                     "." STRINGIZE(VERSION_MINOR)    \
@@ -20,11 +20,11 @@
                                     "." STRINGIZE(VERSION_BUILD)    \
                                     "-" GIT_VERSION
 
-#define VER_PRODUCTNAME_STR         "P64+"
+#define VER_PRODUCTNAME_STR         "PJ64+"
 #define VER_PRODUCT_VERSION         VER_FILE_VERSION
 #define VER_PRODUCT_VERSION_STR     VER_FILE_VERSION_STR
-#define VER_ORIGINAL_FILENAME_STR   "P64Plus.exe"
-#define VER_INTERNAL_NAME_STR       "P64Plus"
+#define VER_ORIGINAL_FILENAME_STR   "PJ64Plus.exe"
+#define VER_INTERNAL_NAME_STR       "PJ64Plus"
 #define VER_COPYRIGHT_STR           "Copyright (C) 2021"
 
 #ifdef _DEBUG

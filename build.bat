@@ -71,7 +71,7 @@ if "%PLATFORM_SPECIFIED%"=="0" (
     if errorlevel 1 goto fail
     echo.
     echo BOTH BUILDS OK:
-    echo   "%ROOT%\bin\Release\P64Plus.exe"
+    echo   "%ROOT%\bin\Release\PJ64Plus.exe"
     echo   "%ROOT%\bin\Release64\Project64.exe"
     endlocal & exit /B 0
 )
@@ -317,7 +317,7 @@ if "%BUILD_ALLPLUGINS%"=="1" (
 )
 
 echo.
-if /I "%BUILDPLATFORM%"=="x64" (set "OUTEXE=Project64.exe") else (set "OUTEXE=P64Plus.exe")
+if /I "%BUILDPLATFORM%"=="x64" (set "OUTEXE=Project64.exe") else (set "OUTEXE=PJ64Plus.exe")
 echo BUILD OK: "%ROOT%\%OUTDIR%\%OUTEXE%"
 endlocal & exit /B 0
 

@@ -167,9 +167,17 @@ void TraceDone(void)
     if (g_LogFile) { delete g_LogFile; g_LogFile = nullptr; }
 }
 
+const char * AppVersion(void)
+{
+    static stdstr_f VersionInfo("v" VERSION_PREFIX "%d.%d.%d  |  Head: %d  |  Git: " GIT_REVISION_SHORT "  |  Build: %s",
+                                VERSION_MAJOR, VERSION_MINOR, VERSION_REVISION, VERSION_BUILD,
+                                GIT_DIRTY[0] != 0 ? GIT_DIRTY : "Clean");
+    return VersionInfo.c_str();
+}
+
 const char * AppName(void)
 {
-    static stdstr_f ApplicationName("P64+ %s", VER_FILE_VERSION_STR);
+    static stdstr_f ApplicationName("PJ64+  |  %s", AppVersion());
     return ApplicationName.c_str();
 }
 

@@ -25,7 +25,6 @@ void RegisterUISettings (void)
     // Settings location
     AddUISetting(Setting_PluginPageFirst, new CSettingTypeApplication("Settings", "Plugin Page First", false));
     AddUISetting(Setting_DisableScrSaver, new CSettingTypeApplication("Settings", "Disable Screen Saver", (uint32_t)true));
-    AddUISetting(Setting_EnableDiscordRPC, new CSettingTypeApplication("Settings", "Enable Discord RPC", true));
     AddUISetting(Setting_AutoSleep, new CSettingTypeApplication("Settings", "Auto Sleep", (uint32_t)true));
     AddUISetting(Setting_AutoFullscreen, new CSettingTypeApplication("Settings", "Auto Full Screen", (uint32_t)false));
 
@@ -63,13 +62,13 @@ void RegisterUISettings (void)
     AddUISetting(DebuggerUI_TLBPos, new CSettingTypeApplication("Debugger UI", "TLB Pos", Default_None));
     AddUISetting(DebuggerUI_ExceptionBPPos, new CSettingTypeApplication("Debugger UI", "Exception BP Pos", Default_None));
 
-    // P64Plus
-    AddUISetting(UserInterface_ShellViewMode, new CSettingTypeApplication("Settings", "P64Plus View Mode", (uint32_t)1));
-    AddUISetting(UserInterface_ShellRegionFilter, new CSettingTypeApplication("Settings", "P64Plus Region Filter", (uint32_t)0));
-    AddUISetting(UserInterface_ShellCoverStyle, new CSettingTypeApplication("Settings", "P64Plus Cover Style", (uint32_t)0));
-    AddUISetting(UserInterface_ShellGridZoom, new CSettingTypeApplication("Settings", "P64Plus Grid Zoom", (uint32_t)0));
-    AddUISetting(UserInterface_ShellSection, new CSettingTypeApplication("Settings", "P64Plus Section", (uint32_t)0));
-    AddUISetting(UserInterface_ShellFavoriteCount, new CSettingTypeApplication("Settings", "P64Plus Favorite Count", (uint32_t)0));
+    // PJ64Plus
+    AddUISetting(UserInterface_ShellViewMode, new CSettingTypeApplication("Settings", "PJ64Plus View Mode", (uint32_t)1));
+    AddUISetting(UserInterface_ShellRegionFilter, new CSettingTypeApplication("Settings", "PJ64Plus Region Filter", (uint32_t)0));
+    AddUISetting(UserInterface_ShellCoverStyle, new CSettingTypeApplication("Settings", "PJ64Plus Cover Style", (uint32_t)0));
+    AddUISetting(UserInterface_ShellGridZoom, new CSettingTypeApplication("Settings", "PJ64Plus Grid Zoom", (uint32_t)0));
+    AddUISetting(UserInterface_ShellSection, new CSettingTypeApplication("Settings", "PJ64Plus Section", (uint32_t)0));
+    AddUISetting(UserInterface_ShellFavoriteCount, new CSettingTypeApplication("Settings", "PJ64Plus Favorite Count", (uint32_t)0));
     AddUISetting(UserInterface_ShellFavoriteIndex, new CSettingTypeApplicationIndex("Favorite File", "Favorite Rom", Default_None));
 }
 

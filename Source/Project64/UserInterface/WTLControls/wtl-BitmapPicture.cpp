@@ -69,7 +69,7 @@ CBitmapPicture::CBitmapPicture() :
 	m_ResourceIcon(false)
 {
 	memset(&m_bmInfo, 0, sizeof(m_bmInfo));
-	m_BackgroundBrush.CreateSolidBrush(P64PlusTheme::Background);
+	m_BackgroundBrush.CreateSolidBrush(PJ64PlusTheme::Background);
 }
 
 LRESULT CBitmapPicture::OnPaint(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL &/*bHandled*/)

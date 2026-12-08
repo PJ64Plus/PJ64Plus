@@ -32,8 +32,8 @@
   <ItemGroup>
     <CustomBuild Include="Installer.iss">
       <Command>"$(Root)bin\Inno Setup\ISCC.exe" /dConfiguration="$(Configuration)" "%(Filename).iss"</Command>
-      <AdditionalInputs>$(OutDir)P64Plus.exe;installer_sidebar.bmp;P64Plus.bmp;..\Project64\UserInterface\Icons\p64plus.ico;%(AdditionalInputs)</AdditionalInputs>
-      <Outputs>$(OutDir)Setup P64Plus 3.0.exe;%(Outputs)</Outputs>
+      <AdditionalInputs>$(Root)Bin\$(Configuration)\PJ64Plus.exe;installer_sidebar.bmp;PJ64Plus.bmp;..\Project64\UserInterface\Icons\pj64plus.ico;%(AdditionalInputs)</AdditionalInputs>
+      <Outputs>$(Root)Bin\$(Configuration)\Setup PJ64Plus.exe;%(Outputs)</Outputs>
     </CustomBuild>
   </ItemGroup>
   <ItemGroup>

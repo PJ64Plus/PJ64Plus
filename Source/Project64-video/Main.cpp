@@ -390,7 +390,7 @@ void DisplayLoadProgress(const wchar_t *format, ...)
 // over the menu. Fullscreen keeps the menu bar hidden, so the offset is zero.
 static int MenuBarHeight(HWND hWnd)
 {
-    HWND hMenuBar = FindWindowEx(hWnd, nullptr, L"P64PlusMenuBar", nullptr);
+    HWND hMenuBar = FindWindowEx(hWnd, nullptr, L"PJ64PlusMenuBar", nullptr);
     if (hMenuBar == nullptr || !IsWindowVisible(hMenuBar))
     {
         return 0;

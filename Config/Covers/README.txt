@@ -1,26 +1,35 @@
-Plaats hier PNG-covers/logo's voor P64Plus.
+Place PNG covers/logos for PJ64Plus here.
 
-De map heeft twee sets:
-- title_covers: titel-logo's / titelcovers (TITLE in de werkbalk)
-- box_covers:   doosjes / box-art (BOX in de werkbalk)
+The folder holds two sets:
+- title_covers: title logos / title covers (TITLE in the toolbar)
+- box_covers:   boxes / box art (BOX in the toolbar)
 
-De shell zoekt per set in deze volgorde:
-1. <CartID>.png (bijvoorbeeld NSME.png)
-2. <ROM-bestandsnaam zonder extensie>.png (bijvoorbeeld Super_Mario_64_(USA).png)
+For each set the shell tries these names in order:
+1. <CartID>.png (for example NSME.png)
+2. <ROM filename without extension>.png (for example Super_Mario_64_(USA).png)
+3. the game's good name from the RDB, falling back to the ROM filename
+4. the game's database name, if it is not a placeholder
+5. the ROM's internal name
+6. the ROM filename including its extension
 
-No-Intro-namen werken dus direct als de ROM-bestandsnaam overeenkomt.
-Ontbreekt een cover in de gekozen set, dan toont de shell een voorloopletter;
-hij pakt niet stiekem de andere set. Zo blijft TITLE echt titelart en BOX echt
-box-art.
+The first match wins. Matching is case-insensitive and forgiving: text inside
+(), [] or {} is ignored, punctuation and repeated spaces collapse, a leading
+"The" or a leading release number is optional, and word order does not matter.
+So No-Intro names work as-is when the ROM filename matches.
 
-De gekozen set wordt onthouden in Project64.cfg (Settings\P64Plus Cover Style).
+If a cover is missing from the selected set, the shell shows a placeholder
+letter; it does not silently use the other set. That way TITLE stays real title
+art and BOX stays real box art. If you replace or delete box_covers while BOX
+is selected, the grid shows placeholders until you add covers again or switch
+back to TITLE.
 
-De box-art in box_covers komt uit de RetroArch-Nintendo-64-USA-Box-Art-set
-(512x374 PNG). Vervang of verwijder die map gerust als je een eigen set wilt
-gebruiken; de shell valt dan terug op title_covers.
+The selected set is remembered in Project64.cfg (Settings\PJ64Plus Cover Style).
 
-build.bat kopieert deze map automatisch naar
-Bin\<platform>\Release\Config\Covers.
+The box art in box_covers comes from the RetroArch-Nintendo-64-USA-Box-Art set
+(512x374 PNG). Feel free to replace that folder with your own set.
 
-Alleen de covers zijn er ook als los archief: P64Plus-Covers.zip.
-Zie P64PLUS.md; dat archief bevat dezelfde twee mappen.
+build.bat copies this folder automatically to
+bin\Release\Config\Covers.
+
+The covers are also available as a separate archive: PJ64Plus-Covers.zip.
+See README.md in the source tree; that archive contains the same two folders.

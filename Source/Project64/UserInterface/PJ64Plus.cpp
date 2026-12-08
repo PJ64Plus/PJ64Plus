@@ -5,7 +5,7 @@
 #include "Debugger/ScriptAPI/N64Image.h"
 #include "MainWindow.h"
 #include "RomBrowser.h"
-#include "P64Plus.h"
+#include "PJ64Plus.h"
 #include "ThemeColors.h"
 #include <algorithm>
 #include <cctype>
@@ -18,7 +18,7 @@
 
 namespace
 {
-const wchar_t SHELL_CLASS_NAME[] = L"Project64P64Plus";
+const wchar_t SHELL_CLASS_NAME[] = L"Project64PJ64Plus";
 const wchar_t ShellMenuSeparatorMarker = (wchar_t)0xE000;
 
 const DWORD XINPUT_GAMEPAD_DPAD_UP = 0x0001;
@@ -48,11 +48,11 @@ const UINT_PTR HINT_TIMER_ID = 2;
 const UINT HINT_DELAY_MS = 1000;
 
 const int ShellLogoLeft = 24;
-const int ShellLogoTop = 12;
-const int ShellLogoWidth = 220;
-const int ShellLogoHeight = 56;
+// Icons\pj64plus_header.png is 1024x256, so the shell draws it at 4:1.
+const int ShellLogoWidth = 256;
+const int ShellLogoHeight = 64;
 
-// Mirror of the private CP64Plus region/column enums for file-local helpers.
+// Mirror of the private CPJ64Plus region/column enums for file-local helpers.
 const int RegionAll = 0;
 const int RegionEU = 1;
 const int RegionUSA = 2;
@@ -62,7 +62,7 @@ const int RegionCount = 4;
 // Visual order of the region filter segments (ALL stays first).
 const int ShellRegionOrder[RegionCount] = {RegionAll, RegionUSA, RegionEU, RegionJapan};
 
-// Column indices for the file-local sort helpers; keep in sync with CP64Plus::Column_*.
+// Column indices for the file-local sort helpers; keep in sync with CPJ64Plus::Column_*.
 const int ColumnGame = 0;
 const int ColumnVersion = 1;
 const int ColumnRegion = 2;
@@ -1227,7 +1227,7 @@ void AddCoverIndexKeys(std::map<std::string, std::string> & Index, const std::st
 }
 } // namespace
 
-CP64Plus::CP64Plus(CRomBrowser & RomBrowser, HWND Parent) :
+CPJ64Plus::CPJ64Plus(CRomBrowser & RomBrowser, HWND Parent) :
     m_RomBrowser(RomBrowser),
     m_Parent(Parent),
     m_hWnd(nullptr),
@@ -1354,7 +1354,7 @@ CP64Plus::CP64Plus(CRomBrowser & RomBrowser, HWND Parent) :
     LoadFavorites();
 }
 
-CP64Plus::~CP64Plus(void)
+CPJ64Plus::~CPJ64Plus(void)
 {
     Destroy();
     StopCoverLoader();
@@ -1367,7 +1367,7 @@ CP64Plus::~CP64Plus(void)
     DeleteCriticalSection(&m_CacheLock);
 }
 
-bool CP64Plus::RegisterShellClass(void)
+bool CPJ64Plus::RegisterShellClass(void)
 {
     WNDCLASS wc;
     memset(&wc, 0, sizeof(wc));
@@ -1385,7 +1385,7 @@ bool CP64Plus::RegisterShellClass(void)
     return GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
 }
 
-bool CP64Plus::Create(void)
+bool CPJ64Plus::Create(void)
 {
     if (m_hWnd != nullptr)
     {
@@ -1421,7 +1421,7 @@ bool CP64Plus::Create(void)
     }
     if (m_XInputModule != nullptr)
     {
-        m_XInputGetState = (P64PLUS_XINPUTGETSTATE)GetProcAddress(m_XInputModule, "XInputGetState");
+        m_XInputGetState = (PJ64PLUS_XINPUTGETSTATE)GetProcAddress(m_XInputModule, "XInputGetState");
     }
     if (m_XInputGetState != nullptr)
     {
@@ -1430,7 +1430,7 @@ bool CP64Plus::Create(void)
     return true;
 }
 
-void CP64Plus::Destroy(void)
+void CPJ64Plus::Destroy(void)
 {
     StopCoverLoader();
 
@@ -1527,7 +1527,7 @@ void CP64Plus::Destroy(void)
     }
 }
 
-void CP64Plus::Show(bool ShowWindowFlag)
+void CPJ64Plus::Show(bool ShowWindowFlag)
 {
     if (m_hWnd == nullptr)
     {
@@ -1549,7 +1549,7 @@ void CP64Plus::Show(bool ShowWindowFlag)
     InvalidateRect(m_hWnd, nullptr, TRUE);
 }
 
-void CP64Plus::Refresh(void)
+void CPJ64Plus::Refresh(void)
 {
     // Rebuild the filename index and re-queue failed lookups so covers added
     // while the shell was hidden are picked up. Successful thumbnails stay
@@ -1577,7 +1577,7 @@ void CP64Plus::Refresh(void)
     }
 }
 
-void CP64Plus::Resize(int Width, int Height, int Top)
+void CPJ64Plus::Resize(int Width, int Height, int Top)
 {
     m_ClientWidth = Width;
     m_ClientHeight = Height;
@@ -1588,12 +1588,12 @@ void CP64Plus::Resize(int Width, int Height, int Top)
     }
 }
 
-int CP64Plus::TopBarHeight(void) const
+int CPJ64Plus::TopBarHeight(void) const
 {
     return Scaled(120, ShellScale());
 }
 
-int CP64Plus::TileColumns(void) const
+int CPJ64Plus::TileColumns(void) const
 {
     float Scale = ShellScale();
     int TileWidth = Scaled(m_GridZoom == GridZoom_Large ? 315 : 210, Scale);
@@ -1607,17 +1607,17 @@ int CP64Plus::TileColumns(void) const
     return (Available + Gap) / (TileWidth + Gap);
 }
 
-int CP64Plus::TableHeaderHeight(void) const
+int CPJ64Plus::TableHeaderHeight(void) const
 {
     return Scaled(34, ShellScale());
 }
 
-int CP64Plus::TableRowHeight(void) const
+int CPJ64Plus::TableRowHeight(void) const
 {
     return Scaled(52, ShellScale());
 }
 
-RECT CP64Plus::ContentRect(const RECT & Client) const
+RECT CPJ64Plus::ContentRect(const RECT & Client) const
 {
     float Scale = ShellScale();
     int Margin = Scaled(12, Scale);
@@ -1636,7 +1636,7 @@ RECT CP64Plus::ContentRect(const RECT & Client) const
     return Content;
 }
 
-void CP64Plus::ComputeColumnWidths(int Width, int Widths[Column_Count])
+void CPJ64Plus::ComputeColumnWidths(int Width, int Widths[Column_Count])
 {
     float Scale = ShellScale();
     const float Weights[Column_Count] = {0.30f, 0.08f, 0.08f, 0.10f, 0.05f, 0.10f, 0.06f, 0.23f, 0.00f};
@@ -1658,7 +1658,7 @@ void CP64Plus::ComputeColumnWidths(int Width, int Widths[Column_Count])
     Widths[ColumnFavorite] = FavoriteWidth;
 }
 
-void CP64Plus::UpdateHeaderRects(const RECT & Client)
+void CPJ64Plus::UpdateHeaderRects(const RECT & Client)
 {
     RECT Content = ContentRect(Client);
     int Widths[Column_Count];
@@ -1675,7 +1675,7 @@ void CP64Plus::UpdateHeaderRects(const RECT & Client)
     }
 }
 
-void CP64Plus::UpdateTopBarRects(const RECT & Client)
+void CPJ64Plus::UpdateTopBarRects(const RECT & Client)
 {
     float Scale = ShellScale();
     int Margin = Scaled(24, Scale);
@@ -1825,7 +1825,7 @@ void CP64Plus::UpdateTopBarRects(const RECT & Client)
     m_SearchClearRect.bottom = m_SearchClearRect.top + ClearSize;
 }
 
-void CP64Plus::OnSize(int Width, int Height)
+void CPJ64Plus::OnSize(int Width, int Height)
 {
     m_ClientWidth = Width;
     m_ClientHeight = Height;
@@ -1839,7 +1839,7 @@ void CP64Plus::OnSize(int Width, int Height)
     }
 }
 
-void CP64Plus::ScrollTo(int Offset)
+void CPJ64Plus::ScrollTo(int Offset)
 {
     int Max = m_ContentHeight - m_ClientHeight;
     if (Max < 0)
@@ -1919,7 +1919,7 @@ std::string StripNameTags(const std::string & Value)
     return Clean;
 }
 
-std::wstring CP64Plus::DisplayTitle(const CRomList::ROM_INFO * Info) const
+std::wstring CPJ64Plus::DisplayTitle(const CRomList::ROM_INFO * Info) const
 {
     if (Info == nullptr)
     {
@@ -1943,7 +1943,7 @@ std::wstring CP64Plus::DisplayTitle(const CRomList::ROM_INFO * Info) const
     return ToWide(Clean.c_str());
 }
 
-std::wstring CP64Plus::MetaLine(const CRomList::ROM_INFO * Info) const
+std::wstring CPJ64Plus::MetaLine(const CRomList::ROM_INFO * Info) const
 {
     if (Info == nullptr)
     {
@@ -1977,7 +1977,7 @@ std::wstring CP64Plus::MetaLine(const CRomList::ROM_INFO * Info) const
     return ToWide(Meta.empty() ? "Nintendo 64" : Meta.c_str());
 }
 
-bool CP64Plus::MatchesSearch(const CRomList::ROM_INFO * Info) const
+bool CPJ64Plus::MatchesSearch(const CRomList::ROM_INFO * Info) const
 {
     if (Info == nullptr || m_SearchText.empty())
     {
@@ -2017,12 +2017,12 @@ bool CP64Plus::MatchesSearch(const CRomList::ROM_INFO * Info) const
     return false;
 }
 
-int CP64Plus::RomRegion(const CRomList::ROM_INFO * Info) const
+int CPJ64Plus::RomRegion(const CRomList::ROM_INFO * Info) const
 {
     return DetectRomRegion(Info);
 }
 
-bool CP64Plus::MatchesRegion(const CRomList::ROM_INFO * Info) const
+bool CPJ64Plus::MatchesRegion(const CRomList::ROM_INFO * Info) const
 {
     if (m_RegionFilter == ShellRegion_All)
     {
@@ -2031,12 +2031,12 @@ bool CP64Plus::MatchesRegion(const CRomList::ROM_INFO * Info) const
     return RomRegion(Info) == m_RegionFilter;
 }
 
-bool CP64Plus::MatchesFilters(const CRomList::ROM_INFO * Info) const
+bool CPJ64Plus::MatchesFilters(const CRomList::ROM_INFO * Info) const
 {
     return MatchesSearch(Info) && MatchesRegion(Info);
 }
 
-void CP64Plus::BuildVisibleRoms(void)
+void CPJ64Plus::BuildVisibleRoms(void)
 {
     int PreviousRom = m_SelectedRom;
 
@@ -2136,7 +2136,7 @@ void CP64Plus::BuildVisibleRoms(void)
     m_SelectedRom = m_VisibleRoms[m_Cursor];
 }
 
-void CP64Plus::BuildView(void)
+void CPJ64Plus::BuildView(void)
 {
     BuildVisibleRoms();
     if (m_ViewMode == ShellView_Table)
@@ -2149,7 +2149,7 @@ void CP64Plus::BuildView(void)
     }
 }
 
-void CP64Plus::BuildRows(void)
+void CPJ64Plus::BuildRows(void)
 {
     m_Rows.clear();
 
@@ -2231,7 +2231,7 @@ void CP64Plus::BuildRows(void)
     }
 }
 
-void CP64Plus::BuildTiles(void)
+void CPJ64Plus::BuildTiles(void)
 {
     m_Tiles.clear();
 
@@ -2310,7 +2310,7 @@ void CP64Plus::BuildTiles(void)
     }
 }
 
-void CP64Plus::DrawBackground(HDC hdc, const RECT & rc)
+void CPJ64Plus::DrawBackground(HDC hdc, const RECT & rc)
 {
     FillRect(hdc, &rc, m_BackgroundBrush);
 
@@ -2329,7 +2329,7 @@ void CP64Plus::DrawBackground(HDC hdc, const RECT & rc)
     DeleteObject(Pen);
 }
 
-void CP64Plus::DrawSearchBox(HDC hdc, const RECT & rc)
+void CPJ64Plus::DrawSearchBox(HDC hdc, const RECT & rc)
 {
     float Scale = ShellScale();
     FillRect(hdc, &rc, m_WellBrush);
@@ -2391,7 +2391,7 @@ void CP64Plus::DrawSearchBox(HDC hdc, const RECT & rc)
     }
 }
 
-void CP64Plus::DrawGridGlyph(HDC hdc, const RECT & Button, bool Large, bool Highlight)
+void CPJ64Plus::DrawGridGlyph(HDC hdc, const RECT & Button, bool Large, bool Highlight)
 {
     float Scale = ShellScale();
     int Count = Large ? 2 : 3;
@@ -2415,7 +2415,7 @@ void CP64Plus::DrawGridGlyph(HDC hdc, const RECT & Button, bool Large, bool High
     }
 }
 
-void CP64Plus::DrawViewButtons(HDC hdc)
+void CPJ64Plus::DrawViewButtons(HDC hdc)
 {
     float Scale = ShellScale();
     const int IconSize = Scaled(14, Scale);
@@ -2457,7 +2457,7 @@ void CP64Plus::DrawViewButtons(HDC hdc)
     }
 }
 
-void CP64Plus::DrawRegionFilter(HDC hdc)
+void CPJ64Plus::DrawRegionFilter(HDC hdc)
 {
     const UINT Icons[ShellRegion_Count] = {IDI_RegionAll, IDI_RegionEU, IDI_RegionUSA, IDI_RegionJapan};
 
@@ -2484,7 +2484,7 @@ void CP64Plus::DrawRegionFilter(HDC hdc)
     }
 }
 
-void CP64Plus::DrawCoverStyleFilter(HDC hdc)
+void CPJ64Plus::DrawCoverStyleFilter(HDC hdc)
 {
     const UINT Icons[CoverStyle_Count][2] = {
         {IDI_CoverTitleMuted, IDI_CoverTitleAccent},
@@ -2511,7 +2511,7 @@ void CP64Plus::DrawCoverStyleFilter(HDC hdc)
     }
 }
 
-void CP64Plus::DrawTopBar(HDC hdc, const RECT & rc)
+void CPJ64Plus::DrawTopBar(HDC hdc, const RECT & rc)
 {
     UpdateTopBarRects(rc);
 
@@ -2529,8 +2529,12 @@ void CP64Plus::DrawTopBar(HDC hdc, const RECT & rc)
     DrawTextW(hdc, Count.c_str(), (int)Count.length(), &CountRect, DT_RIGHT | DT_SINGLELINE | DT_VCENTER);
     SelectObject(hdc, OldFont);
 
-    RECT Logo = {Scaled(ShellLogoLeft, Scale), Scaled(ShellLogoTop, Scale),
-                 Scaled(ShellLogoLeft + ShellLogoWidth, Scale), Scaled(ShellLogoTop + ShellLogoHeight, Scale)};
+    // Center the logo in the strip between the top of the shell and the top of
+    // the Library/Recent/Favorites tabs.
+    int LogoHeight = Scaled(ShellLogoHeight, Scale);
+    int LogoTop = (m_SectionRects[0].top - LogoHeight) / 2;
+    RECT Logo = {Scaled(ShellLogoLeft, Scale), LogoTop,
+                 Scaled(ShellLogoLeft + ShellLogoWidth, Scale), LogoTop + LogoHeight};
     DrawShellLogo(hdc, Logo);
 
     DrawSectionTabs(hdc);
@@ -2540,7 +2544,7 @@ void CP64Plus::DrawTopBar(HDC hdc, const RECT & rc)
     DrawCoverStyleFilter(hdc);
 }
 
-void CP64Plus::DrawSectionTabs(HDC hdc)
+void CPJ64Plus::DrawSectionTabs(HDC hdc)
 {
     const wchar_t * Labels[Section_Count] = {L"Library", L"Recent", L"Favorites"};
     const UINT Icons[Section_Count][2] = {
@@ -2575,7 +2579,7 @@ void CP64Plus::DrawSectionTabs(HDC hdc)
     SelectObject(hdc, OldFont);
 }
 
-void CP64Plus::DrawContent(HDC hdc, const RECT & rc)
+void CPJ64Plus::DrawContent(HDC hdc, const RECT & rc)
 {
     if (m_ViewMode == ShellView_Table)
     {
@@ -2587,7 +2591,7 @@ void CP64Plus::DrawContent(HDC hdc, const RECT & rc)
     }
 }
 
-void CP64Plus::DrawTable(HDC hdc, const RECT & rc)
+void CPJ64Plus::DrawTable(HDC hdc, const RECT & rc)
 {
     float Scale = ShellScale();
     RECT Content = ContentRect(rc);
@@ -2769,7 +2773,7 @@ void CP64Plus::DrawTable(HDC hdc, const RECT & rc)
     DrawScrollBar(hdc, rc);
 }
 
-void CP64Plus::DrawTiles(HDC hdc, const RECT & rc)
+void CPJ64Plus::DrawTiles(HDC hdc, const RECT & rc)
 {
     float Scale = ShellScale();
     int ClipTop = TopBarHeight();
@@ -2893,7 +2897,7 @@ void CP64Plus::DrawTiles(HDC hdc, const RECT & rc)
     DrawScrollBar(hdc, rc);
 }
 
-RECT CP64Plus::ScrollBarTrack(const RECT & Client) const
+RECT CPJ64Plus::ScrollBarTrack(const RECT & Client) const
 {
     float Scale = ShellScale();
     int Width = Scaled(8, Scale);
@@ -2907,7 +2911,7 @@ RECT CP64Plus::ScrollBarTrack(const RECT & Client) const
     return Track;
 }
 
-RECT CP64Plus::ScrollBarThumb(const RECT & Client) const
+RECT CPJ64Plus::ScrollBarThumb(const RECT & Client) const
 {
     RECT Thumb = ScrollBarTrack(Client);
     int Max = m_ContentHeight - m_ClientHeight;
@@ -2924,7 +2928,7 @@ RECT CP64Plus::ScrollBarThumb(const RECT & Client) const
     return Thumb;
 }
 
-int CP64Plus::ScrollBarHitTest(int X, int Y, const RECT & Client) const
+int CPJ64Plus::ScrollBarHitTest(int X, int Y, const RECT & Client) const
 {
     if (m_ContentHeight - m_ClientHeight <= 0)
     {
@@ -2953,7 +2957,7 @@ int CP64Plus::ScrollBarHitTest(int X, int Y, const RECT & Client) const
     return ScrollHit_Thumb;
 }
 
-void CP64Plus::DrawScrollBar(HDC hdc, const RECT & rc)
+void CPJ64Plus::DrawScrollBar(HDC hdc, const RECT & rc)
 {
     if (m_ContentHeight - m_ClientHeight <= 0)
     {
@@ -2967,7 +2971,7 @@ void CP64Plus::DrawScrollBar(HDC hdc, const RECT & rc)
 }
 
 // Small dark tooltip shown under the hovered top-bar control.
-void CP64Plus::DrawTooltip(HDC hdc, const RECT & rc)
+void CPJ64Plus::DrawTooltip(HDC hdc, const RECT & rc)
 {
     if (m_HoverHint.empty())
     {
@@ -3010,7 +3014,7 @@ void CP64Plus::DrawTooltip(HDC hdc, const RECT & rc)
     SelectObject(hdc, OldFont);
 }
 
-void CP64Plus::OnPaint(HDC hdc)
+void CPJ64Plus::OnPaint(HDC hdc)
 {
     RECT rc;
     GetClientRect(m_hWnd, &rc);
@@ -3035,7 +3039,7 @@ void CP64Plus::OnPaint(HDC hdc)
     DeleteDC(MemDC);
 }
 
-int CP64Plus::TileAt(int X, int Y) const
+int CPJ64Plus::TileAt(int X, int Y) const
 {
     for (size_t i = 0; i < m_Tiles.size(); i++)
     {
@@ -3047,7 +3051,7 @@ int CP64Plus::TileAt(int X, int Y) const
     return -1;
 }
 
-int CP64Plus::RowAt(int X, int Y) const
+int CPJ64Plus::RowAt(int X, int Y) const
 {
     for (size_t i = 0; i < m_Rows.size(); i++)
     {
@@ -3059,7 +3063,7 @@ int CP64Plus::RowAt(int X, int Y) const
     return -1;
 }
 
-CP64Plus::SHELL_HIT CP64Plus::HitTest(int X, int Y, const RECT & Client) const
+CPJ64Plus::SHELL_HIT CPJ64Plus::HitTest(int X, int Y, const RECT & Client) const
 {
     if (m_ViewMode == ShellView_Table && HeaderAt(X, Y) >= 0)
     {
@@ -3132,7 +3136,7 @@ CP64Plus::SHELL_HIT CP64Plus::HitTest(int X, int Y, const RECT & Client) const
     return Hit_None;
 }
 
-int CP64Plus::SectionAt(int X, int Y) const
+int CPJ64Plus::SectionAt(int X, int Y) const
 {
     for (int i = 0; i < Section_Count; i++)
     {
@@ -3144,7 +3148,7 @@ int CP64Plus::SectionAt(int X, int Y) const
     return -1;
 }
 
-int CP64Plus::RegionAt(int X, int Y) const
+int CPJ64Plus::RegionAt(int X, int Y) const
 {
     for (int i = 0; i < ShellRegion_Count; i++)
     {
@@ -3156,7 +3160,7 @@ int CP64Plus::RegionAt(int X, int Y) const
     return -1;
 }
 
-int CP64Plus::CoverStyleAt(int X, int Y) const
+int CPJ64Plus::CoverStyleAt(int X, int Y) const
 {
     for (int i = 0; i < CoverStyle_Count; i++)
     {
@@ -3168,7 +3172,7 @@ int CP64Plus::CoverStyleAt(int X, int Y) const
     return -1;
 }
 
-int CP64Plus::HeaderAt(int X, int Y) const
+int CPJ64Plus::HeaderAt(int X, int Y) const
 {
     for (int i = 0; i < Column_Count; i++)
     {
@@ -3180,7 +3184,7 @@ int CP64Plus::HeaderAt(int X, int Y) const
     return -1;
 }
 
-void CP64Plus::SetViewMode(int View)
+void CPJ64Plus::SetViewMode(int View)
 {
     if (View < 0 || View >= ShellView_Count || View == m_ViewMode)
     {
@@ -3199,7 +3203,7 @@ void CP64Plus::SetViewMode(int View)
     }
 }
 
-void CP64Plus::SetGridZoom(int Zoom)
+void CPJ64Plus::SetGridZoom(int Zoom)
 {
     if (Zoom < 0 || Zoom >= GridZoom_Count || Zoom == m_GridZoom)
     {
@@ -3215,7 +3219,7 @@ void CP64Plus::SetGridZoom(int Zoom)
     }
 }
 
-void CP64Plus::SetSearchFocus(bool Focus)
+void CPJ64Plus::SetSearchFocus(bool Focus)
 {
     if (m_SearchFocused == Focus)
     {
@@ -3228,7 +3232,7 @@ void CP64Plus::SetSearchFocus(bool Focus)
     }
 }
 
-void CP64Plus::SetRegionFilter(int Region)
+void CPJ64Plus::SetRegionFilter(int Region)
 {
     if (Region < 0 || Region >= ShellRegion_Count)
     {
@@ -3238,7 +3242,7 @@ void CP64Plus::SetRegionFilter(int Region)
     UISettingsSaveDword(UserInterface_ShellRegionFilter, (uint32_t)Region);
 }
 
-void CP64Plus::SetCoverStyle(int Style)
+void CPJ64Plus::SetCoverStyle(int Style)
 {
     if (Style < 0 || Style >= CoverStyle_Count || Style == m_CoverStyle)
     {
@@ -3290,7 +3294,7 @@ void CP64Plus::SetCoverStyle(int Style)
     }
 }
 
-void CP64Plus::SetSortColumn(int Column)
+void CPJ64Plus::SetSortColumn(int Column)
 {
     if (Column < 0 || Column >= Column_Count)
     {
@@ -3313,7 +3317,7 @@ void CP64Plus::SetSortColumn(int Column)
     }
 }
 
-void CP64Plus::SetSection(int Section)
+void CPJ64Plus::SetSection(int Section)
 {
     if (Section < 0 || Section >= Section_Count || Section == m_Section)
     {
@@ -3333,7 +3337,7 @@ void CP64Plus::SetSection(int Section)
     }
 }
 
-void CP64Plus::LoadFavorites(void)
+void CPJ64Plus::LoadFavorites(void)
 {
     m_Favorites.clear();
 
@@ -3348,7 +3352,7 @@ void CP64Plus::LoadFavorites(void)
     }
 }
 
-void CP64Plus::SaveFavorites(void) const
+void CPJ64Plus::SaveFavorites(void) const
 {
     uint32_t PreviousCount = UISettingsLoadDword(UserInterface_ShellFavoriteCount);
     UISettingsSaveDword(UserInterface_ShellFavoriteCount, (uint32_t)m_Favorites.size());
@@ -3362,7 +3366,7 @@ void CP64Plus::SaveFavorites(void) const
     }
 }
 
-bool CP64Plus::IsFavorite(const CRomList::ROM_INFO * Info) const
+bool CPJ64Plus::IsFavorite(const CRomList::ROM_INFO * Info) const
 {
     if (Info == nullptr)
     {
@@ -3378,7 +3382,7 @@ bool CP64Plus::IsFavorite(const CRomList::ROM_INFO * Info) const
     return false;
 }
 
-void CP64Plus::ToggleFavorite(const CRomList::ROM_INFO * Info)
+void CPJ64Plus::ToggleFavorite(const CRomList::ROM_INFO * Info)
 {
     if (Info == nullptr)
     {
@@ -3413,7 +3417,7 @@ void CP64Plus::ToggleFavorite(const CRomList::ROM_INFO * Info)
     }
 }
 
-void CP64Plus::ApplyFilters(bool ResetScroll)
+void CPJ64Plus::ApplyFilters(bool ResetScroll)
 {
     if (ResetScroll)
     {
@@ -3426,7 +3430,7 @@ void CP64Plus::ApplyFilters(bool ResetScroll)
     }
 }
 
-void CP64Plus::ClearSearch(void)
+void CPJ64Plus::ClearSearch(void)
 {
     m_SearchText.clear();
     m_Caret = 0;
@@ -3434,7 +3438,7 @@ void CP64Plus::ClearSearch(void)
     ApplyFilters();
 }
 
-void CP64Plus::SelectCursor(int Index)
+void CPJ64Plus::SelectCursor(int Index)
 {
     size_t Count = m_ViewMode == ShellView_Table ? m_Rows.size() : m_Tiles.size();
     if (Count == 0)
@@ -3469,12 +3473,12 @@ void CP64Plus::SelectCursor(int Index)
     }
 }
 
-void CP64Plus::MoveCursor(int Delta)
+void CPJ64Plus::MoveCursor(int Delta)
 {
     SelectCursor(m_Cursor + Delta);
 }
 
-std::string CP64Plus::SelectedRomPath(void) const
+std::string CPJ64Plus::SelectedRomPath(void) const
 {
     if (m_Cursor < 0 || m_Cursor >= (int)m_VisibleRoms.size())
     {
@@ -3484,7 +3488,7 @@ std::string CP64Plus::SelectedRomPath(void) const
     return Info != nullptr ? std::string(Info->szFullFileName) : std::string();
 }
 
-void CP64Plus::LaunchSelected(void)
+void CPJ64Plus::LaunchSelected(void)
 {
     SetSearchFocus(false);
     if (m_Cursor < 0 || m_Cursor >= (int)m_VisibleRoms.size())
@@ -3494,7 +3498,7 @@ void CP64Plus::LaunchSelected(void)
     m_RomBrowser.LaunchRom(m_VisibleRoms[m_Cursor]);
 }
 
-void CP64Plus::OnChar(WPARAM wParam)
+void CPJ64Plus::OnChar(WPARAM wParam)
 {
     if (!m_SearchFocused || wParam < 32)
     {
@@ -3510,7 +3514,7 @@ void CP64Plus::OnChar(WPARAM wParam)
     ApplyFilters();
 }
 
-void CP64Plus::OnKeyDown(WPARAM wParam)
+void CPJ64Plus::OnKeyDown(WPARAM wParam)
 {
     if (m_SearchFocused)
     {
@@ -3605,7 +3609,7 @@ void CP64Plus::OnKeyDown(WPARAM wParam)
     }
 }
 
-void CP64Plus::UpdateHoverHint(SHELL_HIT Hit, int X, int Y)
+void CPJ64Plus::UpdateHoverHint(SHELL_HIT Hit, int X, int Y)
 {
     std::wstring Hint;
     RECT Anchor = {0, 0, 0, 0};
@@ -3785,7 +3789,7 @@ void CP64Plus::UpdateHoverHint(SHELL_HIT Hit, int X, int Y)
     SetTimer(m_hWnd, HINT_TIMER_ID, HINT_DELAY_MS, nullptr);
 }
 
-void CP64Plus::OnHintTimer(void)
+void CPJ64Plus::OnHintTimer(void)
 {
     if (m_hWnd != nullptr)
     {
@@ -3802,7 +3806,7 @@ void CP64Plus::OnHintTimer(void)
     InvalidateRect(m_hWnd, nullptr, TRUE);
 }
 
-void CP64Plus::OnMouseLeave(void)
+void CPJ64Plus::OnMouseLeave(void)
 {
     m_TrackingMouseLeave = false;
     if (m_hWnd != nullptr)
@@ -3818,7 +3822,7 @@ void CP64Plus::OnMouseLeave(void)
     }
 }
 
-void CP64Plus::OnMouseMove(int X, int Y)
+void CPJ64Plus::OnMouseMove(int X, int Y)
 {
     if (!m_TrackingMouseLeave)
     {
@@ -3865,7 +3869,7 @@ void CP64Plus::OnMouseMove(int X, int Y)
     }
 }
 
-void CP64Plus::OnMouseDown(int X, int Y, bool DoubleClick)
+void CPJ64Plus::OnMouseDown(int X, int Y, bool DoubleClick)
 {
     SetFocus(m_hWnd);
 
@@ -4006,7 +4010,7 @@ void CP64Plus::OnMouseDown(int X, int Y, bool DoubleClick)
     }
 }
 
-void CP64Plus::OnRightClick(int X, int Y)
+void CPJ64Plus::OnRightClick(int X, int Y)
 {
     RECT Client = {0, 0, m_ClientWidth, m_ClientHeight};
     int Item = -1;
@@ -4082,7 +4086,7 @@ void CP64Plus::OnRightClick(int X, int Y)
 
     std::deque<std::wstring> MenuLabels;
     ThemePopupMenuItems(Menu, MenuLabels);
-    P64PlusTheme::ThemePopupMenu(Menu);
+    PJ64PlusTheme::ThemePopupMenu(Menu);
 
     POINT Screen = {X, Y};
     ::ClientToScreen(m_hWnd, &Screen);
@@ -4090,7 +4094,7 @@ void CP64Plus::OnRightClick(int X, int Y)
     ::DestroyMenu(Menu);
 }
 
-void CP64Plus::OnMouseUp(void)
+void CPJ64Plus::OnMouseUp(void)
 {
     if (!m_DraggingThumb)
     {
@@ -4104,13 +4108,13 @@ void CP64Plus::OnMouseUp(void)
     InvalidateRect(m_hWnd, nullptr, TRUE);
 }
 
-void CP64Plus::OnMouseWheel(int Delta)
+void CPJ64Plus::OnMouseWheel(int Delta)
 {
     int Step = Scaled(90, ShellScale());
     ScrollTo(m_ScrollY - (Delta / 120) * Step);
 }
 
-void CP64Plus::OnTimer(void)
+void CPJ64Plus::OnTimer(void)
 {
     if (m_XInputGetState == nullptr || !IsWindowVisible(m_hWnd))
     {
@@ -4181,7 +4185,7 @@ void CP64Plus::OnTimer(void)
     }
 }
 
-std::string CP64Plus::CoversRoot(void) const
+std::string CPJ64Plus::CoversRoot(void) const
 {
     CPath CoversPath(g_Settings->LoadStringVal(SupportFile_SettingsDirectory).c_str());
     CoversPath.AppendDirectory("Covers");
@@ -4193,12 +4197,12 @@ std::string CP64Plus::CoversRoot(void) const
     return CoversDir;
 }
 
-std::string CP64Plus::CoversDirectory(void) const
+std::string CPJ64Plus::CoversDirectory(void) const
 {
     return CoversDirectory(m_CoverStyle);
 }
 
-std::string CP64Plus::CoversDirectory(int Style) const
+std::string CPJ64Plus::CoversDirectory(int Style) const
 {
     if (Style < 0 || Style >= CoverStyle_Count)
     {
@@ -4207,7 +4211,7 @@ std::string CP64Plus::CoversDirectory(int Style) const
     return CoversRoot() + CoverFolderNames[Style] + "\\";
 }
 
-void CP64Plus::BuildCoverIndex(void)
+void CPJ64Plus::BuildCoverIndex(void)
 {
     m_CoverFiles.clear();
     m_CoverIndexBuilt = true;
@@ -4244,10 +4248,10 @@ void CP64Plus::BuildCoverIndex(void)
     FindClose(Find);
 }
 
-HBITMAP CP64Plus::LoadShellLogo(void)
+HBITMAP CPJ64Plus::LoadShellLogo(void)
 {
     HINSTANCE Instance = GetModuleHandle(nullptr);
-    HRSRC Resource = FindResource(Instance, MAKEINTRESOURCE(IDR_P64PLUS_LOGO), RT_RCDATA);
+    HRSRC Resource = FindResource(Instance, MAKEINTRESOURCE(IDR_PJ64PLUS_LOGO), RT_RCDATA);
     if (Resource == nullptr)
     {
         return nullptr;
@@ -4371,7 +4375,7 @@ HBITMAP CP64Plus::LoadShellLogo(void)
     return Bitmap;
 }
 
-void CP64Plus::DrawShellLogo(HDC hdc, const RECT & rc)
+void CPJ64Plus::DrawShellLogo(HDC hdc, const RECT & rc)
 {
     if (m_LogoBitmap == nullptr)
     {
@@ -4394,12 +4398,12 @@ void CP64Plus::DrawShellLogo(HDC hdc, const RECT & rc)
     DeleteDC(MemDC);
 }
 
-std::string CP64Plus::CoverCacheFile(void) const
+std::string CPJ64Plus::CoverCacheFile(void) const
 {
     return CoverCacheFile(m_CoverStyle);
 }
 
-std::string CP64Plus::CoverCacheFile(int Style) const
+std::string CPJ64Plus::CoverCacheFile(int Style) const
 {
     if (Style < 0 || Style >= CoverStyle_Count)
     {
@@ -4413,7 +4417,7 @@ std::string CP64Plus::CoverCacheFile(int Style) const
     return SettingsDir + "Covers." + CoverCacheSuffixes[Style] + ".cache";
 }
 
-std::string CP64Plus::CoverKey(const CRomList::ROM_INFO * Info) const
+std::string CPJ64Plus::CoverKey(const CRomList::ROM_INFO * Info) const
 {
     if (Info == nullptr)
     {
@@ -4442,7 +4446,7 @@ std::string CP64Plus::CoverKey(const CRomList::ROM_INFO * Info) const
     return Key;
 }
 
-bool CP64Plus::ResolveCoverPaths(const CRomList::ROM_INFO * Info, std::string & Key,
+bool CPJ64Plus::ResolveCoverPaths(const CRomList::ROM_INFO * Info, std::string & Key,
                                  std::vector<std::string> & Paths)
 {
     if (Info == nullptr)
@@ -4537,7 +4541,7 @@ bool CP64Plus::ResolveCoverPaths(const CRomList::ROM_INFO * Info, std::string & 
     return !Paths.empty();
 }
 
-void CP64Plus::QueueCover(const std::string & Key, const std::vector<std::string> & Paths)
+void CPJ64Plus::QueueCover(const std::string & Key, const std::vector<std::string> & Paths)
 {
     if (Key.empty() || Paths.empty())
     {
@@ -4563,7 +4567,7 @@ void CP64Plus::QueueCover(const std::string & Key, const std::vector<std::string
     }
 }
 
-void CP64Plus::QueueAllCovers(void)
+void CPJ64Plus::QueueAllCovers(void)
 {
     if (!m_CoverIndexBuilt)
     {
@@ -4583,7 +4587,7 @@ void CP64Plus::QueueAllCovers(void)
     }
 }
 
-void CP64Plus::StartCoverLoader(void)
+void CPJ64Plus::StartCoverLoader(void)
 {
     if (m_CoverLoaderStarted)
     {
@@ -4607,7 +4611,7 @@ void CP64Plus::StartCoverLoader(void)
     QueueAllCovers();
 }
 
-void CP64Plus::StopCoverLoader(void)
+void CPJ64Plus::StopCoverLoader(void)
 {
     if (!m_CoverLoaderStarted)
     {
@@ -4628,7 +4632,7 @@ void CP64Plus::StopCoverLoader(void)
     m_CoverLoaderStarted = false;
 }
 
-void CP64Plus::CoverDirectoryStamp(DWORD & Count, ULARGE_INTEGER & LatestWrite) const
+void CPJ64Plus::CoverDirectoryStamp(DWORD & Count, ULARGE_INTEGER & LatestWrite) const
 {
     Count = 0;
     LatestWrite.QuadPart = 0;
@@ -4665,7 +4669,7 @@ void CP64Plus::CoverDirectoryStamp(DWORD & Count, ULARGE_INTEGER & LatestWrite) 
     }
 }
 
-void CP64Plus::LoadCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite)
+void CPJ64Plus::LoadCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite)
 {
     COVER_MAP Loaded;
     std::ifstream File(CoverCacheFile().c_str(), std::ios::binary | std::ios::ate);
@@ -4753,7 +4757,7 @@ void CP64Plus::LoadCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite)
     LeaveCriticalSection(&m_CoverLock);
 }
 
-void CP64Plus::SaveCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite)
+void CPJ64Plus::SaveCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite)
 {
     struct CACHE_ENTRY
     {
@@ -4857,7 +4861,7 @@ void CP64Plus::SaveCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite)
     LeaveCriticalSection(&m_CacheLock);
 }
 
-void CP64Plus::NotifyCoverReady(void)
+void CPJ64Plus::NotifyCoverReady(void)
 {
     if (m_hWnd != nullptr)
     {
@@ -4865,9 +4869,9 @@ void CP64Plus::NotifyCoverReady(void)
     }
 }
 
-DWORD WINAPI CP64Plus::CoverThreadProc(LPVOID Parameter)
+DWORD WINAPI CPJ64Plus::CoverThreadProc(LPVOID Parameter)
 {
-    CP64Plus * Shell = (CP64Plus *)Parameter;
+    CPJ64Plus * Shell = (CPJ64Plus *)Parameter;
 
     // Do the blocking disk work off the UI thread so the window appears
     // immediately. Cached covers become visible after this one notification.
@@ -5000,7 +5004,7 @@ DWORD WINAPI CP64Plus::CoverThreadProc(LPVOID Parameter)
     return 0;
 }
 
-HBITMAP CP64Plus::LoadCover(const CRomList::ROM_INFO * Info)
+HBITMAP CPJ64Plus::LoadCover(const CRomList::ROM_INFO * Info)
 {
     std::string Key = CoverKey(Info);
     if (Key.empty())
@@ -5030,7 +5034,7 @@ HBITMAP CP64Plus::LoadCover(const CRomList::ROM_INFO * Info)
     return nullptr;
 }
 
-void CP64Plus::ReleaseCovers(void)
+void CPJ64Plus::ReleaseCovers(void)
 {
     EnterCriticalSection(&m_CoverLock);
     for (COVER_MAP::iterator itr = m_Covers.begin(); itr != m_Covers.end(); itr++)
@@ -5045,16 +5049,16 @@ void CP64Plus::ReleaseCovers(void)
     LeaveCriticalSection(&m_CoverLock);
 }
 
-LRESULT CALLBACK CP64Plus::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+LRESULT CALLBACK CPJ64Plus::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
-    CP64Plus * Shell = (CP64Plus *)GetWindowLongPtr(hWnd, GWLP_USERDATA);
+    CPJ64Plus * Shell = (CPJ64Plus *)GetWindowLongPtr(hWnd, GWLP_USERDATA);
 
     switch (uMsg)
     {
     case WM_CREATE:
     {
         LPCREATESTRUCT CreateStruct = (LPCREATESTRUCT)lParam;
-        Shell = (CP64Plus *)CreateStruct->lpCreateParams;
+        Shell = (CPJ64Plus *)CreateStruct->lpCreateParams;
         SetWindowLongPtr(hWnd, GWLP_USERDATA, (LONG_PTR)Shell);
         return 0;
     }

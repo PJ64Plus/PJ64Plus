@@ -1,4 +1,5 @@
 #include <stdafx.h>
+#include <Project64-core/AppInit.h>
 #include <Project64\UserInterface\About.h>
 #include "ThemeColors.h"
 
@@ -8,13 +9,14 @@ CAboutDlg::CAboutDlg()
 
 LRESULT CAboutDlg::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL & /*bHandled*/)
 {
-    P64PlusTheme::SetDarkCaption(m_hWnd);
-    P64PlusTheme::ThemeDialog(m_hWnd);
+    PJ64PlusTheme::SetDarkCaption(m_hWnd);
+    PJ64PlusTheme::ThemeDialog(m_hWnd);
 
     m_Logo.SubclassWindow(GetDlgItem(IDC_BMP_LOGO));
     m_Logo.SetBitmap(MAKEINTRESOURCE(IDB_ABOUT_LOGO));
 
-    stdstr AboutMsg = "Project64 is a completely free and open-source emulator for the Nintendo 64 and 64DD written in C++.\n\nCapable of playing your favorite N64 games on your PC with high-definition graphics, excellent compatibility, save states, built - in cheat codes, and more!";
+    stdstr AboutMsg = "PJ64+ is a free and open-source Nintendo 64 and 64DD emulator for Windows, built on the Project64 core. It combines the proven Project64 emulation core and plugin system with a redesigned shell: a cover-art library with grid and table views, quick search and region filters, favorites and recently played games, and a clean dark interface. The aim is to make your N64 collection easy to browse and play, without compromising the compatibility Project64 is known for.\n\n\n"
+                       "None of this would exist without Project64. Our thanks go to the original Project64 developers and to everyone who has contributed to the core, plugins, documentation and compatibility database over the years.";
 
     CDC hDC = GetDC();
     float DPIScale = hDC.GetDeviceCaps(LOGPIXELSX) / 96.0f;
@@ -22,16 +24,15 @@ LRESULT CAboutDlg::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lPara
     CFontHandle(GetDlgItem(IDC_VERSION).GetFont()).GetLogFont(&lf);
     lf.lfHeight = (int)(16 * DPIScale);
     m_TextFont.CreateFontIndirect(&lf);
-    lf.lfHeight = (int)(18 * DPIScale);
+    lf.lfHeight = (int)(16 * DPIScale);
     lf.lfWeight += 200;
     m_BoldFont.CreateFontIndirect(&lf);
 
-    SetWindowDetais(IDC_VERSION, IDC_BMP_LOGO, stdstr_f("Version: %s", VER_FILE_VERSION_STR).ToUTF16().c_str(), m_BoldFont);
+    SetWindowDetais(IDC_VERSION, IDC_BMP_LOGO, stdstr(AppVersion()).ToUTF16().c_str(), m_BoldFont);
     SetWindowDetais(IDC_ABOUT_PROJECT, IDC_VERSION, AboutMsg.ToUTF16().c_str(), m_TextFont);
-    SetWindowDetais(IDC_THANKS_CORE, IDC_ABOUT_PROJECT, L"Special thanks to previous core members:", m_BoldFont);
-    SetWindowDetais(IDC_CORE_THANK_LIST, IDC_THANKS_CORE, L"Jabo, Smiff, Gent", m_TextFont);
-    SetWindowDetais(IDC_THANKYOU, IDC_CORE_THANK_LIST, L"Thanks also goes to:", m_BoldFont);
-    SetWindowDetais(IDC_THANKYOU_LIST, IDC_THANKYOU, L"Jahra!n, Witten, RadeonUser, Azimer, Shygoo, Frank, LuigiBlood, theboy181, Gonetz, BlueToonYoshi, Kimbjo, Melchior, retroben, AIO, and krom", m_TextFont);
+    SetWindowDetais(IDC_THANKS_CORE, IDC_ABOUT_PROJECT, L"Honorable Mentions:", m_BoldFont, 22);
+    SetWindowDetais(IDC_CORE_THANK_LIST, IDC_THANKS_CORE, L"Jabo, Smiff, Gent, Jahra!n, Witten, RadeonUser, Azimer, Shygoo, Frank, LuigiBlood, theboy181, Gonetz, BlueToonYoshi, Kimbjo, Melchior, retroben, AIO and krom.", m_TextFont, 0);
+    SetWindowDetais(IDC_THANKYOU, IDC_CORE_THANK_LIST, L"PJ64+ is an independent fork and is not affiliated with or endorsed by the Project64 team.", m_BoldFont, 22);
 
     // The text above is reflowed at runtime, so place the Close button below
     // the last control and grow the dialog if the text ended up taller than
@@ -43,7 +44,7 @@ LRESULT CAboutDlg::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lPara
     CRect rcColumn, rcLast, rcButton, rcClient;
     Column.GetWindowRect(&rcColumn);
     ::MapWindowPoints(nullptr, m_hWnd, (LPPOINT)&rcColumn, 2);
-    GetDlgItem(IDC_THANKYOU_LIST).GetWindowRect(&rcLast);
+    GetDlgItem(IDC_THANKYOU).GetWindowRect(&rcLast);
     ::MapWindowPoints(nullptr, m_hWnd, (LPPOINT)&rcLast, 2);
     CloseButton.GetWindowRect(&rcButton);
     ::MapWindowPoints(nullptr, m_hWnd, (LPPOINT)&rcButton, 2);
@@ -66,7 +67,7 @@ LRESULT CAboutDlg::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lPara
     return TRUE;
 }
 
-void CAboutDlg::SetWindowDetais(int nIDDlgItem, int nAboveIDDlgItem, const wchar_t * Text, const HFONT &font)
+void CAboutDlg::SetWindowDetais(int nIDDlgItem, int nAboveIDDlgItem, const wchar_t * Text, const HFONT &font, int nGap)
 {
     CWindow Wnd = GetDlgItem(nIDDlgItem);
     Wnd.SetWindowText(Text);
@@ -91,7 +92,7 @@ void CAboutDlg::SetWindowDetais(int nIDDlgItem, int nAboveIDDlgItem, const wchar
     CWindow AboveWnd = GetDlgItem(nAboveIDDlgItem);
     AboveWnd.GetWindowRect(&rcWin);
     ::MapWindowPoints(nullptr, m_hWnd, (LPPOINT)&rcWin, 2);
-    LONG Top = rcWin.bottom + (LONG)(8 * DPIScale);
+    LONG Top = rcWin.bottom + (LONG)(nGap * DPIScale);
 
     Wnd.GetWindowRect(&rcWin);
     ::MapWindowPoints(nullptr, m_hWnd, (LPPOINT)&rcWin, 2);
@@ -101,12 +102,12 @@ void CAboutDlg::SetWindowDetais(int nIDDlgItem, int nAboveIDDlgItem, const wchar
 
 LRESULT CAboutDlg::OnColorStatic(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-    return P64PlusTheme::CtlColor((HDC)wParam);
+    return PJ64PlusTheme::CtlColor((HDC)wParam);
 }
 
 LRESULT CAboutDlg::OnColorDialog(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-    return P64PlusTheme::CtlColor((HDC)wParam);
+    return PJ64PlusTheme::CtlColor((HDC)wParam);
 }
 
 LRESULT CAboutDlg::OnEraseBackground(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/)
@@ -116,7 +117,7 @@ LRESULT CAboutDlg::OnEraseBackground(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lPar
     {
         RECT rect;
         GetClientRect(&rect);
-        FillRect(dc, &rect, P64PlusTheme::BackgroundBrush());
+        FillRect(dc, &rect, PJ64PlusTheme::BackgroundBrush());
     }
     return TRUE;
 }

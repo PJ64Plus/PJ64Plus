@@ -30,7 +30,7 @@
 #define IDI_RegionEU                    40222
 #define IDI_RegionUSA                   40223
 #define IDI_RegionJapan                 40224
-#define IDR_P64PLUS_LOGO                40218
+#define IDR_PJ64PLUS_LOGO                40218
 #define IDR_FONT_PLAY_REGULAR           40230
 #define IDR_FONT_PLAY_BOLD              40231
 #define IDI_CoverTitleMuted             40232
@@ -75,7 +75,7 @@
 #define IDI_MenuCpu                     40277
 #define IDI_MenuActivity                40278
 #define IDI_MenuSettings                40279
-#define IDI_MenuMessage                 40280
+#define IDI_MenuGithub                  40280
 #define IDI_MenuGlobe                   40281
 #define IDI_MenuHelpCircle              40282
 #define IDB_TRI_STATE                   113
@@ -299,7 +299,6 @@
 #define IDC_SELECT_SNAP_DIR             1081
 #define IDC_THANKYOU                    1081
 #define IDC_THANK_LIST2                 1082
-#define IDC_THANKYOU_LIST               1082
 #define IDC_START_ON_ROM_OPEN           1084
 #define IDC_BMP_LOGO                    1084
 #define IDC_BLOCK_LINKING               1085
@@ -709,7 +708,6 @@
 #define IDC_HI_LBL                      1513
 #define IDC_LO_LBL                      1514
 #define IDC_NUM_RESULTS                 1515
-#define IDC_DISCORD_RPC                 1516
 #define IDC_SCRL_RESULTS                1518
 #define IDC_LST_WATCHLIST               1520
 #define IDC_CHK_PHYSICAL                1522

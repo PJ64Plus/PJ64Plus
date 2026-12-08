@@ -75,9 +75,9 @@
 
 //Help Menu
 #180#  "Ayuda"
-#182#  "&Acerca de Project64"
+#182#  "&Acerca de PJ64+"
 #184#  "&Página Web"
-#186#  "&Discord"
+#186#  "&GitHub"
 
 //Current Save Slot menu
 #190#  "Predeterminada"
@@ -247,7 +247,6 @@
 #473#  "Habilitar mejoras"
 #474#  "Mostrar barra de estado"
 #475#  "Salir de pantalla completa al perder foco"
-#476#  "Habilitar Discord Rich Presence"
 
 //ROM Browser Tab
 #480#  "Máx # de ROMs recordadas (0-10):"

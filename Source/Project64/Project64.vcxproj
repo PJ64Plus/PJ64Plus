@@ -21,7 +21,7 @@
   <PropertyGroup Label="Globals">
     <ProjectGuid>{7E534C8E-1ACE-4A88-8807-39A11ED4DA18}</ProjectGuid>
     <RootNamespace>Project64</RootNamespace>
-    <TargetName Condition="'$(Platform)'=='Win32'">P64Plus</TargetName>
+    <TargetName Condition="'$(Platform)'=='Win32'">PJ64Plus</TargetName>
   </PropertyGroup>
   <PropertyGroup Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
@@ -90,7 +90,6 @@
     <ClCompile Include="UserInterface\Debugger\ScriptSystem.cpp" />
     <ClCompile Include="UserInterface\Debugger\ScriptAPI\N64Image_PNG.cpp" />
     <ClCompile Include="UserInterface\Debugger\Symbols.cpp" />
-    <ClCompile Include="UserInterface\DiscordRPC.cpp" />
     <ClCompile Include="UserInterface\EnhancementUI.cpp" />
     <ClCompile Include="UserInterface\MainWindow.cpp" />
     <ClCompile Include="UserInterface\LoggingUI.cpp" />
@@ -99,7 +98,7 @@
     <ClCompile Include="UserInterface\MenuShortCuts.cpp" />
     <ClCompile Include="UserInterface\Notification.cpp" />
     <ClCompile Include="UserInterface\RomBrowser.cpp" />
-    <ClCompile Include="UserInterface\P64Plus.cpp" />
+    <ClCompile Include="UserInterface\PJ64Plus.cpp" />
     <ClCompile Include="UserInterface\RomInformation.cpp" />
     <ClCompile Include="UserInterface\SettingsConfig.cpp" />
     <ClCompile Include="UserInterface\Settings\SettingsPage-AdvancedOptions.cpp" />
@@ -172,7 +171,7 @@
     <ClInclude Include="UserInterface\Notification.h" />
     <ClInclude Include="UserInterface\resource.h" />
     <ClInclude Include="UserInterface\RomBrowser.h" />
-    <ClInclude Include="UserInterface\P64Plus.h" />
+    <ClInclude Include="UserInterface\PJ64Plus.h" />
     <ClInclude Include="UserInterface\ThemeColors.h" />
     <ClInclude Include="UserInterface\RomInformation.h" />
     <ClInclude Include="UserInterface\SettingsConfig.h" />
@@ -206,9 +205,6 @@
     <ProjectReference Include="..\3rdParty\7zip\7zip.vcxproj">
       <Project>{3326e128-33af-422c-bb7c-67cc6b915610}</Project>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
-    </ProjectReference>
-    <ProjectReference Include="..\3rdParty\discord-rpc\discord-rpc.vcxproj">
-      <Project>{dcc841b2-298a-40f0-84d1-acbabd3b86e8}</Project>
     </ProjectReference>
     <ProjectReference Include="..\3rdParty\duktape\duktape.vcxproj">
       <Project>{e8d9a652-a354-4374-b6c5-a51ee62749fd}</Project>
@@ -262,7 +258,7 @@
     <Image Include="UserInterface\Bitmaps\ListItems.bmp" />
     <Image Include="UserInterface\Bitmaps\tri-state.bmp" />
     <Image Include="UserInterface\Icons\left.ico" />
-    <Image Include="UserInterface\Icons\p64plus.ico" />
+    <Image Include="UserInterface\Icons\pj64plus.ico" />
     <Image Include="UserInterface\Icons\right.ico" />
   </ItemGroup>
   <ItemGroup>

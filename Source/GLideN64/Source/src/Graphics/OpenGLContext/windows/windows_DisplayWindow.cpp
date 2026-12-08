@@ -44,7 +44,7 @@ private:
 // above the status bar, which keeps it below the menu without moving the viewport.
 static u32 MenuBarHeight(HWND _hWnd)
 {
-    HWND hMenuBar = FindWindowEx(_hWnd, nullptr, L"P64PlusMenuBar", nullptr);
+    HWND hMenuBar = FindWindowEx(_hWnd, nullptr, L"PJ64PlusMenuBar", nullptr);
     if (hMenuBar == nullptr || !IsWindowVisible(hMenuBar))
     {
         return 0;

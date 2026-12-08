@@ -204,9 +204,6 @@
     <ClCompile Include="UserInterface\Settings\SettingsPage-DiskDrive.cpp">
       <Filter>Source Files\User Interface Source\Settings Source</Filter>
     </ClCompile>
-    <ClCompile Include="UserInterface\DiscordRPC.cpp">
-      <Filter>Source Files\User Interface Source</Filter>
-    </ClCompile>
     <ClCompile Include="UserInterface\WTLControls\HexEditCtrl.cpp">
       <Filter>Source Files\User Interface Source\WTL Controls Source</Filter>
     </ClCompile>
@@ -243,7 +240,7 @@
     <ClCompile Include="UserInterface\RomBrowser.cpp">
       <Filter>Source Files\User Interface Source</Filter>
     </ClCompile>
-    <ClCompile Include="UserInterface\P64Plus.cpp">
+    <ClCompile Include="UserInterface\PJ64Plus.cpp">
       <Filter>Source Files\User Interface Source</Filter>
     </ClCompile>
   </ItemGroup>
@@ -266,7 +263,7 @@
     <ClInclude Include="UserInterface\RomBrowser.h">
       <Filter>Header Files\User Interface Headers</Filter>
     </ClInclude>
-    <ClInclude Include="UserInterface\P64Plus.h">
+    <ClInclude Include="UserInterface\PJ64Plus.h">
       <Filter>Header Files\User Interface Headers</Filter>
     </ClInclude>
     <ClInclude Include="UserInterface\ThemeColors.h">
@@ -505,7 +502,7 @@
     <Image Include="res\ListItems.bmp">
       <Filter>Resource Files</Filter>
     </Image>
-    <Image Include="UserInterface\Icons\p64plus.ico">
+    <Image Include="UserInterface\Icons\pj64plus.ico">
       <Filter>Resource Files</Filter>
     </Image>
     <Image Include="UserInterface\Icons\right.ico">

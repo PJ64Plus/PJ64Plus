@@ -1,29 +1,34 @@
 #define BaseDir ExtractFilePath(ExtractFilePath(ExtractFilePath(SourcePath)))
-#define AppVersion GetFileVersion(BaseDir + "\Bin\" + Configuration + "\P64Plus.exe")
+#define AppVersion GetFileVersion(BaseDir + "\Bin\" + Configuration + "\PJ64Plus.exe")
+#define ShortVersion Copy(AppVersion, 1, RPos(".", AppVersion) - 1)
 
 [Setup]
-AppId={{BEB5FB69-4080-466F-96C4-F15DF271718B}
-AppName=P64+
+AppId={{C1ABEC35-2D15-45F0-999C-12D47CDA8A9D}
+AppName=PJ64+
 AppVersion={#AppVersion}
-DefaultDirName={pf32}\P64+
+DefaultDirName={pf32}\PJ64Plus
 VersionInfoVersion={#AppVersion}
+VersionInfoDescription=Installation Setup of PJ64+ {#ShortVersion}
+AppPublisher=PJ64+
+AppPublisherURL=https://github.com/
+AppSupportURL=https://github.com/
+AppUpdatesURL=https://github.com/
 OutputDir={#BaseDir}\Bin\{#Configuration}
-OutputBaseFilename=Setup P64Plus 3.0
-VersionInfoDescription=Installation Setup of P64+ 3.0
+OutputBaseFilename=Setup PJ64Plus
 Compression=lzma2/ultra64
 WizardImageFile=installer_sidebar.bmp
-WizardSmallImageFile=P64Plus.bmp
+WizardSmallImageFile=PJ64Plus.bmp
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
 Uninstallable=not IsTaskSelected('portablemode')
 UninstallDisplayIcon={uninstallexe}
-SetupIconFile={#BaseDir}\Source\Project64\UserInterface\Icons\p64plus.ico
+SetupIconFile={#BaseDir}\Source\Project64\UserInterface\Icons\pj64plus.ico
 
 [Run]
-Filename: "{app}\P64Plus.exe"; Description: "{cm:LaunchProgram,{#StringChange('P64+', '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\PJ64Plus.exe"; Description: "{cm:LaunchProgram,{#StringChange('PJ64+', '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 
 [Files]
-Source: "{#BaseDir}\Bin\{#Configuration}\P64Plus.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BaseDir}\Bin\{#Configuration}\PJ64Plus.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BaseDir}\Config\Video.rdb"; DestDir: "{app}\Config"
 Source: "{#BaseDir}\Config\Audio.rdb"; DestDir: "{app}\Config"
 Source: "{#BaseDir}\Config\Cheats\*.cht"; DestDir: "{app}\Config\Cheats"
@@ -59,10 +64,10 @@ Name: "{app}\Textures"; Permissions: everyone-full
 Name: "{app}\Plugin\GFX\GLideN64"; Permissions: everyone-full
 
 [Icons]
-Name: "{commondesktop}\P64+"; Filename: "{app}\P64Plus.exe"; Tasks: desktopicon
-Name: "{commonprograms}\P64+\P64+"; Filename: "{app}\P64Plus.exe"
-Name: "{commonprograms}\P64+\Uninstall P64+"; Filename: "{uninstallexe}"; Parameters: "/LOG"; Flags: createonlyiffileexists
-Name: "{commonprograms}\P64+\Support"; Filename: "http://forum.pj64-emu.com"
+Name: "{commondesktop}\PJ64+"; Filename: "{app}\PJ64Plus.exe"; Tasks: desktopicon
+Name: "{commonprograms}\PJ64+\PJ64+"; Filename: "{app}\PJ64Plus.exe"
+Name: "{commonprograms}\PJ64+\Uninstall PJ64+"; Filename: "{uninstallexe}"; Parameters: "/LOG"; Flags: createonlyiffileexists
+Name: "{commonprograms}\PJ64+\GitHub"; Filename: "https://github.com/"
 
 [Tasks]
 Name: desktopicon; Description: "Create a &desktop icon"

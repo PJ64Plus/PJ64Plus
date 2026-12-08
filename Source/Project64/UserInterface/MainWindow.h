@@ -14,7 +14,7 @@ class CControl_Plugin; // Controller needs hwnd to see if it is the focused wind
 class CBaseMenu;           // Menu for the GUI
 class CN64System;
 class CriticalSection;
-class CP64Plus;
+class CPJ64Plus;
 
 enum
 {
@@ -112,7 +112,6 @@ private:
     static LRESULT CALLBACK MenuBar_Proc(HWND, DWORD, WPARAM, LPARAM);
 
     friend void RomBrowserListChanged(CMainGui * Gui);
-	friend void DiscordRPCChanged(CMainGui * Gui);
     static void LoadingInProgressChanged(CMainGui * Gui);
     static void GameLoaded(CMainGui * Gui);
     static void GamePaused(CMainGui * Gui);
@@ -125,7 +124,7 @@ private:
 
     HWND m_hMainWindow, m_hStatusWnd, m_hMenuBarWnd;
     DWORD m_ThreadId;
-    CP64Plus * m_P64Plus;
+    CPJ64Plus * m_PJ64Plus;
     HBRUSH m_MenuBrush;
     std::vector<wchar_t *> m_MenuLabels;
     int m_HotMenuItem;

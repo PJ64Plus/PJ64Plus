@@ -2,7 +2,6 @@
 #include "RomInformation.h"
 #include "Debugger/Breakpoints.h"
 #include "Debugger/ScriptSystem.h"
-#include "DiscordRPC.h"
 #include "MainWindow.h"
 #include "ThemeColors.h"
 #include <Project64-core/N64System/N64Disk.h>
@@ -12,7 +11,7 @@
 
 static void ShowPluginConfig(HWND hWnd, PLUGIN_TYPE Type)
 {
-    P64PlusTheme::ScopedPluginDialogTheme DialogTheme;
+    PJ64PlusTheme::ScopedPluginDialogTheme DialogTheme;
     g_Plugins->ConfigPlugin(hWnd, Type);
 }
 
@@ -212,11 +211,6 @@ void CMainMenu::OnEndEmulation(void)
     // the shell size again now that everything is finished (menu and F12).
     m_Gui->RestoreShellWindowSize();
     m_Gui->SaveWindowLoc();
-
-	if (UISettingsLoadBool(Setting_EnableDiscordRPC))
-	{
-		CDiscord::Update(false);
-	}
 }
 
 void CMainMenu::OnScreenShot(void)
@@ -597,8 +591,8 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
         g_Notify->DisplayMessage(3, stdstr_f(GS(MENU_SLOT_SAVE), GetSaveSlotString((MenuID - ID_CURRENT_SAVE_1) + 1).c_str()).c_str());
         g_Settings->SaveDword(Game_CurrentSaveState, (DWORD)((MenuID - ID_CURRENT_SAVE_1) + 1));
         break;
-    case ID_HELP_DISCORD: ShellExecute(nullptr, L"open", L"https://discord.gg/Cg3zquF", nullptr, nullptr, SW_SHOWMAXIMIZED); break;
-    case ID_HELP_WEBSITE: ShellExecute(nullptr, L"open", L"http://www.pj64-emu.com", nullptr, nullptr, SW_SHOWMAXIMIZED); break;
+    case ID_HELP_GITHUB: ShellExecute(nullptr, L"open", L"https://github.com/", nullptr, nullptr, SW_SHOWMAXIMIZED); break;
+    case ID_HELP_WEBSITE: ShellExecute(nullptr, L"open", L"https://github.com/", nullptr, nullptr, SW_SHOWMAXIMIZED); break;
     case ID_HELP_ABOUT: CAboutDlg().DoModal(); break;
     default:
         if (MenuID >= ID_RECENT_ROM_START && MenuID < ID_RECENT_ROM_END)
@@ -1294,7 +1288,7 @@ void CMainMenu::FillOutMenu(HMENU hMenu)
 
     // Help menu
     MenuItemList HelpMenu;
-    HelpMenu.push_back(MENU_ITEM(ID_HELP_DISCORD, MENU_DISCORD));
+    HelpMenu.push_back(MENU_ITEM(ID_HELP_GITHUB, MENU_GITHUB));
     HelpMenu.push_back(MENU_ITEM(ID_HELP_WEBSITE, MENU_WEBSITE));
     HelpMenu.push_back(MENU_ITEM(SPLITER));
     HelpMenu.push_back(MENU_ITEM(ID_HELP_ABOUT, MENU_ABOUT_PJ64));

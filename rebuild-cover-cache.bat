@@ -1,17 +1,17 @@
 @echo off
 setlocal EnableExtensions
 
-rem Rebuild the P64Plus cover thumbnail caches.
+rem Rebuild the PJ64Plus cover thumbnail caches.
 rem Only Covers.title.cache and Covers.box.cache (plus their .tmp files) are
 rem removed; the PNG sources stay.
 
 cd /d "%~dp0"
 set "ROOT=%CD%"
 
-echo P64Plus cover cache rebuild
+echo PJ64Plus cover cache rebuild
 echo.
 
-for %%E in (P64Plus.exe Project64.exe) do (
+for %%E in (PJ64Plus.exe Project64.exe) do (
     tasklist /FI "IMAGENAME eq %%E" 2>nul | find /I "%%E" >nul
     if not errorlevel 1 (
         echo [ERROR] %%E is running.

@@ -134,8 +134,8 @@ void CEnhancementUI::Display(HWND hParent, bool BlockExecution)
 
 LRESULT	CEnhancementUI::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-    P64PlusTheme::SetDarkCaption(m_hWnd);
-    P64PlusTheme::ThemeDialog(m_hWnd);
+    PJ64PlusTheme::SetDarkCaption(m_hWnd);
+    PJ64PlusTheme::ThemeDialog(m_hWnd);
 
     SetWindowText(wGS(ENHANCEMENT_TITLE).c_str());
 
@@ -503,8 +503,8 @@ CEditEnhancement::CEditEnhancement(CEnhancementUI & EnhancementUI, CEnhancement 
 
 LRESULT	CEditEnhancement::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-    P64PlusTheme::SetDarkCaption(m_hWnd);
-    P64PlusTheme::ThemeDialog(m_hWnd);
+    PJ64PlusTheme::SetDarkCaption(m_hWnd);
+    PJ64PlusTheme::ThemeDialog(m_hWnd);
 
     m_Entries = m_EditEnhancement != nullptr ? m_EditEnhancement->GetEntries() : CEnhancement::CodeEntries();
     m_PluginList = m_EditEnhancement != nullptr ? m_EditEnhancement->GetPluginList() : CEnhancement::PluginList();
@@ -575,8 +575,8 @@ CEditGS::CEditGS(CEnhancement::CodeEntries & Entries, CEnhancement::PluginList &
 
 LRESULT	CEditGS::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-    P64PlusTheme::SetDarkCaption(m_hWnd);
-    P64PlusTheme::ThemeDialog(m_hWnd);
+    PJ64PlusTheme::SetDarkCaption(m_hWnd);
+    PJ64PlusTheme::ThemeDialog(m_hWnd);
 
     stdstr Buffer;
     for (size_t i = 0, n = m_Entries.size(); i < n; i++)
@@ -709,8 +709,8 @@ CEditPluginList::CEditPluginList(CEnhancement::PluginList & List) :
 
 LRESULT	CEditPluginList::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL & /*bHandled*/)
 {
-    P64PlusTheme::SetDarkCaption(m_hWnd);
-    P64PlusTheme::ThemeDialog(m_hWnd);
+    PJ64PlusTheme::SetDarkCaption(m_hWnd);
+    PJ64PlusTheme::ThemeDialog(m_hWnd);
 
     m_PluginListBox.Attach(GetDlgItem(IDC_PLUGIN_LIST));
     for (size_t i = 0, n = m_PluginList.size(); i < n; i++)

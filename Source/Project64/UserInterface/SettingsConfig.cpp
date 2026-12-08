@@ -80,8 +80,8 @@ void CSettingConfig::UpdateAdvanced(bool AdvancedMode, HTREEITEM hItem)
 
 LRESULT	CSettingConfig::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-    P64PlusTheme::SetDarkCaption(m_hWnd);
-    P64PlusTheme::ThemeDialog(m_hWnd);
+    PJ64PlusTheme::SetDarkCaption(m_hWnd);
+    PJ64PlusTheme::ThemeDialog(m_hWnd);
 
     stdstr ConfigRomTitle, GameIni(g_Settings->LoadStringVal(Game_IniKey));
 

@@ -11,8 +11,8 @@ m_InUpdateSettings(false)
         return;
     }
     // This page derives from CDialogImpl directly instead of CSettingsPageImpl,
-    // so its Create() call does not apply the P64Plus theme. Do it here.
-    P64PlusTheme::ThemeDialog(m_hWnd);
+    // so its Create() call does not apply the PJ64Plus theme. Do it here.
+    PJ64PlusTheme::ThemeDialog(m_hWnd);
     SetWindowPos(HWND_TOP, &rcDispay, SWP_HIDEWINDOW);
 
     m_PluginGroup.Attach(GetDlgItem(IDC_DIR_FRAME1));

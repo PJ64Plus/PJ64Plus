@@ -14,11 +14,11 @@ if /I "%~1"=="Win32" set "TARGETS=Win32"
 if /I "%~1"=="x64"   set "TARGETS=x64"
 if "%TARGETS%"=="" goto usage
 
-echo P64Plus portable package
+echo PJ64Plus portable package
 echo   Root: %ROOT%
 echo.
 
-for %%E in (P64Plus.exe Project64.exe) do (
+for %%E in (PJ64Plus.exe Project64.exe) do (
     tasklist /FI "IMAGENAME eq %%E" 2>nul | find /I "%%E" >nul
     if not errorlevel 1 (
         echo [ERROR] %%E is running. Close it before packaging.
@@ -39,7 +39,7 @@ echo PACKAGE OK
 endlocal & exit /B 0
 
 :covers
-echo P64Plus cover pack
+echo PJ64Plus cover pack
 echo   Root: %ROOT%
 echo.
 call :PackageCovers
@@ -76,11 +76,11 @@ exit /B 0
 set "PLATFORM=%~1"
 rem Release tree layout: Win32 -> bin\Release\ + Plugin\, x64 -> bin\Release64\ + Plugin64\
 if /I "%PLATFORM%"=="x64" (set "SUFFIX=64") else (set "SUFFIX=")
-if /I "%PLATFORM%"=="x64" (set "EXENAME=Project64.exe") else (set "EXENAME=P64Plus.exe")
+if /I "%PLATFORM%"=="x64" (set "EXENAME=Project64.exe") else (set "EXENAME=PJ64Plus.exe")
 set "EXE=%ROOT%\bin\Release%SUFFIX%\%EXENAME%"
 set "PLUGINDIR=Plugin%SUFFIX%"
-set "OUT=%ROOT%\Package\P64Plus-%PLATFORM%"
-set "ZIP=%ROOT%\Package\P64Plus-%PLATFORM%.zip"
+set "OUT=%ROOT%\Package\PJ64Plus-%PLATFORM%"
+set "ZIP=%ROOT%\Package\PJ64Plus-%PLATFORM%.zip"
 
 if not exist "%EXE%" (
     echo [ERROR] Missing "%EXE%". Build %PLATFORM% first:
@@ -157,20 +157,20 @@ if errorlevel 1 exit /B 1
     echo Third-party licenses
     echo.
     echo GLideN64 is licensed under the GNU General Public License version 2
-    echo and is modified for P64Plus. See GLideN64-LICENSE.txt here and
-    echo Source\GLideN64\VENDORED.md in the P64Plus source tree.
+    echo and is modified for PJ64Plus. See GLideN64-LICENSE.txt here and
+    echo Source\GLideN64\VENDORED.md in the PJ64Plus source tree.
     echo SDL is licensed under the zlib license. See SDL-LICENSE.txt here.
-    echo P64Plus/Project64 itself is licensed under the GPLv2; see license.md
+    echo PJ64Plus/Project64 itself is licensed under the GPLv2; see license.md
     echo in the package root.
     echo.
     echo The complete corresponding source code for this package, including
-    echo the P64Plus modifications to GLideN64, is available from the P64Plus
+    echo the PJ64Plus modifications to GLideN64, is available from the PJ64Plus
     echo source tree used to build this package. Contact the distributor if
     echo you need a copy of that source.
 ) > "%OUT%\licenses\README.txt"
 
 (
-    echo P64Plus portable
+    echo PJ64Plus portable
     echo.
     echo Run %EXENAME%.
     echo Settings, covers, saves and logs stay inside this folder.
@@ -186,7 +186,7 @@ if not defined SEVENZIP if exist "%ProgramFiles%\7-Zip\7z.exe" set "SEVENZIP=%Pr
 
 if defined SEVENZIP (
     pushd "%ROOT%\Package"
-    "%SEVENZIP%" a -tzip -mx=9 "%ZIP%" "P64Plus-%PLATFORM%" >nul
+    "%SEVENZIP%" a -tzip -mx=9 "%ZIP%" "PJ64Plus-%PLATFORM%" >nul
     if errorlevel 1 (
         popd
         echo [ERROR] 7-Zip could not create "%ZIP%".
@@ -207,8 +207,8 @@ echo.
 exit /B 0
 
 :PackageCovers
-set "COVERSOUT=%ROOT%\Package\P64Plus-Covers"
-set "COVERSZIP=%ROOT%\Package\P64Plus-Covers.zip"
+set "COVERSOUT=%ROOT%\Package\PJ64Plus-Covers"
+set "COVERSZIP=%ROOT%\Package\PJ64Plus-Covers.zip"
 
 if not exist "%ROOT%\Config\Covers\title_covers" (
     echo [ERROR] Missing "%ROOT%\Config\Covers\title_covers".
@@ -227,18 +227,18 @@ call :CopyTree "%ROOT%\Config\Covers" "%COVERSOUT%\Config\Covers"
 if errorlevel 1 exit /B 1
 
 (
-    echo P64Plus covers
+    echo PJ64Plus covers
     echo.
-    echo Optional cover art for P64Plus. The game runs without it and shows an
+    echo Optional cover art for PJ64Plus. The game runs without it and shows an
     echo initial letter for any game that has no cover.
     echo.
     echo Installation
     echo ------------
-    echo Copy the Config folder from this archive into the P64+ folder, next to
-    echo P64Plus.exe, and merge it with the Config folder that is already there.
+    echo Copy the Config folder from this archive into the PJ64+ folder, next to
+    echo PJ64Plus.exe, and merge it with the Config folder that is already there.
     echo.
-    echo   portable ZIP:  the folder that contains P64Plus.exe
-    echo   installer:     C:\Program Files ^(x86^)\P64+
+    echo   portable ZIP:  the folder that contains PJ64Plus.exe
+    echo   installer:     C:\Program Files ^(x86^)\PJ64Plus
     echo.
     echo Only merge Config\Covers. Do not replace Config\Project64.cfg, the RDB
     echo files, or the Cheats and Enhancements folders.
@@ -258,7 +258,7 @@ if not defined SEVENZIP if exist "%ProgramFiles%\7-Zip\7z.exe" set "SEVENZIP=%Pr
 if defined SEVENZIP (
     rem PNGs are already compressed, so a low level keeps this fast.
     pushd "%ROOT%\Package"
-    "%SEVENZIP%" a -tzip -mx=1 "%COVERSZIP%" "P64Plus-Covers" >nul
+    "%SEVENZIP%" a -tzip -mx=1 "%COVERSZIP%" "PJ64Plus-Covers" >nul
     if errorlevel 1 (
         popd
         echo [ERROR] 7-Zip could not create "%COVERSZIP%".
@@ -282,7 +282,7 @@ exit /B 0
 echo Usage: package.bat [Win32^|x64^|all^|covers]
 echo.
 echo Builds a portable folder and ZIP in Package\, plus the optional
-echo Package\P64Plus-Covers.zip with only the cover art.
+echo Package\PJ64Plus-Covers.zip with only the cover art.
 echo Without an argument both Win32 and x64 are packaged.
 echo "covers" builds only the cover pack.
 endlocal & exit /B 0

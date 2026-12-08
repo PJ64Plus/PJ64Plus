@@ -15,7 +15,7 @@ LRESULT CBitmapPicture::OnPaint(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lPara
 	CRect rect;
 	GetClientRect(&rect);
 
-	// Ask the parent which brush it uses for static controls. The P64Plus
+	// Ask the parent which brush it uses for static controls. The PJ64Plus
 	// dialog theme answers with the dark page background, while an unthemed
 	// dialog returns the system face colour. Painting a fixed colour here
 	// would leave a visible square behind an icon with a transparent

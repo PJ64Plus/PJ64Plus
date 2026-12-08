@@ -4,8 +4,8 @@
 #include <windows.h>
 #include <vector>
 
-// Shared Win32-GDI palette for P64Plus dialogs. No GDI+ or Direct2D needed.
-namespace P64PlusTheme
+// Shared Win32-GDI palette for PJ64Plus dialogs. No GDI+ or Direct2D needed.
+namespace PJ64PlusTheme
 {
 const COLORREF Background = RGB(0x0B, 0x0F, 0x13);
 const COLORREF Surface = RGB(0x15, 0x1D, 0x23);
@@ -71,7 +71,7 @@ inline LRESULT CtlColor(HDC hdc, bool EditControl = false)
 // loaded dynamically, so no new link dependency is added to the build.
 // Common controls only honour the DarkMode_* visual styles when the process
 // opts into dark mode. Export 135 is SetPreferredAppMode; ForceDark (2) keeps
-// P64Plus dark even when the user's Windows app mode is light.
+// PJ64Plus dark even when the user's Windows app mode is light.
 // Loaded dynamically to avoid a new link dependency.
 inline void EnableProcessDarkMode(void)
 {
@@ -236,7 +236,7 @@ inline void PaintButton(HWND hWnd, HDC hdc)
 
     // Check boxes and radio buttons are not push buttons. Painting them like
     // one would fill the whole rectangle and remove the glyph, so draw the
-    // P64Plus glyph and label ourselves. BS_PUSHLIKE controls stay buttons.
+    // PJ64Plus glyph and label ourselves. BS_PUSHLIKE controls stay buttons.
     const bool IsRadio = ButtonType == BS_RADIOBUTTON || ButtonType == BS_AUTORADIOBUTTON;
     const bool IsCheck = ButtonType == BS_CHECKBOX || ButtonType == BS_AUTOCHECKBOX ||
                          ButtonType == BS_3STATE || ButtonType == BS_AUTO3STATE;
@@ -891,7 +891,7 @@ inline LRESULT CALLBACK BorderedStaticProc(HWND hWnd, UINT uMsg, WPARAM wParam, 
         // obvious which mapping is waiting for a key press, including during
         // the sequential "Setup" walk. Keep the property name in sync with
         // wtl-ScanButton.cpp.
-        if (::GetPropW(hWnd, L"P64PlusScanHighlight") != nullptr)
+        if (::GetPropW(hWnd, L"PJ64PlusScanHighlight") != nullptr)
         {
             RECT Highlight = Rect;
             ::FrameRect(hdc, &Highlight, AccentBrush());
@@ -998,7 +998,7 @@ inline LRESULT CALLBACK StaticFrameProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
 
 // TreeView and ListView keep a system client edge (WS_EX_CLIENTEDGE), which
 // stays light in dark mode. Keep its geometry but replace the non-client
-// painting with the palette border so the frame matches the rest of P64Plus.
+// painting with the palette border so the frame matches the rest of PJ64Plus.
 inline void PaintScrollArrow(HDC hdc, const RECT & Button, bool Horizontal, bool Forward, bool Disabled)
 {
     const COLORREF Color = Disabled ? Border : Muted;
@@ -1048,7 +1048,7 @@ inline void PaintScrollArrow(HDC hdc, const RECT & Button, bool Horizontal, bool
     ::DeleteObject(Pen);
 }
 
-// Paints one scroll bar into the given rectangle using the P64Plus palette.
+// Paints one scroll bar into the given rectangle using the PJ64Plus palette.
 // Shared by the non-client fallback and the click-through overlay window.
 inline void PaintScrollBarPixels(HDC hdc, const RECT & Bar, const SCROLLBARINFO & Info, bool Horizontal)
 {
@@ -1130,7 +1130,7 @@ inline void PaintScrollBar(HWND hWnd, HDC hdc, LONG ObjectId)
 // it directly while the user interacts with it, which makes any colour set in
 // WM_NCPAINT flash back to the system scroll bar. Instead a small click-through
 // child window is placed exactly on top of the native scroll bar. It paints the
-// P64Plus palette and forwards all input to the native scroll bar underneath,
+// PJ64Plus palette and forwards all input to the native scroll bar underneath,
 // so scrolling keeps working while the system colours stay hidden.
 struct ScrollOverlayState
 {
@@ -1254,7 +1254,7 @@ inline void EnsureScrollOverlayClass()
     WindowClass.lpfnWndProc = ScrollOverlayProc;
     WindowClass.hInstance = ::GetModuleHandleW(nullptr);
     WindowClass.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
-    WindowClass.lpszClassName = L"P64PlusScrollOverlay";
+    WindowClass.lpszClassName = L"PJ64PlusScrollOverlay";
     ::RegisterClassExW(&WindowClass);
     Registered = true;
 }
@@ -1299,7 +1299,7 @@ inline LRESULT CALLBACK ScrollOverlayProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
         {
             if (::IsWindow(State->Owner))
             {
-                ::RemovePropW(State->Owner, State->Horizontal ? L"P64PlusScrollOverlayH" : L"P64PlusScrollOverlayV");
+                ::RemovePropW(State->Owner, State->Horizontal ? L"PJ64PlusScrollOverlayH" : L"PJ64PlusScrollOverlayV");
             }
             delete State;
             ::SetWindowLongPtrW(hWnd, GWLP_USERDATA, 0);
@@ -1312,7 +1312,7 @@ inline LRESULT CALLBACK ScrollOverlayProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
 
 inline void AttachScrollOverlays(HWND hWnd)
 {
-    if (::GetPropW(hWnd, L"P64PlusScrollOverlayH") != nullptr)
+    if (::GetPropW(hWnd, L"PJ64PlusScrollOverlayH") != nullptr)
     {
         return;
     }
@@ -1343,7 +1343,7 @@ inline void AttachScrollOverlays(HWND hWnd)
         State->ThumbTop = -1;
         State->ThumbBottom = -1;
 
-        HWND Overlay = ::CreateWindowExW(0, L"P64PlusScrollOverlay", L"", WS_CHILD | WS_CLIPSIBLINGS,
+        HWND Overlay = ::CreateWindowExW(0, L"PJ64PlusScrollOverlay", L"", WS_CHILD | WS_CLIPSIBLINGS,
                                          0, 0, 0, 0, Parent, nullptr, ::GetModuleHandleW(nullptr), nullptr);
         if (Overlay == nullptr)
         {
@@ -1352,19 +1352,19 @@ inline void AttachScrollOverlays(HWND hWnd)
         }
 
         ::SetWindowLongPtrW(Overlay, GWLP_USERDATA, (LONG_PTR)State);
-        ::SetPropW(hWnd, Horizontal ? L"P64PlusScrollOverlayH" : L"P64PlusScrollOverlayV", (HANDLE)Overlay);
+        ::SetPropW(hWnd, Horizontal ? L"PJ64PlusScrollOverlayH" : L"PJ64PlusScrollOverlayV", (HANDLE)Overlay);
         PositionScrollOverlay(Overlay, State);
     }
 }
 
 inline void UpdateScrollOverlays(HWND hWnd)
 {
-    HWND Overlay = (HWND)::GetPropW(hWnd, L"P64PlusScrollOverlayH");
+    HWND Overlay = (HWND)::GetPropW(hWnd, L"PJ64PlusScrollOverlayH");
     if (Overlay != nullptr)
     {
         ::SendMessageW(Overlay, ScrollOverlayUpdate, 0, 0);
     }
-    Overlay = (HWND)::GetPropW(hWnd, L"P64PlusScrollOverlayV");
+    Overlay = (HWND)::GetPropW(hWnd, L"PJ64PlusScrollOverlayV");
     if (Overlay != nullptr)
     {
         ::SendMessageW(Overlay, ScrollOverlayUpdate, 0, 0);
@@ -1375,12 +1375,12 @@ inline LRESULT CALLBACK EditScrollFrameProc(HWND hWnd, UINT uMsg, WPARAM wParam,
 {
     if (uMsg == WM_NCDESTROY)
     {
-        HWND Overlay = (HWND)::GetPropW(hWnd, L"P64PlusScrollOverlayH");
+        HWND Overlay = (HWND)::GetPropW(hWnd, L"PJ64PlusScrollOverlayH");
         if (Overlay != nullptr)
         {
             ::DestroyWindow(Overlay);
         }
-        Overlay = (HWND)::GetPropW(hWnd, L"P64PlusScrollOverlayV");
+        Overlay = (HWND)::GetPropW(hWnd, L"PJ64PlusScrollOverlayV");
         if (Overlay != nullptr)
         {
             ::DestroyWindow(Overlay);
@@ -1452,12 +1452,12 @@ inline LRESULT CALLBACK ListTreeFrameProc(HWND hWnd, UINT uMsg, WPARAM wParam, L
 
     if (uMsg == WM_NCDESTROY)
     {
-        HWND Overlay = (HWND)::GetPropW(hWnd, L"P64PlusScrollOverlayH");
+        HWND Overlay = (HWND)::GetPropW(hWnd, L"PJ64PlusScrollOverlayH");
         if (Overlay != nullptr)
         {
             ::DestroyWindow(Overlay);
         }
-        Overlay = (HWND)::GetPropW(hWnd, L"P64PlusScrollOverlayV");
+        Overlay = (HWND)::GetPropW(hWnd, L"PJ64PlusScrollOverlayV");
         if (Overlay != nullptr)
         {
             ::DestroyWindow(Overlay);
@@ -1680,7 +1680,7 @@ inline LRESULT CALLBACK DialogCtlColorProc(HWND hWnd, UINT uMsg, WPARAM wParam, 
     // which uses the window class brush (the classic light COLOR_BTNFACE).
     // WM_CTLCOLORDLG alone therefore leaves settings pages and plugin
     // dialogs with a light background. Paint the client ourselves so every
-    // themed dialog gets the P64Plus background, including child pages.
+    // themed dialog gets the PJ64Plus background, including child pages.
     if (uMsg == WM_ERASEBKGND)
     {
         HDC hdc = (HDC)wParam;
@@ -1846,4 +1846,4 @@ class ScopedPluginDialogTheme
     ScopedPluginDialogTheme(const ScopedPluginDialogTheme &);
     ScopedPluginDialogTheme & operator=(const ScopedPluginDialogTheme &);
 };
-} // namespace P64PlusTheme
+} // namespace PJ64PlusTheme

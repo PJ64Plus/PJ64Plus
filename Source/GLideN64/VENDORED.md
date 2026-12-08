@@ -18,13 +18,13 @@ the following files relative to the vendored revision:
 
 - Added shell menu bar height reservation and runtime client-area sizing
   (`_windowMetrics`, `m_bUseConfiguredWindowSize`) in commit `1ffa5227e`.
-- Keep an already-maximized P64Plus window maximized when a game starts, so
+- Keep an already-maximized PJ64Plus window maximized when a game starts, so
   the game fills the existing client area instead of shrinking to the
   configured windowed resolution.
 
 ## Updating
 
 When moving to a newer upstream revision, diff the files above against the new
-revision and reapply the P64Plus changes. Keep the local changes small and
+revision and reapply the PJ64Plus changes. Keep the local changes small and
 behaviour-focused so they remain easy to carry forward. Update this file with
 the new upstream revision and the applied changes.

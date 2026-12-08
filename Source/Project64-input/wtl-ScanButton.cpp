@@ -5,9 +5,9 @@
 
 namespace
 {
-// The P64Plus theme (ThemeColors.h) paints the highlight frame for the value
+// The PJ64Plus theme (ThemeColors.h) paints the highlight frame for the value
 // fields these scan buttons drive. Both sides must use the same property name.
-const wchar_t SCAN_HIGHLIGHT_PROP[] = L"P64PlusScanHighlight";
+const wchar_t SCAN_HIGHLIGHT_PROP[] = L"PJ64PlusScanHighlight";
 } // namespace
 
 CScanButton::CScanButton(BUTTON & Button, int DisplayCtrlId, int ScanBtnId) :

@@ -63,7 +63,7 @@ protected:
         {
             return false;
         }
-        P64PlusTheme::ThemeDialog(m_hWnd);
+        PJ64PlusTheme::ThemeDialog(m_hWnd);
         SetWindowPos(HWND_TOP, &rcDispay, SWP_HIDEWINDOW);
         m_UpdatingTxt = false;
         return true;

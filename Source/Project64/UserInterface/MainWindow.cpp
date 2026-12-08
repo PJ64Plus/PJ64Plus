@@ -1,9 +1,8 @@
 #include "stdafx.h"
 
-#include "DiscordRPC.h"
 #include "MainMenu.h"
 #include "RomInformation.h"
-#include "P64Plus.h"
+#include "PJ64Plus.h"
 #include "ThemeColors.h"
 #include <Project64-core/N64System/Enhancement/Enhancements.h>
 #include <Project64-core/N64System/N64Disk.h>
@@ -72,7 +71,7 @@ enum MenuIconIndex
     MenuIconCpu,
     MenuIconActivity,
     MenuIconSettings,
-    MenuIconMessage,
+    MenuIconGithub,
     MenuIconGlobe,
     MenuIconHelpCircle,
     MenuIconCount
@@ -86,7 +85,7 @@ const UINT MenuIconIds[MenuIconCount] = {
     IDI_MenuGauge, IDI_MenuDisc, IDI_MenuSave, IDI_MenuUndo, IDI_MenuBookmark,
     IDI_MenuSparkles, IDI_MenuWand, IDI_MenuGamepad, IDI_MenuMaximize, IDI_MenuPin,
     IDI_MenuMonitor, IDI_MenuVolume, IDI_MenuCpu, IDI_MenuActivity, IDI_MenuSettings,
-    IDI_MenuMessage, IDI_MenuGlobe, IDI_MenuHelpCircle,
+    IDI_MenuGithub, IDI_MenuGlobe, IDI_MenuHelpCircle,
 };
 
 // Logical client size for the shell; the GFX plugin owns the game window size.
@@ -189,7 +188,7 @@ int MenuIconForCommand(UINT Command)
     case ID_OPTIONS_CONFIG_CONT: return MenuIconGamepad;
     case ID_OPTIONS_CPU_USAGE: return MenuIconActivity;
     case ID_OPTIONS_SETTINGS: return MenuIconSettings;
-    case ID_HELP_DISCORD: return MenuIconMessage;
+    case ID_HELP_GITHUB: return MenuIconGithub;
     case ID_HELP_WEBSITE: return MenuIconGlobe;
     case ID_HELP_ABOUT: return MenuIconHelpCircle;
     default: break;
@@ -709,7 +708,7 @@ CMainGui::CMainGui(bool bMainWindow, const char * WindowTitle) :
     m_MakingVisible(false),
     m_ResetPlugins(false),
     m_ResetInfo(nullptr),
-    m_P64Plus(nullptr),
+    m_PJ64Plus(nullptr),
     m_MenuBrush(CreateSolidBrush(ThemeMenuSurface)),
     m_HotMenuItem(-1)
 {
@@ -730,7 +729,6 @@ CMainGui::CMainGui(bool bMainWindow, const char * WindowTitle) :
 
     if (m_bMainWindow)
     {
-        g_Settings->RegisterChangeCB((SettingID)Setting_EnableDiscordRPC, this, (CSettings::SettingChangedFunc)DiscordRPCChanged);
         g_Settings->RegisterChangeCB(RomList_GameDirRecursive, this, (CSettings::SettingChangedFunc)RomBrowserListChanged);
         g_Settings->RegisterChangeCB(RomList_ShowFileExtensions, this, (CSettings::SettingChangedFunc)RomBrowserListChanged);
         g_Settings->RegisterChangeCB(GameRunning_LoadingInProgress, this, (CSettings::SettingChangedFunc)LoadingInProgressChanged);
@@ -739,12 +737,6 @@ CMainGui::CMainGui(bool bMainWindow, const char * WindowTitle) :
         g_Settings->RegisterChangeCB(Game_File, this, (CSettings::SettingChangedFunc)GameLoaded);
         g_Settings->RegisterChangeCB((SettingID)UserInterface_ShowStatusBar, this, (CSettings::SettingChangedFunc)ShowStatusBarChanged);
         g_Settings->RegisterChangeCB((SettingID)UserInterface_InFullScreen, this, (CSettings::SettingChangedFunc)FullScreenChanged);
-
-        if (UISettingsLoadBool(Setting_EnableDiscordRPC))
-        {
-            CDiscord::Init();
-            CDiscord::Update(false);
-        }
     }
 
     // If this fails then it has already been created
@@ -757,7 +749,6 @@ CMainGui::~CMainGui(void)
     WriteTrace(TraceUserInterface, TraceDebug, "Start");
     if (m_bMainWindow)
     {
-        g_Settings->UnregisterChangeCB((SettingID)Setting_EnableDiscordRPC, this, (CSettings::SettingChangedFunc)DiscordRPCChanged);
         g_Settings->UnregisterChangeCB(RomList_GameDirRecursive, this, (CSettings::SettingChangedFunc)RomBrowserListChanged);
         g_Settings->UnregisterChangeCB(RomList_ShowFileExtensions, this, (CSettings::SettingChangedFunc)RomBrowserListChanged);
         g_Settings->UnregisterChangeCB(GameRunning_LoadingInProgress, this, (CSettings::SettingChangedFunc)LoadingInProgressChanged);
@@ -766,16 +757,11 @@ CMainGui::~CMainGui(void)
         g_Settings->UnregisterChangeCB(Game_File, this, (CSettings::SettingChangedFunc)GameLoaded);
         g_Settings->UnregisterChangeCB((SettingID)UserInterface_ShowStatusBar, this, (CSettings::SettingChangedFunc)ShowStatusBarChanged);
         g_Settings->UnregisterChangeCB((SettingID)UserInterface_InFullScreen, this, (CSettings::SettingChangedFunc)FullScreenChanged);
-
-        if (UISettingsLoadBool(Setting_EnableDiscordRPC))
-        {
-            CDiscord::Shutdown();
-        }
     }
-    if (m_P64Plus != nullptr)
+    if (m_PJ64Plus != nullptr)
     {
-        delete m_P64Plus;
-        m_P64Plus = nullptr;
+        delete m_PJ64Plus;
+        m_PJ64Plus = nullptr;
     }
     for (size_t i = 0; i < m_MenuLabels.size(); i++)
     {
@@ -796,7 +782,7 @@ CMainGui::~CMainGui(void)
 
 bool CMainGui::RegisterWinClass(void)
 {
-    std::wstring VersionDisplay = stdstr_f("P64+ %s", VER_FILE_VERSION_STR).ToUTF16();
+    std::wstring VersionDisplay = stdstr_f("PJ64+ %s", VER_FILE_VERSION_STR).ToUTF16();
 
     WNDCLASS wcl;
 
@@ -820,7 +806,7 @@ bool CMainGui::RegisterWinClass(void)
     MenuClass.hInstance = GetModuleHandle(nullptr);
     MenuClass.hCursor = LoadCursor(nullptr, IDC_ARROW);
     MenuClass.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
-    MenuClass.lpszClassName = L"P64PlusMenuBar";
+    MenuClass.lpszClassName = L"PJ64PlusMenuBar";
     RegisterClass(&MenuClass);
     return true;
 }
@@ -874,14 +860,23 @@ void CMainGui::SetWindowCaption(const wchar_t * title)
     static const size_t TITLE_SIZE = 256;
     wchar_t WinTitle[TITLE_SIZE];
 
-    _snwprintf(WinTitle, TITLE_SIZE, L"%s - %s", title, stdstr(g_Settings->LoadStringVal(Setting_ApplicationName)).ToUTF16().c_str());
+    // The app name always comes first; a loaded game is appended after it.
+    std::wstring AppName = stdstr(g_Settings->LoadStringVal(Setting_ApplicationName)).ToUTF16();
+    if (title != nullptr && title[0] != 0)
+    {
+        _snwprintf(WinTitle, TITLE_SIZE, L"%s  |  Rom: %s", AppName.c_str(), title);
+    }
+    else
+    {
+        _snwprintf(WinTitle, TITLE_SIZE, L"%s", AppName.c_str());
+    }
     WinTitle[TITLE_SIZE - 1] = 0;
     Caption(WinTitle);
 }
 
 void CMainGui::UpdateShellVisibility(void)
 {
-    if (m_P64Plus == nullptr)
+    if (m_PJ64Plus == nullptr)
     {
         return;
     }
@@ -889,7 +884,7 @@ void CMainGui::UpdateShellVisibility(void)
     // The shell is the only ROM browser. It stays visible whenever no game is
     // running; there is no classic list and no user toggle anymore.
     const bool ShowShell = !g_Settings->LoadBool(GameRunning_CPU_Running);
-    m_P64Plus->Show(ShowShell);
+    m_PJ64Plus->Show(ShowShell);
 
     // The custom menu bar is a separate child window. Keep it available while a
     // game runs in a window so Options/System/Debugger/Help stay reachable; the
@@ -937,11 +932,6 @@ void CMainGui::GameLoaded(CMainGui * Gui)
         // LoadingInProgressChanged already froze the shell state before any
         // plugin touched the window; keep the restore armed.
         Gui->m_ShellRestorePending = true;
-
-        if (UISettingsLoadBool(Setting_EnableDiscordRPC))
-        {
-            CDiscord::Update();
-        }
     }
 }
 
@@ -1009,22 +999,9 @@ void CMainGui::ShowStatusBarChanged(CMainGui * Gui)
 void RomBrowserListChanged(CMainGui * Gui)
 {
     Gui->RefreshRomList();
-    if (Gui->m_P64Plus != nullptr)
+    if (Gui->m_PJ64Plus != nullptr)
     {
-        Gui->m_P64Plus->Refresh();
-    }
-}
-
-void DiscordRPCChanged(CMainGui *)
-{
-    if (UISettingsLoadBool(Setting_EnableDiscordRPC))
-    {
-        CDiscord::Init();
-        CDiscord::Update();
-    }
-    else
-    {
-        CDiscord::Shutdown();
+        Gui->m_PJ64Plus->Refresh();
     }
 }
 
@@ -1222,7 +1199,7 @@ void CMainGui::Caption(LPCWSTR Caption)
 
 void CMainGui::Create(const char * WindowTitle)
 {
-    stdstr_f VersionDisplay("P64+ %s", VER_FILE_VERSION_STR);
+    stdstr_f VersionDisplay("PJ64+ %s", VER_FILE_VERSION_STR);
     m_hMainWindow = CreateWindowEx(WS_EX_ACCEPTFILES, VersionDisplay.ToUTF16().c_str(), stdstr(WindowTitle).ToUTF16().c_str(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 5, 5, 640, 480,
                                    nullptr, nullptr, GetModuleHandle(nullptr), this);
     m_Created = m_hMainWindow != nullptr;
@@ -1231,7 +1208,7 @@ void CMainGui::Create(const char * WindowTitle)
 void CMainGui::CreateStatusBar(void)
 {
     m_hStatusWnd = (HWND)CreateStatusWindow(WS_CHILD | WS_VISIBLE, L"", m_hMainWindow, StatusBarID);
-    P64PlusTheme::DisableControlTheme(m_hStatusWnd);
+    PJ64PlusTheme::DisableControlTheme(m_hStatusWnd);
     SetWindowSubclass(m_hStatusWnd, StatusBarProc, 1, 0);
     SendMessage((HWND)m_hStatusWnd, SB_SETBKCOLOR, 0, (LPARAM)ThemeMenuSurface);
     SendMessage((HWND)m_hStatusWnd, SB_SETTEXT, 0, (LPARAM) "");
@@ -1255,7 +1232,7 @@ WPARAM CMainGui::ProcessAllMessages(void)
         {
             continue;
         }
-        if ((m_P64Plus == nullptr || !m_P64Plus->IsTextInputActive()) &&
+        if ((m_PJ64Plus == nullptr || !m_PJ64Plus->IsTextInputActive()) &&
             m_Menu->ProcessAccelerator(m_hMainWindow, &msg))
         {
             continue;
@@ -1281,7 +1258,7 @@ bool CMainGui::ProcessGuiMessages(void)
             return true;
         }
         PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE);
-        if ((m_P64Plus == nullptr || !m_P64Plus->IsTextInputActive()) &&
+        if ((m_PJ64Plus == nullptr || !m_PJ64Plus->IsTextInputActive()) &&
             m_Menu->ProcessAccelerator(m_hMainWindow, &msg))
         {
             continue;
@@ -1311,9 +1288,9 @@ void CMainGui::Resize(WPARAM /*fwSizeType*/, WORD nWidth, WORD nHeight)
         SetWindowPos(m_hMenuBarWnd, HWND_TOP, 0, 0, nWidth, MenuHeight, SWP_NOACTIVATE);
     }
 
-    if (m_P64Plus != nullptr)
+    if (m_PJ64Plus != nullptr)
     {
-        m_P64Plus->Resize(nWidth, clrect.bottom - swrect.bottom - MenuHeight, MenuHeight);
+        m_PJ64Plus->Resize(nWidth, clrect.bottom - swrect.bottom - MenuHeight, MenuHeight);
     }
 }
 
@@ -1936,13 +1913,13 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
         SetProp(hWnd, L"Class", _this);
 
         _this->m_hMainWindow = hWnd;
-        _this->m_hMenuBarWnd = CreateWindowExW(0, L"P64PlusMenuBar", L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS,
+        _this->m_hMenuBarWnd = CreateWindowExW(0, L"PJ64PlusMenuBar", L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS,
                                                0, 0, 0, 0, hWnd, nullptr, GetModuleHandle(nullptr), _this);
         _this->CreateStatusBar();
         _this->ApplyWindowTheme();
 
-        _this->m_P64Plus = new CP64Plus(*_this, hWnd);
-        _this->m_P64Plus->Create();
+        _this->m_PJ64Plus = new CPJ64Plus(*_this, hWnd);
+        _this->m_PJ64Plus->Create();
         _this->UpdateShellVisibility();
 
         // Move the main window to the location last executed from or center the window
@@ -2216,9 +2193,9 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
     case WM_SHELL_REFRESH:
     {
         CMainGui * _this = (CMainGui *)GetProp(hWnd, L"Class");
-        if (_this != nullptr && _this->m_P64Plus != nullptr)
+        if (_this != nullptr && _this->m_PJ64Plus != nullptr)
         {
-            _this->m_P64Plus->Refresh();
+            _this->m_PJ64Plus->Refresh();
         }
     }
     break;
@@ -2235,6 +2212,7 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
             SetTimer(hWnd, Timer_RestoreShellSize, 750, nullptr);
             _this->UpdateShellVisibility();
             _this->RefreshMenu();
+            _this->SetWindowCaption(nullptr);
             _this->MakeWindowOnTop(false);
             _this->SetStatusText(0, L"");
             _this->SetStatusText(1, L"");
@@ -2256,7 +2234,7 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
         {
         case ID_POPUPMENU_PLAYGAME:
         {
-            const std::string Rom = _this->m_P64Plus != nullptr ? _this->m_P64Plus->SelectedRomPath() : std::string();
+            const std::string Rom = _this->m_PJ64Plus != nullptr ? _this->m_PJ64Plus->SelectedRomPath() : std::string();
             if (Rom.empty() || g_BaseSystem == nullptr)
             {
                 break;
@@ -2273,7 +2251,7 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
         break;
         case ID_POPUPMENU_PLAYGAMEWITHDISK:
         {
-            const std::string Rom = _this->m_P64Plus != nullptr ? _this->m_P64Plus->SelectedRomPath() : std::string();
+            const std::string Rom = _this->m_PJ64Plus != nullptr ? _this->m_PJ64Plus->SelectedRomPath() : std::string();
             if (Rom.empty() || g_BaseSystem == nullptr)
             {
                 break;
@@ -2290,7 +2268,7 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
         case ID_POPUPMENU_REFRESHROMLIST: _this->RefreshRomList(); break;
         case ID_POPUPMENU_ROMINFORMATION:
         {
-            const std::string Rom = _this->m_P64Plus != nullptr ? _this->m_P64Plus->SelectedRomPath() : std::string();
+            const std::string Rom = _this->m_PJ64Plus != nullptr ? _this->m_PJ64Plus->SelectedRomPath() : std::string();
             if (!Rom.empty())
             {
                 RomInformation Info(Rom.c_str());
@@ -2302,7 +2280,7 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
         case ID_POPUPMENU_EDITCHEATS:
         case ID_POPUPMENU_CHOOSEENHANCEMENT:
         {
-            const std::string Rom = _this->m_P64Plus != nullptr ? _this->m_P64Plus->SelectedRomPath() : std::string();
+            const std::string Rom = _this->m_PJ64Plus != nullptr ? _this->m_PJ64Plus->SelectedRomPath() : std::string();
             if (Rom.empty())
             {
                 break;
@@ -2384,7 +2362,7 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
                 {
                     if (g_Plugins->Gfx() && g_Plugins->Gfx()->OnRomBrowserMenuItem != nullptr)
                     {
-                        const std::string Rom = _this->m_P64Plus != nullptr ? _this->m_P64Plus->SelectedRomPath() : std::string();
+                        const std::string Rom = _this->m_PJ64Plus != nullptr ? _this->m_PJ64Plus->SelectedRomPath() : std::string();
                         CN64Rom N64Rom;
                         if (Rom.empty() || !N64Rom.LoadN64Image(Rom.c_str(), true))
                         {

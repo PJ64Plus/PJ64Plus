@@ -78,19 +78,19 @@ INT_PTR CALLBACK RomInfoProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
         {
             RECT rect;
             GetClientRect(hDlg, &rect);
-            FillRect(dc, &rect, P64PlusTheme::BackgroundBrush());
+            FillRect(dc, &rect, PJ64PlusTheme::BackgroundBrush());
         }
         return TRUE;
     }
     case WM_CTLCOLORDLG:
     case WM_CTLCOLORSTATIC:
-        return P64PlusTheme::CtlColor((HDC)wParam);
+        return PJ64PlusTheme::CtlColor((HDC)wParam);
     case WM_CTLCOLOREDIT:
-        return P64PlusTheme::CtlColor((HDC)wParam, true);
+        return PJ64PlusTheme::CtlColor((HDC)wParam, true);
     case WM_INITDIALOG:
     {
-        P64PlusTheme::SetDarkCaption(hDlg);
-        P64PlusTheme::ThemeDialog(hDlg);
+        PJ64PlusTheme::SetDarkCaption(hDlg);
+        PJ64PlusTheme::ThemeDialog(hDlg);
 
         // Record class for future usage
         SetProp(hDlg, L"this", (RomInformation *)lParam);

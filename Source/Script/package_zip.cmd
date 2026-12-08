@@ -12,9 +12,9 @@ if "%zip%" == "" (
 	)
 )
 
-set ZipFileName=P64Plus
+set ZipFileName=PJ64Plus
 if not "%1" == "" set ZipFileName=%1
-set EXENAME=P64Plus.exe
+set EXENAME=PJ64Plus.exe
 if "%~2" == "x64" (
     set VSPlatform=64
     set EXENAME=Project64.exe

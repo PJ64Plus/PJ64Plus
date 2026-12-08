@@ -66,7 +66,7 @@ HBITMAP LoadPngResource(HINSTANCE instance, int resourceId, const wchar_t * reso
 	{
 		if (image->GetLastStatus() == Gdiplus::Ok)
 		{
-			// The PNG has a transparent background; flatten it onto the P64Plus
+			// The PNG has a transparent background; flatten it onto the PJ64Plus
 			// dialog colour so the glow blends with the page instead of the
 			// classic light button face.
 			image->GetHBITMAP(Gdiplus::Color(255, 0x0B, 0x0F, 0x13), &bitmap);

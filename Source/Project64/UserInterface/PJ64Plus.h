@@ -8,13 +8,13 @@
 
 #include "RomBrowser.h"
 
-typedef DWORD(WINAPI * P64PLUS_XINPUTGETSTATE)(DWORD, void *);
+typedef DWORD(WINAPI * PJ64PLUS_XINPUTGETSTATE)(DWORD, void *);
 
-class CP64Plus
+class CPJ64Plus
 {
 public:
-    CP64Plus(CRomBrowser & RomBrowser, HWND Parent);
-    ~CP64Plus(void);
+    CPJ64Plus(CRomBrowser & RomBrowser, HWND Parent);
+    ~CPJ64Plus(void);
 
     bool Create(void);
     void Destroy(void);
@@ -329,7 +329,7 @@ private:
     bool m_CoverCacheDirty;
     volatile LONG m_CoverGeneration;
     HMODULE m_XInputModule;
-    P64PLUS_XINPUTGETSTATE m_XInputGetState;
+    PJ64PLUS_XINPUTGETSTATE m_XInputGetState;
     WORD m_PrevButtons;
     UINT_PTR m_PollTimer;
     HANDLE m_PlayRegular;

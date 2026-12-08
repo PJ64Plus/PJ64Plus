@@ -4,3 +4,5 @@
 
 bool AppInit(CNotification * Notify, const char * BaseDirectory, int argc, char **argv);
 void AppCleanup(void);
+const char * AppName(void);
+const char * AppVersion(void);
