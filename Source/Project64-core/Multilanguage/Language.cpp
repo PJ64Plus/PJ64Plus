@@ -70,6 +70,7 @@ void CLanguage::LoadDefaultStrings(void)
     DEF_STR(MENU_CONFG_RSP, "&RSP Settings");
     DEF_STR(MENU_SHOW_CPU, "Show CPU &Stats");
     DEF_STR(MENU_SETTINGS, "Configura&tion");
+    DEF_STR(MENU_REBUILD_COVERS, "Re&build Cover Cache");
 
     // Debugger menu
     DEF_STR(MENU_DEBUGGER, "&Debug");
@@ -494,6 +495,10 @@ void CLanguage::LoadDefaultStrings(void)
     DEF_STR(MSG_TOOL_IPL_REQUIRED, "Nintendo 64DD development IPL ROM not found.\nIt is required to play development 64DD disk images.\n\nPlease select the required ROM in the settings.");
     DEF_STR(MSG_CHEAT_INVALID_MSG, "Failed to update cheat, it is invalid");
     DEF_STR(MSG_CHEAT_INVALID_TITLE, "Invalid Cheat");
+    DEF_STR(MSG_REBUILD_COVERS_SURE, "Are you sure you want to rebuild the cover cache?\n\nEvery cached thumbnail will be regenerated from the cover images. This can take a moment.");
+    DEF_STR(MSG_REBUILD_COVERS_PROGRESS, "Rebuilding cover cache");
+    DEF_STR(MSG_REBUILD_COVERS_SCAN, "Scanning %d of %d...");
+    DEF_STR(MSG_REBUILD_COVERS_DONE, "%d covers out of %d ROMs found");
 
     /*** Android ***/
 

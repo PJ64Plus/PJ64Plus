@@ -191,6 +191,7 @@ int MenuIconForCommand(UINT Command)
     case ID_HELP_GITHUB: return MenuIconGithub;
     case ID_HELP_WEBSITE: return MenuIconGlobe;
     case ID_HELP_ABOUT: return MenuIconHelpCircle;
+    case ID_OPTIONS_REBUILDCOVERS: return MenuIconRefresh;
     default: break;
     }
 
@@ -1882,6 +1883,14 @@ void CMainGui::SetStatusText(int Panel, const wchar_t * Text)
 void CMainGui::ShowStatusBar(bool ShowBar)
 {
     ShowWindow(m_hStatusWnd, ShowBar ? SW_SHOW : SW_HIDE);
+}
+
+void CMainGui::RebuildCoverCache(void)
+{
+    if (m_PJ64Plus != nullptr)
+    {
+        m_PJ64Plus->RebuildCoverCache();
+    }
 }
 
 void CMainGui::SaveWindowLoc(void)

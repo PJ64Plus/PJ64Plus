@@ -70,6 +70,7 @@ public:
 
     void SetStatusText(int Panel, const wchar_t * Text);
     void ShowStatusBar(bool ShowBar);
+    void RebuildCoverCache(void);
 
     bool ResetPluginsInUiThread(CPlugins * plugins, CN64System * System);
 

@@ -48,6 +48,7 @@
 #146#  "&RSP Settings"
 #147#  "Show CPU &Stats"
 #148#  "Configura&tion"
+#187#  "Re&build Cover Cache"
 
 // Debugger menu
 #160#  "&Debug"
@@ -505,6 +506,10 @@
 #2062#  "Nintendo 64DD Development IPL ROM not found.\nIt is required to play development 64DD disk images.\n\nPlease select the required ROM in the Settings."
 #2063#  "Failed to update cheat, it is invalid"
 #2064#  "Invalid Cheat"
+#2065#  "Are you sure you want to rebuild the cover cache?\n\nEvery cached thumbnail will be regenerated from the cover images. This can take a moment."
+#2066#  "Rebuilding cover cache"
+#2067#  "Scanning %d of %d..."
+#2068#  "%d covers out of %d ROMs found"
 
 /*** Android ***/
 

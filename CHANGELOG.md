@@ -74,7 +74,8 @@ fork, newest first. Features that come unchanged from the base are summarised at
 - **Cover placeholder and cache**: missing art shows a placeholder letter instead of
   borrowing the other set; previews are cached per ROM filename in
   `Config\Covers.title.cache` and `Config\Covers.box.cache` and rebuilt when the set
-  changes. `rebuild-cover-cache.bat` clears the caches by hand.
+  changes; **Options > Rebuild Cover Cache** asks for confirmation, clears both caches
+  and regenerates them from the source PNGs with a progress bar.
 - **Bundled GLideN64**, vendored into the source tree and built with the project. It is
   the default graphics plugin, speaks the legacy Zilmar 0x103 plugin spec for Project64
   3.0.1 compatibility, ships its translations and a `GLideN64.custom.ini` with the fork
@@ -111,6 +112,10 @@ fork, newest first. Features that come unchanged from the base are summarised at
 - Combined the emulator build, plugins, installer and packaging into one `build_all.bat`
   for Win32. `build.bat` and `package.bat` remain available for partial builds and
   packaging; `clean.bat` still performs a full clean.
+- Replaced the hand-run `rebuild-cover-cache.bat` helper with **Options > Rebuild Cover
+  Cache**, which asks for confirmation, drops the in-memory thumbnails, deletes both cache
+  files and regenerates them from the source PNGs with a progress bar, without leaving the
+  emulator.
 
 ### Fixed
 

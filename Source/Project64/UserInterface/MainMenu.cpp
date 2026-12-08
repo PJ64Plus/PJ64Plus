@@ -594,6 +594,12 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
     case ID_HELP_GITHUB: ShellExecute(nullptr, L"open", L"https://github.com/", nullptr, nullptr, SW_SHOWMAXIMIZED); break;
     case ID_HELP_WEBSITE: ShellExecute(nullptr, L"open", L"https://github.com/", nullptr, nullptr, SW_SHOWMAXIMIZED); break;
     case ID_HELP_ABOUT: CAboutDlg().DoModal(); break;
+    case ID_OPTIONS_REBUILDCOVERS:
+        if (g_Notify->AskYesNoQuestion(GS(MSG_REBUILD_COVERS_SURE)))
+        {
+            m_Gui->RebuildCoverCache();
+        }
+        break;
     default:
         if (MenuID >= ID_RECENT_ROM_START && MenuID < ID_RECENT_ROM_END)
         {
@@ -1021,6 +1027,8 @@ void CMainMenu::FillOutMenu(HMENU hMenu)
         OptionMenu.push_back(Item);
     }
     OptionMenu.push_back(MENU_ITEM(ID_OPTIONS_SETTINGS, MENU_SETTINGS, m_ShortCuts.ShortCutString(ID_OPTIONS_SETTINGS, RunningState)));
+    OptionMenu.push_back(MENU_ITEM(SPLITER));
+    OptionMenu.push_back(MENU_ITEM(ID_OPTIONS_REBUILDCOVERS, MENU_REBUILD_COVERS));
 
     // Profile menu
     MenuItemList DebugProfileMenu;

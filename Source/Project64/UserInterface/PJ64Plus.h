@@ -28,6 +28,7 @@ public:
         return m_SearchFocused;
     }
     void Refresh(void);
+    void RebuildCoverCache(void);
     void Resize(int Width, int Height, int Top = 0);
     std::string SelectedRomPath(void) const;
     HWND Handle(void) const
@@ -264,6 +265,8 @@ private:
     void StartCoverLoader(void);
     void StopCoverLoader(void);
     void NotifyCoverReady(void);
+    void OnRebuildTimer(void);
+    void DrawRebuildProgress(HDC hdc, const RECT & rc);
     void LoadCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite);
     void SaveCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite);
     void CoverDirectoryStamp(DWORD & Count, ULARGE_INTEGER & LatestWrite) const;
@@ -328,6 +331,13 @@ private:
     bool m_CoverLoaderStarted;
     bool m_CoverCacheDirty;
     volatile LONG m_CoverGeneration;
+    bool m_RebuildActive;
+    bool m_RebuildFinished;
+    int m_RebuildTotal;
+    int m_RebuildQueued;
+    int m_RebuildDone;
+    int m_RebuildFound;
+    DWORD m_RebuildFinishedTick;
     HMODULE m_XInputModule;
     PJ64PLUS_XINPUTGETSTATE m_XInputGetState;
     WORD m_PrevButtons;

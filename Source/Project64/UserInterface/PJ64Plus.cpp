@@ -45,7 +45,9 @@ struct XINPUT_STATE_LEAN
 
 const UINT_PTR XINPUT_TIMER_ID = 1;
 const UINT_PTR HINT_TIMER_ID = 2;
+const UINT_PTR REBUILD_TIMER_ID = 3;
 const UINT HINT_DELAY_MS = 1000;
+const DWORD REBUILD_SUMMARY_MS = 4000;
 
 const int ShellLogoLeft = 24;
 // Icons\pj64plus_header.png is 1024x256, so the shell draws it at 4:1.
@@ -1275,6 +1277,13 @@ CPJ64Plus::CPJ64Plus(CRomBrowser & RomBrowser, HWND Parent) :
     m_CoverLoaderStarted(false),
     m_CoverCacheDirty(false),
     m_CoverGeneration(0),
+    m_RebuildActive(false),
+    m_RebuildFinished(false),
+    m_RebuildTotal(0),
+    m_RebuildQueued(0),
+    m_RebuildDone(0),
+    m_RebuildFound(0),
+    m_RebuildFinishedTick(0),
     m_XInputModule(nullptr),
     m_XInputGetState(nullptr),
     m_PrevButtons(0),
@@ -1551,6 +1560,21 @@ void CPJ64Plus::Show(bool ShowWindowFlag)
 
 void CPJ64Plus::Refresh(void)
 {
+    EnterCriticalSection(&m_CoverLock);
+    bool Rebuilding = m_RebuildActive;
+    LeaveCriticalSection(&m_CoverLock);
+    if (Rebuilding)
+    {
+        // An explicit rebuild already owns the queue; re-queueing failed
+        // lookups here would count them twice and finish the bar too early.
+        BuildView();
+        if (m_hWnd != nullptr)
+        {
+            InvalidateRect(m_hWnd, nullptr, TRUE);
+        }
+        return;
+    }
+
     // Rebuild the filename index and re-queue failed lookups so covers added
     // while the shell was hidden are picked up. Successful thumbnails stay
     // cached; throwing them away here made every show stutter again.
@@ -1570,6 +1594,88 @@ void CPJ64Plus::Refresh(void)
     }
     LeaveCriticalSection(&m_CoverLock);
     QueueAllCovers();
+    BuildView();
+    if (m_hWnd != nullptr)
+    {
+        InvalidateRect(m_hWnd, nullptr, TRUE);
+    }
+}
+
+void CPJ64Plus::RebuildCoverCache(void)
+{
+    // Called from Options > Rebuild Cover Cache. Drop the in-memory thumbnails
+    // and both on-disk caches so the worker decodes the source PNGs again, then
+    // queue everything back. Bumping the generation discards results that a
+    // lookup still in flight was about to publish.
+    SetSearchFocus(false);
+    InterlockedIncrement(&m_CoverGeneration);
+    if (m_hWnd != nullptr)
+    {
+        KillTimer(m_hWnd, REBUILD_TIMER_ID);
+    }
+
+    EnterCriticalSection(&m_CacheLock);
+    for (int Style = 0; Style < CoverStyle_Count; Style++)
+    {
+        std::string FileName = CoverCacheFile(Style);
+        DeleteFileA(FileName.c_str());
+        DeleteFileA((FileName + ".tmp").c_str());
+    }
+
+    EnterCriticalSection(&m_CoverLock);
+    for (COVER_MAP::iterator itr = m_Covers.begin(); itr != m_Covers.end(); itr++)
+    {
+        if (itr->second.Bitmap != nullptr)
+        {
+            DeleteObject(itr->second.Bitmap);
+        }
+    }
+    m_Covers.clear();
+    m_CoverRequests.clear();
+    m_CoverCacheDirty = false;
+    m_CoverIndexBuilt = false;
+
+    m_RebuildActive = m_CoverLoaderStarted;
+    m_RebuildFinished = false;
+    m_RebuildTotal = (int)m_RomBrowser.RomInfoCount();
+    m_RebuildQueued = 0;
+    m_RebuildDone = 0;
+    m_RebuildFound = 0;
+    m_RebuildFinishedTick = 0;
+
+    if (m_RebuildActive)
+    {
+        // QueueAllCovers re-enters m_CoverLock, which is recursive on the same
+        // thread. Holding it here stops the worker from consuming requests until
+        // the counters match the queue, so the bar starts at zero.
+        QueueAllCovers();
+        m_RebuildQueued = (int)m_CoverRequests.size();
+    }
+    LeaveCriticalSection(&m_CoverLock);
+    LeaveCriticalSection(&m_CacheLock);
+
+    if (!m_RebuildActive)
+    {
+        BuildView();
+        if (m_hWnd != nullptr)
+        {
+            InvalidateRect(m_hWnd, nullptr, TRUE);
+        }
+        return;
+    }
+
+    if (m_RebuildQueued == 0)
+    {
+        // No cover files to look up: show the summary straight away.
+        m_RebuildActive = false;
+        m_RebuildFinished = true;
+        m_RebuildFinishedTick = GetTickCount();
+        if (m_hWnd != nullptr)
+        {
+            SetTimer(m_hWnd, REBUILD_TIMER_ID, 250, nullptr);
+        }
+    }
+
     BuildView();
     if (m_hWnd != nullptr)
     {
@@ -3014,6 +3120,86 @@ void CPJ64Plus::DrawTooltip(HDC hdc, const RECT & rc)
     SelectObject(hdc, OldFont);
 }
 
+void CPJ64Plus::DrawRebuildProgress(HDC hdc, const RECT & rc)
+{
+    int Total = 0, Queued = 0, Done = 0, Found = 0;
+    bool Active = false, Finished = false;
+    EnterCriticalSection(&m_CoverLock);
+    Active = m_RebuildActive;
+    Finished = m_RebuildFinished;
+    Total = m_RebuildTotal;
+    Queued = m_RebuildQueued;
+    Done = m_RebuildDone;
+    Found = m_RebuildFound;
+    LeaveCriticalSection(&m_CoverLock);
+
+    if (!Active && !Finished)
+    {
+        return;
+    }
+
+    float Scale = ShellScale();
+    int Width = ShellMin(Scaled(420, Scale), (int)(rc.right - Scaled(48, Scale)));
+    int Height = Scaled(78, Scale);
+    int Left = (rc.right - Width) / 2;
+    int Top = rc.bottom - Height - Scaled(28, Scale);
+    RECT Box = {Left, Top, Left + Width, Top + Height};
+
+    // Opaque card so tiles and table rows do not bleed through the progress.
+    FillRect(hdc, &Box, m_SurfaceBrush);
+    FrameRect(hdc, &Box, m_BorderBrush);
+
+    int PadX = Scaled(18, Scale);
+    int PadY = Scaled(12, Scale);
+    int TitleHeight = Scaled(22, Scale);
+
+    HGDIOBJ OldFont = SelectObject(hdc, m_UiFont != nullptr ? m_UiFont : GetStockObject(DEFAULT_GUI_FONT));
+    SetBkMode(hdc, TRANSPARENT);
+    SetTextColor(hdc, ShellColor_Text());
+
+    std::wstring Title = wGS(MSG_REBUILD_COVERS_PROGRESS);
+    RECT TitleRect = {Box.left + PadX, Box.top + PadY, Box.right - PadX, Box.top + PadY + TitleHeight};
+    DrawTextW(hdc, Title.c_str(), (int)Title.length(), &TitleRect,
+              DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+
+    int BarHeight = Scaled(6, Scale);
+    int BarTop = Box.top + Height - PadY - BarHeight;
+    RECT Track = {Box.left + PadX, BarTop, Box.right - PadX, BarTop + BarHeight};
+    FillRect(hdc, &Track, m_WellBrush);
+
+    int Denominator = Queued > 0 ? Queued : 1;
+    int Clamped = Done < 0 ? 0 : (Done > Denominator ? Denominator : Done);
+    if (Finished)
+    {
+        // Nothing to look up still means an empty bar, not a full one.
+        Clamped = Queued > 0 ? Denominator : 0;
+    }
+    if (Clamped > 0)
+    {
+        RECT Fill = Track;
+        long long Span = (long long)(Track.right - Track.left) * Clamped / Denominator;
+        Fill.right = Track.left + (int)Span;
+        FillRect(hdc, &Fill, m_AccentBrush);
+    }
+
+    SelectObject(hdc, m_SmallFont != nullptr ? m_SmallFont : GetStockObject(DEFAULT_GUI_FONT));
+    SetTextColor(hdc, ShellColor_Muted());
+    std::wstring Detail;
+    if (Finished)
+    {
+        Detail = stdstr_f(GS(MSG_REBUILD_COVERS_DONE), Found, Total).ToUTF16();
+    }
+    else
+    {
+        Detail = stdstr_f(GS(MSG_REBUILD_COVERS_SCAN), Done, Queued).ToUTF16();
+    }
+    RECT DetailRect = {Box.left + PadX, TitleRect.bottom, Box.right - PadX, BarTop - Scaled(4, Scale)};
+    DrawTextW(hdc, Detail.c_str(), (int)Detail.length(), &DetailRect,
+              DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+
+    SelectObject(hdc, OldFont);
+}
+
 void CPJ64Plus::OnPaint(HDC hdc)
 {
     RECT rc;
@@ -3030,6 +3216,7 @@ void CPJ64Plus::OnPaint(HDC hdc)
     DrawBackground(MemDC, rc);
     DrawTopBar(MemDC, rc);
     DrawContent(MemDC, rc);
+    DrawRebuildProgress(MemDC, rc);
     DrawTooltip(MemDC, rc);
 
     BitBlt(hdc, 0, 0, rc.right, rc.bottom, MemDC, 0, 0, SRCCOPY);
@@ -3274,6 +3461,15 @@ void CPJ64Plus::SetCoverStyle(int Style)
     m_CoverRequests.clear();
     m_CoverCacheDirty = false;
     m_CoverIndexBuilt = false;
+
+    // Switching the set replaces the whole queue, so any running rebuild no
+    // longer matches its counters. Treat the switch as taking over.
+    m_RebuildActive = false;
+    m_RebuildFinished = false;
+    if (m_hWnd != nullptr)
+    {
+        KillTimer(m_hWnd, REBUILD_TIMER_ID);
+    }
     LeaveCriticalSection(&m_CoverLock);
 
     m_CoverStyle = Style;
@@ -4863,6 +5059,39 @@ void CPJ64Plus::SaveCoverCache(DWORD CoverCount, ULARGE_INTEGER LatestWrite)
 
 void CPJ64Plus::NotifyCoverReady(void)
 {
+    EnterCriticalSection(&m_CoverLock);
+    if (m_RebuildActive && m_CoverRequests.empty() && m_RebuildDone >= m_RebuildQueued)
+    {
+        m_RebuildActive = false;
+        m_RebuildFinished = true;
+        m_RebuildFinishedTick = GetTickCount();
+        if (m_hWnd != nullptr)
+        {
+            SetTimer(m_hWnd, REBUILD_TIMER_ID, 250, nullptr);
+        }
+    }
+    LeaveCriticalSection(&m_CoverLock);
+
+    if (m_hWnd != nullptr)
+    {
+        InvalidateRect(m_hWnd, nullptr, FALSE);
+    }
+}
+
+void CPJ64Plus::OnRebuildTimer(void)
+{
+    if (!m_RebuildFinished)
+    {
+        KillTimer(m_hWnd, REBUILD_TIMER_ID);
+        return;
+    }
+    if (GetTickCount() - m_RebuildFinishedTick < REBUILD_SUMMARY_MS)
+    {
+        return;
+    }
+
+    KillTimer(m_hWnd, REBUILD_TIMER_ID);
+    m_RebuildFinished = false;
     if (m_hWnd != nullptr)
     {
         InvalidateRect(m_hWnd, nullptr, FALSE);
@@ -4993,6 +5222,14 @@ DWORD WINAPI CPJ64Plus::CoverThreadProc(LPVOID Parameter)
         if (Bitmap != nullptr)
         {
             Shell->m_CoverCacheDirty = true;
+        }
+        if (Shell->m_RebuildActive)
+        {
+            Shell->m_RebuildDone++;
+            if (Bitmap != nullptr)
+            {
+                Shell->m_RebuildFound++;
+            }
         }
         LeaveCriticalSection(&Shell->m_CoverLock);
 
@@ -5165,6 +5402,10 @@ LRESULT CALLBACK CPJ64Plus::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
         {
             Shell->OnHintTimer();
         }
+        else if (Shell != nullptr && wParam == REBUILD_TIMER_ID)
+        {
+            Shell->OnRebuildTimer();
+        }
         return 0;
     case WM_DESTROY:
         if (Shell != nullptr)
@@ -5172,6 +5413,7 @@ LRESULT CALLBACK CPJ64Plus::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
             Shell->ReleaseCovers();
         }
         KillTimer(hWnd, HINT_TIMER_ID);
+        KillTimer(hWnd, REBUILD_TIMER_ID);
         SetWindowLongPtr(hWnd, GWLP_USERDATA, 0);
         return 0;
     default:

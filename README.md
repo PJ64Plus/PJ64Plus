@@ -147,7 +147,7 @@ used as a fallback.
 
 Decoded previews are cached in `Config\Covers.title.cache` and
 `Config\Covers.box.cache`. The cache is keyed by ROM filename and rebuilt automatically
-when the set changes; `rebuild-cover-cache.bat` clears it by hand. See
+when the set changes; **Options > Rebuild Cover Cache** forces a full rebuild. See
 `Config\Covers\README.txt` for the full rules.
 
 ## System requirements
