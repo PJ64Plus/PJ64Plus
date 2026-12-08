@@ -2459,10 +2459,14 @@ void CPJ64Plus::BuildTiles(void)
         int SubTop = TitleTop + Scaled(42, Scale) + Scaled(2, Scale);
         int SubBottom = Tile.Rect.bottom - Scaled(8, Scale);
         int StatusIconSize = Scaled(16, Scale);
-        Tile.StatusIconRect.right = Tile.Rect.right - Scaled(12, Scale);
+        Tile.FileIconRect.right = Tile.Rect.right - Scaled(12, Scale);
+        Tile.FileIconRect.left = Tile.FileIconRect.right - StatusIconSize;
+        Tile.FileIconRect.top = SubTop + (SubBottom - SubTop - StatusIconSize) / 2;
+        Tile.FileIconRect.bottom = Tile.FileIconRect.top + StatusIconSize;
+        Tile.StatusIconRect.right = Tile.FileIconRect.left - Scaled(6, Scale);
         Tile.StatusIconRect.left = Tile.StatusIconRect.right - StatusIconSize;
-        Tile.StatusIconRect.top = SubTop + (SubBottom - SubTop - StatusIconSize) / 2;
-        Tile.StatusIconRect.bottom = Tile.StatusIconRect.top + StatusIconSize;
+        Tile.StatusIconRect.top = Tile.FileIconRect.top;
+        Tile.StatusIconRect.bottom = Tile.FileIconRect.bottom;
         Tile.PlayTimeIconRect.right = Tile.StatusIconRect.left - Scaled(6, Scale);
         Tile.PlayTimeIconRect.left = Tile.PlayTimeIconRect.right - StatusIconSize;
         Tile.PlayTimeIconRect.top = Tile.StatusIconRect.top;
@@ -3074,6 +3078,14 @@ void CPJ64Plus::DrawTiles(HDC hdc, const RECT & rc)
                 DestroyIcon(Icon);
             }
         }
+
+        int FileIconSize = Tile.FileIconRect.right - Tile.FileIconRect.left;
+        HICON FileIcon = LoadShellIcon(IDI_FileMuted, FileIconSize);
+        if (FileIcon != nullptr)
+        {
+            DrawShellIcon(hdc, Tile.FileIconRect.left, Tile.FileIconRect.top, FileIcon, FileIconSize);
+            DestroyIcon(FileIcon);
+        }
         SelectObject(hdc, OldFont);
     }
 
@@ -3395,6 +3407,7 @@ CPJ64Plus::SHELL_HIT CPJ64Plus::HitTest(int X, int Y, const RECT & Client) const
         {
             FavoriteRect = &m_Tiles[Item].FavoriteIconRect;
             PlayTimeRect = &m_Tiles[Item].PlayTimeIconRect;
+            FileRect = &m_Tiles[Item].FileIconRect;
         }
         if (PlayTimeRect != nullptr && !IsRectEmpty(PlayTimeRect) && PtInRect(PlayTimeRect, POINT{X, Y}))
         {
@@ -4025,15 +4038,24 @@ void CPJ64Plus::UpdateHoverHint(SHELL_HIT Hit, int X, int Y)
     }
     case Hit_File:
     {
-        int Item = RowAt(X, Y);
-        if (Item >= 0 && Item < (int)m_Rows.size())
+        int Item = m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y);
+        const RECT * FileRect = nullptr;
+        int RomIndex = -1;
+        if (Item >= 0 && m_ViewMode == ShellView_Table && Item < (int)m_Rows.size())
         {
-            const CRomList::ROM_INFO * Info = m_RomBrowser.RomInfo(m_Rows[Item].RomIndex);
-            if (Info != nullptr)
-            {
-                Hint = Info->FileName[0] != 0 ? ToWide(Info->FileName) : L"Unknown file name";
-                Anchor = m_Rows[Item].FileIconRect;
-            }
+            FileRect = &m_Rows[Item].FileIconRect;
+            RomIndex = m_Rows[Item].RomIndex;
+        }
+        else if (Item >= 0 && Item < (int)m_Tiles.size())
+        {
+            FileRect = &m_Tiles[Item].FileIconRect;
+            RomIndex = m_Tiles[Item].RomIndex;
+        }
+        const CRomList::ROM_INFO * Info = m_RomBrowser.RomInfo(RomIndex);
+        if (FileRect != nullptr && Info != nullptr)
+        {
+            Hint = Info->FileName[0] != 0 ? ToWide(Info->FileName) : L"Unknown file name";
+            Anchor = *FileRect;
         }
         break;
     }
@@ -4308,8 +4330,21 @@ void CPJ64Plus::OnMouseDown(int X, int Y, bool DoubleClick)
         }
         return;
     }
-    case Hit_PlayTime:
     case Hit_File:
+    {
+        // The file icon is an information target, not a launch target: a click
+        // opens the same ROM information dialog as the context menu entry.
+        int Item = m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y);
+        size_t Count = m_ViewMode == ShellView_Table ? m_Rows.size() : m_Tiles.size();
+        if (Item >= 0 && Item < (int)Count)
+        {
+            SetSearchFocus(false);
+            SelectCursor(Item);
+            ::SendMessage(m_Parent, WM_COMMAND, MAKEWPARAM(ID_POPUPMENU_ROMINFORMATION, 0), 0);
+        }
+        return;
+    }
+    case Hit_PlayTime:
     case Hit_Item:
     {
         int Item = m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y);
@@ -5473,6 +5508,25 @@ LRESULT CALLBACK CPJ64Plus::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
             Shell->OnChar(wParam);
         }
         return 0;
+    case WM_SETCURSOR:
+        if (Shell != nullptr && LOWORD(lParam) == HTCLIENT)
+        {
+            // The file icon opens the ROM information dialog and the favourite
+            // star toggles itself, so show a hand cursor on both click targets.
+            POINT Point = {0, 0};
+            RECT Client;
+            ::GetClientRect(hWnd, &Client);
+            if (::GetCursorPos(&Point) && ::ScreenToClient(hWnd, &Point))
+            {
+                SHELL_HIT Hit = Shell->HitTest(Point.x, Point.y, Client);
+                if (Hit == Hit_File || Hit == Hit_Favorite)
+                {
+                    ::SetCursor(::LoadCursor(nullptr, IDC_HAND));
+                    return TRUE;
+                }
+            }
+        }
+        break;
     case WM_MOUSEMOVE:
         if (Shell != nullptr)
         {

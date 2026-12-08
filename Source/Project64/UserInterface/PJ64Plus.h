@@ -42,6 +42,7 @@ private:
         RECT Rect;
         RECT PlayTimeIconRect;
         RECT StatusIconRect;
+        RECT FileIconRect;
         RECT FavoriteIconRect;
         int RomIndex;
         std::wstring Title;
