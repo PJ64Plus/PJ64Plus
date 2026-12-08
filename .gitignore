@@ -33,6 +33,10 @@ Thumbs.db
 /Config/Covers.*.cache
 /Config/Covers.*.cache.tmp
 /Config/Enhancements-User
+/Config/PlayTime.ini
+/Config/PlayTime.ini.tmp
+/Config/PlayTime.session
+/Config/PlayTime.session.tmp
 /Config/Project64.cache3
 /Config/Project64.cfg
 /Config/Project64.rdn

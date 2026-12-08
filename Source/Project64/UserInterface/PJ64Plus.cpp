@@ -7,6 +7,7 @@
 #include "RomBrowser.h"
 #include "PJ64Plus.h"
 #include "ThemeColors.h"
+#include <Project64-core/N64System/PlayTime.h>
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -68,12 +69,13 @@ const int ShellRegionOrder[RegionCount] = {RegionAll, RegionUSA, RegionEU, Regio
 const int ColumnGame = 0;
 const int ColumnVersion = 1;
 const int ColumnRegion = 2;
-const int ColumnGenre = 3;
-const int ColumnPlayers = 4;
-const int ColumnStatus = 5;
-const int ColumnID = 6;
-const int ColumnFile = 7;
-const int ColumnFavorite = 8;
+const int ColumnPlayTime = 3;
+const int ColumnGenre = 4;
+const int ColumnPlayers = 5;
+const int ColumnStatus = 6;
+const int ColumnID = 7;
+const int ColumnFile = 8;
+const int ColumnFavorite = 9;
 
 // Cover thumbnails are generated once and cached on disk. The source PNGs are
 // never modified; this is only an in-memory/persisted preview at a size large
@@ -1146,6 +1148,21 @@ void DrawRegionIcon(HDC hdc, int X, int Y, int Size, int Region)
     DeleteObject(Gray);
 }
 
+// Play time indicator, drawn to the left of the compatibility status icon.
+void DrawPlayTimeIcon(HDC hdc, const RECT & Rect, int Size)
+{
+    if (Size <= 0)
+    {
+        return;
+    }
+    HICON Icon = LoadShellIcon(IDI_PlayTimeMuted, Size);
+    if (Icon != nullptr)
+    {
+        DrawShellIcon(hdc, Rect.left, Rect.top, Icon, Size);
+        DestroyIcon(Icon);
+    }
+}
+
 // Draw a muted, single-line metadata line.
 void DrawMetaLine(HDC hdc, RECT Rect, const std::wstring & Text)
 {
@@ -1178,6 +1195,16 @@ std::string VersionSortKey(const CRomList::ROM_INFO * Info)
     return stdstr_f("%d:%02d:%02d", Group, Minor, Revision);
 }
 
+uint64_t PlayTimeSeconds(const CRomList::ROM_INFO * Info)
+{
+    if (Info == nullptr || g_PlayTime == nullptr)
+    {
+        return 0;
+    }
+    std::string Ident = CPlayTime::Ident(Info->CRC1, Info->CRC2, Info->Country);
+    return g_PlayTime->GetSeconds(Ident.c_str());
+}
+
 std::string SortKeyForColumn(const CRomList::ROM_INFO * Info, int Column)
 {
     if (Info == nullptr)
@@ -1188,6 +1215,11 @@ std::string SortKeyForColumn(const CRomList::ROM_INFO * Info, int Column)
     {
     case ColumnGame:
         return SortTitle(Info);
+    case ColumnPlayTime:
+    {
+        // Fixed-width keeps numeric order intact.
+        return stdstr_f("%012llu", (unsigned long long)PlayTimeSeconds(Info));
+    }
     case ColumnID:
         return LowerAscii(Info->CartID);
     case ColumnRegion:
@@ -1745,22 +1777,40 @@ RECT CPJ64Plus::ContentRect(const RECT & Client) const
 void CPJ64Plus::ComputeColumnWidths(int Width, int Widths[Column_Count])
 {
     float Scale = ShellScale();
-    const float Weights[Column_Count] = {0.30f, 0.08f, 0.08f, 0.10f, 0.05f, 0.10f, 0.06f, 0.23f, 0.00f};
-    const int Minimums[Column_Count] = {Scaled(100, Scale), Scaled(48, Scale), Scaled(52, Scale), Scaled(56, Scale),
-                                        Scaled(44, Scale), Scaled(56, Scale), Scaled(48, Scale), Scaled(80, Scale),
-                                        Scaled(44, Scale)};
+    // Game is the widest column; the metadata columns stay compact. ID is
+    // fixed because cart IDs are short. File absorbs the leftover space
+    // between ID and Fav, so its icon can sit centred in that gap.
+    const float Weights[Column_Count] = {0.46f, 0.07f, 0.07f, 0.08f, 0.085f, 0.06f, 0.08f, 0.00f, 0.00f, 0.00f};
+    const int Minimums[Column_Count] = {Scaled(120, Scale), Scaled(44, Scale), Scaled(46, Scale), Scaled(58, Scale),
+                                        Scaled(50, Scale), Scaled(40, Scale), Scaled(52, Scale), Scaled(52, Scale),
+                                        Scaled(44, Scale), Scaled(44, Scale)};
 
-    // The favorite column keeps a fixed width; Filename absorbs the rest.
     int FavoriteWidth = ShellMin(Minimums[ColumnFavorite], ShellMax(0, Width));
-    int WeightedWidth = ShellMax(0, Width - FavoriteWidth);
+    int IdWidth = ShellMin(Minimums[ColumnID], ShellMax(0, Width - FavoriteWidth));
+    int WeightedWidth = ShellMax(0, Width - FavoriteWidth - IdWidth);
     int Remaining = WeightedWidth;
-    for (int i = 0; i < Column_File; i++)
+    for (int i = 0; i < Column_Count; i++)
     {
+        if (i == Column_ID || i == Column_File || i == Column_Favorite)
+        {
+            continue;
+        }
         int ColumnWidth = (int)(WeightedWidth * Weights[i] + 0.5f);
         Widths[i] = ShellMax(Minimums[i], ColumnWidth);
         Remaining -= Widths[i];
     }
-    Widths[Column_File] = ShellMax(0, Remaining);
+    // The File column takes whatever is left; on very narrow windows it may
+    // borrow from the game column so the icon still has room.
+    int FileWidth = ShellMax(0, Remaining);
+    if (FileWidth < Minimums[ColumnFile])
+    {
+        int Deficit = Minimums[ColumnFile] - FileWidth;
+        int Shrink = ShellMin(Deficit, ShellMax(0, Widths[Column_Game] - Minimums[Column_Game]));
+        Widths[Column_Game] -= Shrink;
+        FileWidth += Shrink;
+    }
+    Widths[Column_ID] = IdWidth;
+    Widths[Column_File] = FileWidth;
     Widths[ColumnFavorite] = FavoriteWidth;
 }
 
@@ -2281,6 +2331,12 @@ void CPJ64Plus::BuildRows(void)
         StatusLeft += ColumnWidths[c];
     }
     int StatusIconSize = Scaled(16, Scale);
+    int FileLeft = Left;
+    for (int c = 0; c < Column_File; c++)
+    {
+        FileLeft += ColumnWidths[c];
+    }
+    int FileIconSize = Scaled(16, Scale);
     int FavoriteLeft = Left;
     for (int c = 0; c < Column_Favorite; c++)
     {
@@ -2306,6 +2362,10 @@ void CPJ64Plus::BuildRows(void)
         Row.StatusIconRect.right = Row.StatusIconRect.left + StatusIconSize;
         Row.StatusIconRect.top = Row.Rect.top + (RowHeight - StatusIconSize) / 2;
         Row.StatusIconRect.bottom = Row.StatusIconRect.top + StatusIconSize;
+        Row.FileIconRect.left = FileLeft + ShellMax(0, (ColumnWidths[Column_File] - FileIconSize) / 2);
+        Row.FileIconRect.right = Row.FileIconRect.left + FileIconSize;
+        Row.FileIconRect.top = Row.Rect.top + (RowHeight - FileIconSize) / 2;
+        Row.FileIconRect.bottom = Row.FileIconRect.top + FileIconSize;
         Row.FavoriteIconRect.left = FavoriteLeft + ShellMax(0, (ColumnWidths[Column_Favorite] - FavoriteSize) / 2);
         Row.FavoriteIconRect.right = Row.FavoriteIconRect.left + FavoriteSize;
         Row.FavoriteIconRect.top = Row.Rect.top + (RowHeight - FavoriteSize) / 2;
@@ -2324,6 +2384,8 @@ void CPJ64Plus::BuildRows(void)
         Row.Genre = !Genre.empty() ? ToWide(Genre.c_str()) : std::wstring(L"-");
         Row.Players = Info->Players > 0 ? stdstr_f("%d", Info->Players).ToUTF16() : ToWide("\xE2\x80\x94");
         Row.FileName = Info->FileName[0] != 0 ? ToWide(Info->FileName) : ToWide("\xE2\x80\x94");
+        std::string PlayTime = CPlayTime::Format(PlayTimeSeconds(Info));
+        Row.PlayTime = PlayTime.empty() ? ToWide("\xE2\x80\x94") : ToWide(PlayTime.c_str());
         m_Rows.push_back(Row);
     }
 
@@ -2401,6 +2463,10 @@ void CPJ64Plus::BuildTiles(void)
         Tile.StatusIconRect.left = Tile.StatusIconRect.right - StatusIconSize;
         Tile.StatusIconRect.top = SubTop + (SubBottom - SubTop - StatusIconSize) / 2;
         Tile.StatusIconRect.bottom = Tile.StatusIconRect.top + StatusIconSize;
+        Tile.PlayTimeIconRect.right = Tile.StatusIconRect.left - Scaled(6, Scale);
+        Tile.PlayTimeIconRect.left = Tile.PlayTimeIconRect.right - StatusIconSize;
+        Tile.PlayTimeIconRect.top = Tile.StatusIconRect.top;
+        Tile.PlayTimeIconRect.bottom = Tile.StatusIconRect.bottom;
         int FavoriteSize = Scaled(24, Scale);
         int TitleLineHeight = m_TitleLineHeight > 0 ? m_TitleLineHeight : Scaled(18, Scale);
         Tile.FavoriteIconRect.right = Tile.Rect.right - Scaled(10, Scale);
@@ -2706,7 +2772,7 @@ void CPJ64Plus::DrawTable(HDC hdc, const RECT & rc)
     ComputeColumnWidths(Content.right - Content.left, ColumnWidths);
 
     const wchar_t * Headers[Column_Count] = {
-        L"Game", L"Version", L"Region", L"Genre", L"Players", L"Status", L"ID", L"Filename", L"Fav"};
+        L"Game", L"Version", L"Region", L"Play Time", L"Genre", L"Players", L"Status", L"ID", L"File", L"Fav"};
     RECT Header = Content;
     Header.top = TopBarHeight();
     Header.bottom = Header.top + TableHeaderHeight();
@@ -2730,7 +2796,7 @@ void CPJ64Plus::DrawTable(HDC hdc, const RECT & rc)
             Text.right = (LONG)ShellMax((int)Text.left, ShellMin((int)Text.right, ArrowX - Scaled(6, Scale)));
         }
         DrawTextW(hdc, Headers[i], (int)wcslen(Headers[i]), &Text,
-                  DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+                  (i == Column_File ? DT_CENTER : DT_LEFT) | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
 
         if (i == m_SortColumn)
         {
@@ -2814,7 +2880,7 @@ void CPJ64Plus::DrawTable(HDC hdc, const RECT & rc)
         }
 
         const std::wstring Values[Column_Count] = {
-            Row.Title, Row.Version, Row.RegionCode, Row.Genre, Row.Players, Row.Status, Row.CartID, Row.FileName, L""};
+            Row.Title, Row.Version, Row.RegionCode, Row.PlayTime, Row.Genre, Row.Players, Row.Status, Row.CartID, Row.FileName, L""};
         RECT RowCell = Row.Rect;
         for (int c = 0; c < Column_Count; c++)
         {
@@ -2843,6 +2909,16 @@ void CPJ64Plus::DrawTable(HDC hdc, const RECT & rc)
                     }
                 }
             }
+            if (c == Column_File)
+            {
+                int IconSize = Row.FileIconRect.right - Row.FileIconRect.left;
+                HICON FileIcon = LoadShellIcon(IDI_FileMuted, IconSize);
+                if (FileIcon != nullptr)
+                {
+                    DrawShellIcon(hdc, Row.FileIconRect.left, Row.FileIconRect.top, FileIcon, IconSize);
+                    DestroyIcon(FileIcon);
+                }
+            }
             if (c == Column_Favorite)
             {
                 bool FavHovered = m_HoverHit == Hit_Favorite && m_HoverTile == (int)i;
@@ -2865,7 +2941,7 @@ void CPJ64Plus::DrawTable(HDC hdc, const RECT & rc)
                 TextColor = ShellColor_Accent();
             }
             SetTextColor(hdc, TextColor);
-            if (c != Column_Region && c != Column_Status && c != Column_Favorite)
+            if (c != Column_Region && c != Column_Status && c != Column_File && c != Column_Favorite)
             {
                 DrawTextW(hdc, Values[c].c_str(), (int)Values[c].length(), &TextCell,
                           DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
@@ -2982,9 +3058,11 @@ void CPJ64Plus::DrawTiles(HDC hdc, const RECT & rc)
         RECT MetaRect = SubRect;
         if (IconSize > 0)
         {
-            MetaRect.right = ShellMax(MetaRect.left, Tile.StatusIconRect.left - Scaled(6, Scale));
+            MetaRect.right = ShellMax(MetaRect.left, Tile.PlayTimeIconRect.left - Scaled(6, Scale));
         }
         DrawMetaLine(hdc, MetaRect, Subtitle);
+
+        DrawPlayTimeIcon(hdc, Tile.PlayTimeIconRect, IconSize);
 
         UINT StatusIcon = Info == nullptr ? 0 : CompatibilityIcon(Info->Status);
         if (StatusIcon != 0 && IconSize > 0)
@@ -3306,13 +3384,25 @@ CPJ64Plus::SHELL_HIT CPJ64Plus::HitTest(int X, int Y, const RECT & Client) const
     if (Item >= 0)
     {
         const RECT * FavoriteRect = nullptr;
+        const RECT * PlayTimeRect = nullptr;
+        const RECT * FileRect = nullptr;
         if (m_ViewMode == ShellView_Table && Item < (int)m_Rows.size())
         {
             FavoriteRect = &m_Rows[Item].FavoriteIconRect;
+            FileRect = &m_Rows[Item].FileIconRect;
         }
         else if (Item < (int)m_Tiles.size())
         {
             FavoriteRect = &m_Tiles[Item].FavoriteIconRect;
+            PlayTimeRect = &m_Tiles[Item].PlayTimeIconRect;
+        }
+        if (PlayTimeRect != nullptr && !IsRectEmpty(PlayTimeRect) && PtInRect(PlayTimeRect, POINT{X, Y}))
+        {
+            return Hit_PlayTime;
+        }
+        if (FileRect != nullptr && !IsRectEmpty(FileRect) && PtInRect(FileRect, POINT{X, Y}))
+        {
+            return Hit_File;
         }
         if (FavoriteRect != nullptr && !IsRectEmpty(FavoriteRect) && PtInRect(FavoriteRect, POINT{X, Y}))
         {
@@ -3912,6 +4002,41 @@ void CPJ64Plus::UpdateHoverHint(SHELL_HIT Hit, int X, int Y)
         }
         break;
     }
+    case Hit_PlayTime:
+    {
+        // The play time clock only exists in the grid views.
+        int Item = TileAt(X, Y);
+        const RECT * PlayTimeRect = nullptr;
+        int RomIndex = -1;
+        if (Item >= 0 && Item < (int)m_Tiles.size())
+        {
+            PlayTimeRect = &m_Tiles[Item].PlayTimeIconRect;
+            RomIndex = m_Tiles[Item].RomIndex;
+        }
+        const CRomList::ROM_INFO * Info = m_RomBrowser.RomInfo(RomIndex);
+        if (PlayTimeRect != nullptr && Info != nullptr)
+        {
+            std::string PlayTime = CPlayTime::FormatWithSeconds(PlayTimeSeconds(Info));
+            Hint = PlayTime.empty() ? L"No play time recorded yet"
+                                    : L"Total play time: " + ToWide(PlayTime.c_str());
+            Anchor = *PlayTimeRect;
+        }
+        break;
+    }
+    case Hit_File:
+    {
+        int Item = RowAt(X, Y);
+        if (Item >= 0 && Item < (int)m_Rows.size())
+        {
+            const CRomList::ROM_INFO * Info = m_RomBrowser.RomInfo(m_Rows[Item].RomIndex);
+            if (Info != nullptr)
+            {
+                Hint = Info->FileName[0] != 0 ? ToWide(Info->FileName) : L"Unknown file name";
+                Anchor = m_Rows[Item].FileIconRect;
+            }
+        }
+        break;
+    }
     case Hit_Item:
     {
         int Item = m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y);
@@ -4048,7 +4173,7 @@ void CPJ64Plus::OnMouseMove(int X, int Y)
     UpdateTopBarRects(Client);
     UpdateHeaderRects(Client);
     SHELL_HIT Hit = HitTest(X, Y, Client);
-    int Item = (Hit == Hit_Item || Hit == Hit_Favorite) ? (m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y)) : -1;
+    int Item = (Hit == Hit_Item || Hit == Hit_Favorite || Hit == Hit_PlayTime || Hit == Hit_File) ? (m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y)) : -1;
     int Section = Hit == Hit_Section ? SectionAt(X, Y) : -1;
     int Region = Hit == Hit_Region ? RegionAt(X, Y) : -1;
     int CoverStyle = Hit == Hit_CoverStyle ? CoverStyleAt(X, Y) : -1;
@@ -4183,6 +4308,8 @@ void CPJ64Plus::OnMouseDown(int X, int Y, bool DoubleClick)
         }
         return;
     }
+    case Hit_PlayTime:
+    case Hit_File:
     case Hit_Item:
     {
         int Item = m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y);
@@ -4210,7 +4337,8 @@ void CPJ64Plus::OnRightClick(int X, int Y)
 {
     RECT Client = {0, 0, m_ClientWidth, m_ClientHeight};
     int Item = -1;
-    if (HitTest(X, Y, Client) == Hit_Item)
+    SHELL_HIT Hit = HitTest(X, Y, Client);
+    if (Hit == Hit_Item || Hit == Hit_PlayTime || Hit == Hit_File)
     {
         Item = m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y);
         if (Item >= 0)

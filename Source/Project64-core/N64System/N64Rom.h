@@ -22,6 +22,7 @@ public:
     uint32_t GetRomSize() const { return m_RomFileSize; }
     const std::string & GetRomMD5() const { return m_MD5; }
     const std::string & GetRomName() const { return m_RomName; }
+    const std::string & GetCrcIdent() const { return m_CrcIdent; }
     const std::string & GetFileName() const { return m_FileName; }
     Country GetCountry() const { return m_Country; }
     bool IsPal();
@@ -54,5 +55,5 @@ private:
     Country m_Country;
     CICChip m_CicChip;
     LanguageStringID m_ErrorMsg;
-    std::string m_RomName, m_FileName, m_MD5, m_RomIdent;
+    std::string m_RomName, m_FileName, m_MD5, m_RomIdent, m_CrcIdent;
 };

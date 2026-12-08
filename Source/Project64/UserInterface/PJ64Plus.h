@@ -40,6 +40,7 @@ private:
     struct SHELL_TILE
     {
         RECT Rect;
+        RECT PlayTimeIconRect;
         RECT StatusIconRect;
         RECT FavoriteIconRect;
         int RomIndex;
@@ -51,6 +52,7 @@ private:
     {
         RECT Rect;
         RECT StatusIconRect;
+        RECT FileIconRect;
         RECT FavoriteIconRect;
         int RomIndex;
         std::wstring Title;
@@ -62,6 +64,7 @@ private:
         std::wstring Genre;
         std::wstring Players;
         std::wstring FileName;
+        std::wstring PlayTime;
     };
 
     enum
@@ -115,6 +118,7 @@ private:
         Column_Game = 0,
         Column_Version,
         Column_Region,
+        Column_PlayTime,
         Column_Genre,
         Column_Players,
         Column_Status,
@@ -140,6 +144,8 @@ private:
         Hit_ScrollBelow,
         Hit_Section,
         Hit_Favorite,
+        Hit_PlayTime,
+        Hit_File,
         Hit_Item
     };
 

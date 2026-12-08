@@ -9,6 +9,7 @@
 #include <Project64-core/Plugins/Plugin.h>
 #include <Project64-core/N64System/N64Rom.h>
 #include <Project64-core/N64System/N64Disk.h>
+#include <Project64-core/N64System/PlayTime.h>
 #include <Project64-core/N64System/Enhancement/Enhancements.h>
 #include "Settings/SettingType/SettingsType-Application.h"
 
@@ -256,6 +257,8 @@ bool AppInit(CNotification * Notify, const char * BaseDirectory, int argc, char 
 
         SetupTrace();
         FixDirectories();
+        g_PlayTime = new CPlayTime();
+        g_PlayTime->Initialize();
         CMipsMemoryVM::ReserveMemory();
 #ifdef _WIN32
         IncreaseThreadPriority();
@@ -292,6 +295,7 @@ void AppCleanup(void)
     CleanupTrace();
 
     if (g_Enhancements) { delete g_Enhancements; g_Enhancements = nullptr; }
+    if (g_PlayTime) { g_PlayTime->CleanUp(); delete g_PlayTime; g_PlayTime = nullptr; }
     if (g_Rom) { delete g_Rom; g_Rom = nullptr; }
     if (g_DDRom) { delete g_DDRom; g_DDRom = nullptr; }
     if (g_Disk) { delete g_Disk; g_Disk = nullptr; }

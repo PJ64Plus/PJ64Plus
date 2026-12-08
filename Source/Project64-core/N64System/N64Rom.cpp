@@ -647,6 +647,7 @@ bool CN64Rom::LoadN64Image(const char * FileLoc, bool LoadBootCodeOnly)
     }
 
     m_RomIdent = stdstr_f("%08X-%08X-C:%X", CRC1, CRC2, m_ROMImage[0x3D]);
+    m_CrcIdent = m_RomIdent;
     {
         CIniFileBase::SectionList GameIdentifiers;
         CIniFile RomDatabase(g_Settings->LoadStringVal(SupportFile_RomDatabase).c_str());
@@ -839,6 +840,7 @@ bool CN64Rom::LoadN64ImageIPL(const char * FileLoc, bool LoadBootCodeOnly)
     }
 
     m_RomIdent = stdstr_f("%08X-%08X-C:%X", CRC1, CRC2, m_ROMImage[0x3D]);
+    m_CrcIdent = m_RomIdent;
     WriteTrace(TraceN64System, TraceDebug, "Ident: %s", m_RomIdent.c_str());
 
     if (!IsLoadedRomDDIPL())

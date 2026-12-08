@@ -205,6 +205,10 @@ IDI_StarMuted           ICON                    "Icons\\star-muted.ico"
 
 IDI_StarAccent          ICON                    "Icons\\star-accent.ico"
 
+IDI_PlayTimeMuted       ICON                    "Icons\\playtime-muted.ico"
+
+IDI_FileMuted           ICON                    "Icons\\file-muted.ico"
+
 IDR_PJ64PLUS_LOGO        RCDATA                  "Icons\\pj64plus_header.png"
 
 IDR_FONT_PLAY_REGULAR   RCDATA                  "Fonts\\Play-Regular.ttf"

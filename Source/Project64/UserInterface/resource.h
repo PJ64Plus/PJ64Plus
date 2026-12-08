@@ -45,6 +45,8 @@
 #define IDI_StarAccent                  40241
 #define IDI_CheatsExpand                40242
 #define IDI_CheatsCollapse              40243
+#define IDI_PlayTimeMuted               40244
+#define IDI_FileMuted                   40245
 #define IDI_MenuFolderOpen              40250
 #define IDI_MenuPackage                 40251
 #define IDI_MenuInfo                    40252
