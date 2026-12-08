@@ -2,96 +2,203 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>Project64 JS API</title>
-<link rel="shortcut icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABGdBTUEAAK/INwWK6QAAAAlwSFlzAAAOwwAADsMBx2+oZAAAABl0RVh0U29mdHdhcmUAcGFpbnQubmV0IDQuMC4xOdTWsmQAAAOgSURBVDhPZZJ9UNMFGMd/f9Vf3PB4uS3EyxDmTZTXWFIdZEsxmOImTS4Zc3O8jMHaCxsOAhFhgwYTOF7magwGswXuUJcOhgiCuBgQYJyBpFB3HL3cmZ11peA35FZd9bl7/vne9/Pc88dD/MUT/Bpz68ux+UuOKy0Gg5bkjf/Fvfvzwv5h102tVrvVGxHE1YX6F5e/Wy5vGaj/QzmdhKyeA2i0tiw5Hc4kb+VvxtxuQd5AEpov63/qtnanb4Yz38xMyRw8NDxKx0WINufM3UNQtkkwMDRkKqoq8tssbjA8MiIoX2Ch/mEqVBez0GRs0ROWcQM6NyQ7ZPjwi6MwfM9HNyQw/y7cuIaJVptxxel0sp8vGBkbE5y+y4H5mQCa5cOQnVZ4iK4JIzrWc9C1LobIlopLN3tROZkBy1oeOp6IUDLLQlGbHH0ul+3G8I2Sstnj+ORxFjSLaSgolnoIs7sZ1T8no+5RKjItb8Pe02s0tpusZdey8dEPLNT9eBSalVQcaXoL10cGn8lvs6Ff5UA98y5EqnwPcX60Afn3wyF7EIFUQzSufd6nWfp2qVZ/uxJZd6LwwXw0sid3Q1ibsd7aer6PP3gA0jk6eEMRyFbkeojGwVqwxsk45qEgUReGr+7MrZ4b1ILhCkHarWAkOyngVh5bV8gUuaOjozmH7PFgD4WA0bMVQlmOh6jrq0a8g4SEq76IObMdVy47ZnlVJx5HmkiI6fQBX5P5VCKR8KenJ5mW6x8/pLfvBN0WCFqrL07kn/QQOocWsdYgxF14CRHFYbB9ajsr4Ar2KKoK50TVeU8L5YUZU9MTp+qd1Wu79DuwrZGEl5tIoKi2oEApdRO6Xg0SO+hItMQhWhkFV79rUafTxVOpVB8Oh7P/3oMFc6ldgVd1UaDqQxFWF4IwKRWnyksWExISwgntZ2fxWkMc9jbREVkQDavdipJm9Zrtgq1h6uvxidw2LhKr38QbdfHYW0PHPvk7UKmL+slkcsDmd1V0liJEuR2h6lcQyqOivceMCDkNaRVH8F4tE3sU4YhQ7wZNthMpksMQi8V6Go32wqb8HNU5JUjpPvDjbUEQKximLhMC2H4IzPBH4Pv+IHMD4Z/mj+OyzN/4mXyhV/sHvlAoOShM+YWUTEIQMxg12pohcbFklZJCgW/KxuKDAcgpFK2wmKzXvcr/Ye5n7hDknxyOZMdCo9FoGQzGttKKMncCdx8kKqkndldssLf6HwjiT/PF9/HEYv4PAAAAAElFTkSuQmCC"/>
-<link href='https://fonts.googleapis.com/css?family=Open+Sans:400,400italic,700,700italic' rel='stylesheet' type='text/css'>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PJ64+ JS API</title>
+<link rel="shortcut icon" href="data:image/png;base64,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"/>
+<link href="https://fonts.googleapis.com/css2?family=Play:wght@400;700&amp;display=swap" rel="stylesheet" type="text/css">
 <style>
+:root {
+	color-scheme: dark;
+	--background: #0B0F13;
+	--surface: #151D23;
+	--menu-surface: #10161B;
+	--border: #2D3438;
+	--accent: #35BDA9;
+	--selection: #202B34;
+	--text: #DCE4E6;
+	--muted: #8C999E;
+	--tick: #4A565C;
+}
+* {
+	box-sizing: border-box;
+}
+html {
+	background-color: var(--background);
+}
 body {
-	font-family: "Open Sans", segoe ui, tahoma, sans;
+	margin: 0 auto;
+	padding: 26px 24px 48px;
+	max-width: 920px;
+	font-family: "Play", "Segoe UI", tahoma, sans-serif;
 	font-size: 14px;
-	background-color: #EEE;
+	line-height: 1.55;
+	background-color: var(--background);
+	color: var(--text);
+}
+::selection {
+	background-color: var(--accent);
+	color: var(--background);
 }
 a {
-	color: #494;
+	color: var(--accent);
 	text-decoration: none;
 	font-weight: bold;
+}
+a:hover {
+	color: #6EE0CF;
+	text-decoration: underline;
+}
+a:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+	border-radius: 2px;
+}
+.pagetitle {
+	margin: 0 0 20px 10px;
+	padding-left: 12px;
+	border-left: 4px solid var(--accent);
+	font-size: 26px;
+	font-weight: bold;
+	letter-spacing: 0.2px;
 }
 div.inline-content {
 	display: inline-block;
 	vertical-align: top;
 }
 div.panel {
-	background-color: #FFF;
-	padding: 10px;
-	border-top: 4px solid #FFAAAA;
-	margin-bottom: 10px;
-	box-shadow: -5px 5px 5px #DDD;
+	background-color: var(--surface);
+	padding: 12px 16px;
+	border: 1px solid var(--border);
+	border-top: 2px solid var(--accent);
+	border-radius: 6px;
+	margin-bottom: 14px;
+	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 div.classname {
+	margin: 2px 0 6px;
+	color: var(--accent);
 	font-weight: bold;
-	font-size: 18px;
-}
-div.propertyname {
-	font-weight: bold;
+	font-size: 20px;
+	letter-spacing: 0.3px;
 }
 div.property {
-	padding: 10px;
+	padding: 10px 0;
+}
+div.property + div.property {
+	border-top: 1px solid var(--selection);
+}
+div.propertyname {
+	color: var(--text);
+	font-weight: bold;
+	font-size: 15px;
 }
 div.propertydesc {
-	padding: 10px;
+	padding: 4px 0 0;
+	color: #C3CED1;
 }
-pre.example {
-	background-color: #EFE;
-	border: 1px solid #BCB;
-	padding: 5px;
+pre {
+	margin: 10px 0 4px;
+	padding: 10px 12px;
+	background-color: var(--menu-surface);
+	border: 1px solid var(--border);
+	border-left: 2px solid rgba(53, 189, 169, 0.35);
+	border-radius: 4px;
 	font-family: consolas, courier new, monospace;
-	white-space: pre;
-	margin: 10px;
 	font-size: 12px;
-	color: #020;
+	line-height: 1.45;
+	color: #C7D2D5;
+	white-space: pre;
+	overflow-x: auto;
+	scrollbar-width: thin;
+	scrollbar-color: var(--tick) var(--menu-surface);
 }
 pre.example::before {
 	content: "Example";
 	float: right;
-	opacity: 0.5;
-	font-size: 11px;
-	font-family: "Open Sans", segoe ui, tahoma, sans;
+	color: var(--muted);
+	font-family: "Play", "Segoe UI", tahoma, sans-serif;
+	font-size: 10px;
+	font-weight: bold;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	opacity: 0.8;
 }
 span.snip {
-	background-color: #EFE;
-	border: 1px solid #BCB;
-	padding: 0px 2px;
-	font-size: 13px;
-	color: #020;
+	background-color: var(--menu-surface);
+	border: 1px solid var(--border);
+	border-radius: 4px;
+	padding: 1px 5px;
+	font-size: 12.5px;
+	color: var(--accent);
 	font-family: consolas, courier new, monospace;
-	border-radius: 3px;
+	white-space: nowrap;
 }
-span.tag {
-	float: right;
-	margin-left: 2px;
-	border: 2px solid #885;
-	border-radius: 5px;
-	background-color: #FFE;
-	color: #885;
-	font-weight: bold;
-	padding: 0px 2px;
-	font-size: 11px;
-}
+span.tag,
 span.tag2 {
 	float: right;
-	margin-left: 2px;
-	border: 2px solid #588;
-	border-radius: 5px;
-	background-color: #EFF;
-	color: #588;
+	margin-left: 4px;
+	border-radius: 999px;
+	padding: 1px 7px;
+	font-size: 10px;
 	font-weight: bold;
-	padding: 0px 2px;
-	font-size: 11px;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	border: 1px solid;
+}
+span.tag {
+	border-color: rgba(53, 189, 169, 0.5);
+	background-color: rgba(53, 189, 169, 0.12);
+	color: var(--accent);
+}
+span.tag2 {
+	border-color: var(--border);
+	background-color: var(--selection);
+	color: var(--muted);
+}
+#sidebar br {
+	display: none;
+}
+#sidebar a {
+	display: block;
+	padding: 2px 6px;
+	margin: 1px -6px;
+	border-radius: 4px;
+}
+#sidebar a:hover {
+	background-color: var(--selection);
+	text-decoration: none;
+}
+table {
+	width: 100%;
+	margin: 8px 0;
+	border-collapse: collapse;
+}
+td {
+	padding: 5px 8px;
+	border-bottom: 1px solid var(--selection);
+	vertical-align: top;
+}
+tr:last-child td {
+	border-bottom: 0;
+}
+::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+::-webkit-scrollbar-track {
+	background-color: var(--menu-surface);
+}
+::-webkit-scrollbar-thumb {
+	background-color: var(--tick);
+	border-radius: 5px;
+}
+::-webkit-scrollbar-thumb:hover {
+	background-color: var(--border);
 }
 </style>
 </head>
 <body>
-<div style="margin: 10px; font-size: 24px;">Project64 JavaScript API</div>
+<div class="pagetitle">PJ64+ JavaScript API</div>
 <div  class="inline-content" style="width: 150px; min-width: 150px; margin-left: 10px;">
 	<div class="panel" id="sidebar" style="width: 120px; position: absolute;">
 		<a href="#mem">mem</a><br>
@@ -421,7 +528,7 @@ GPR_ANY      -- Any register
 		<span class="tag2">emulation thread</span>
 		<div class="propertyname">events.ondraw(callback)</div>
 		<div class="propertydesc">
-			Adds a callback which will be invoked immediately after Project64 requests a screen update from the graphics plugin.
+			Adds a callback which will be invoked immediately after PJ64+ requests a screen update from the graphics plugin.
 			Returns a callback ID.
 			<pre class="example">
 events.ondraw(function()
