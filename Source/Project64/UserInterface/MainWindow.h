@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string>
 #include <vector>
 
 #include "../Settings/GuiSettings.h"
@@ -15,6 +16,11 @@ class CBaseMenu;           // Menu for the GUI
 class CN64System;
 class CriticalSection;
 class CPJ64Plus;
+
+// Returns the recent ROM list with entries whose file no longer exists removed.
+// The stored list is rewritten when stale entries are found, so File > Recent Rom
+// and the shell always show the same ROMs.
+std::vector<std::string> RecentRomFiles(void);
 
 enum
 {

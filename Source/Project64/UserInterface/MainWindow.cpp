@@ -812,6 +812,45 @@ bool CMainGui::RegisterWinClass(void)
     return true;
 }
 
+std::vector<std::string> RecentRomFiles(void)
+{
+    std::vector<std::string> Files;
+    size_t StoredCount = 0;
+
+    size_t MaxFiles = UISettingsLoadDword(File_RecentGameFileCount);
+    for (size_t i = 0; i < MaxFiles; i++)
+    {
+        stdstr RecentFile = UISettingsLoadStringIndex(File_RecentGameFileIndex, (int32_t)i);
+        if (RecentFile.empty())
+        {
+            break;
+        }
+        StoredCount++;
+        if (CPath(RecentFile.c_str()).Exists())
+        {
+            Files.push_back(RecentFile);
+        }
+    }
+
+    // Deleted or moved ROMs used to linger in File > Recent Rom because only the
+    // shell matched entries against the ROM list. Rewrite the stored list so both
+    // views see the same entries and the menu numbering stays contiguous.
+    if (Files.size() != StoredCount)
+    {
+        size_t Index = 0;
+        for (; Index < Files.size(); Index++)
+        {
+            UISettingsSaveStringIndex(File_RecentGameFileIndex, (int32_t)Index, Files[Index]);
+        }
+        for (; Index < StoredCount; Index++)
+        {
+            UISettingsDeleteSettingIndex(File_RecentGameFileIndex, (int32_t)Index);
+        }
+    }
+
+    return Files;
+}
+
 void CMainGui::AddRecentRom(const char * ImagePath)
 {
     if (HIWORD(ImagePath) == NULL)
@@ -823,14 +862,10 @@ void CMainGui::AddRecentRom(const char * ImagePath)
     size_t MaxRememberedFiles = UISettingsLoadDword(File_RecentGameFileCount);
     strlist RecentGames;
     size_t i;
-    for (i = 0; i < MaxRememberedFiles; i++)
+    std::vector<std::string> ExistingFiles = RecentRomFiles();
+    for (i = 0; i < ExistingFiles.size(); i++)
     {
-        stdstr RecentGame = UISettingsLoadStringIndex(File_RecentGameFileIndex, (int32_t)((UINT_PTR)i));
-        if (RecentGame.empty())
-        {
-            break;
-        }
-        RecentGames.push_back(RecentGame);
+        RecentGames.push_back(ExistingFiles[i]);
     }
 
     // See if the directory is already in the list, if so then move it to the top of the list

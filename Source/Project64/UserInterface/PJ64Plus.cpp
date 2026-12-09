@@ -2199,19 +2199,12 @@ void CPJ64Plus::BuildVisibleRoms(void)
     std::vector<std::string> RecentFiles;
     if (m_Section == Section_Recent)
     {
-        size_t Count = UISettingsLoadDword(File_RecentGameFileCount);
-        for (size_t i = 0; i < Count; i++)
-        {
-            stdstr Recent = UISettingsLoadStringIndex(File_RecentGameFileIndex, (int32_t)i);
-            if (!Recent.empty())
-            {
-                RecentFiles.push_back(Recent);
-            }
-        }
+        RecentFiles = RecentRomFiles();
     }
 
     m_VisibleRoms.clear();
     size_t RomCount = m_RomBrowser.RomInfoCount();
+    std::vector<int> RecentRank(RomCount, -1);
     for (size_t i = 0; i < RomCount; i++)
     {
         const CRomList::ROM_INFO * Info = m_RomBrowser.RomInfo(i);
@@ -2222,19 +2215,20 @@ void CPJ64Plus::BuildVisibleRoms(void)
 
         if (m_Section == Section_Recent)
         {
-            bool Found = false;
+            int Rank = -1;
             for (size_t r = 0; r < RecentFiles.size(); r++)
             {
                 if (_stricmp(RecentFiles[r].c_str(), Info->szFullFileName) == 0)
                 {
-                    Found = true;
+                    Rank = (int)r;
                     break;
                 }
             }
-            if (!Found)
+            if (Rank < 0)
             {
                 continue;
             }
+            RecentRank[i] = Rank;
         }
         else if (m_Section == Section_Favorites && !IsFavorite(Info))
         {
@@ -2244,9 +2238,21 @@ void CPJ64Plus::BuildVisibleRoms(void)
     }
 
     // Filter first, then sort: both views consume m_VisibleRoms in this order.
-    std::stable_sort(m_VisibleRoms.begin(), m_VisibleRoms.end(), [this](int Left, int Right) {
+    std::stable_sort(m_VisibleRoms.begin(), m_VisibleRoms.end(), [this, &RecentRank](int Left, int Right) {
         const CRomList::ROM_INFO * LeftInfo = m_RomBrowser.RomInfo(Left);
         const CRomList::ROM_INFO * RightInfo = m_RomBrowser.RomInfo(Right);
+        if (m_Section == Section_Recent)
+        {
+            // Recent is ordered by last played, newest first; the table's
+            // column sort must not reorder it by name.
+            int LeftRank = Left >= 0 && Left < (int)RecentRank.size() ? RecentRank[Left] : -1;
+            int RightRank = Right >= 0 && Right < (int)RecentRank.size() ? RecentRank[Right] : -1;
+            if (LeftRank != RightRank)
+            {
+                return LeftRank < RightRank;
+            }
+            return SortTitle(LeftInfo) < SortTitle(RightInfo);
+        }
         if (m_SortColumn == Column_Favorite)
         {
             bool LeftFavorite = IsFavorite(LeftInfo);

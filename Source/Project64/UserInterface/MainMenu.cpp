@@ -787,16 +787,12 @@ void CMainMenu::FillOutMenu(HMENU hMenu)
 
     // Go through the settings to create a list of recent ROMS
     MenuItemList RecentRomMenu;
-    DWORD count, RomsToRemember = UISettingsLoadDword(File_RecentGameFileCount);
+    std::vector<std::string> RecentRoms = RecentRomFiles();
+    DWORD count;
 
-    for (count = 0; count < RomsToRemember; count++)
+    for (count = 0; count < (DWORD)RecentRoms.size(); count++)
     {
-        stdstr LastRom = UISettingsLoadStringIndex(File_RecentGameFileIndex, count);
-        if (LastRom.empty())
-        {
-            break;
-        }
-        stdstr_f MenuString("&%d %s", (count + 1) % 10, LastRom.c_str());
+        stdstr_f MenuString("&%d %s", (int)(count + 1), RecentRoms[count].c_str());
 
         RecentRomMenu.push_back(MENU_ITEM(ID_RECENT_ROM_START + count, EMPTY_STRING, EMPTY_STDSTR, nullptr, MenuString.ToUTF16(CP_ACP).c_str()));
     }
@@ -813,7 +809,7 @@ void CMainMenu::FillOutMenu(HMENU hMenu)
             break;
         }
 
-        stdstr_f MenuString("&%d %s", (count + 1) % 10, LastDir.c_str());
+        stdstr_f MenuString("&%d %s", (int)(count + 1), LastDir.c_str());
 
         RecentDirMenu.push_back(MENU_ITEM(ID_RECENT_DIR_START + count, EMPTY_STRING, EMPTY_STDSTR, nullptr, MenuString.ToUTF16(CP_ACP).c_str()));
     }
