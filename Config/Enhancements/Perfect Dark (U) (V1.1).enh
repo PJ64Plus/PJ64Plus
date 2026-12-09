@@ -1,0 +1,8 @@
+// Make sure Counter Factor is set to 1 in Edit Game Settings for 60 FPS
+[41F2B98F-B458B466-C:45]
+Name=Perfect Dark (U) (V1.1)
+
+$Over Clock
+OnByDefault=1
+OverClock=8
+Note=Set Counter Factor to 1 in Edit Game Settings for 60 FPS
