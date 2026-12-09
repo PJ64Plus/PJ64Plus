@@ -271,7 +271,7 @@ if errorlevel 1 exit /B 1
 
 rem Seed data only. User files such as Project64.cfg, caches, notes and
 rem Project64.rdb.user are deliberately not copied.
-for %%F in (Audio.rdb Video.rdb Project64.rdb Project64.rdx Project64.rdn) do (
+for %%F in (Audio.rdb Video.rdb Project64.rdb Project64.rdx) do (
     if exist "%ROOT%\Config\%%F" (
         call :CopyRequired "%ROOT%\Config\%%F" "%OUT%\Config\"
         if errorlevel 1 exit /B 1

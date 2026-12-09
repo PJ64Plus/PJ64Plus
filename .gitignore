@@ -18,6 +18,18 @@
 # assembled linker objects (GCC)
 *.o
 
+# MSBuild/compiler leftovers that can appear outside build\ and bin\
+*.obj
+*.pch
+*.pdb
+*.ilk
+*.idb
+*.exp
+*.tlog
+*.iobj
+*.ipdb
+*.lastbuildstate
+
 Thumbs.db
 /.vs
 /Bin/Debug
@@ -98,6 +110,10 @@ Thumbs.db
 /Plugin64/RSP/RSP-HLE_d.dll
 /Plugin64/RSP/RSP-HLE.dll
 /Save
+# runtime folders created by the emulator when it runs from the repo root
+/Logs
+/Screenshots
+/Textures
 /Source/nragev20/Version.h
 /Source/Project64-audio/Version.h
 /Source/Project64-core/Version.h
