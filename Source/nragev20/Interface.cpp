@@ -3672,12 +3672,12 @@ DWORD ScanGamePad ( LPDEVICE lpDevice, LPDWORD lpdwCounter, LPBUTTON pButton, in
                         { FIELD_OFFSET( DIJOYSTATE, lRx ) / sizeof(long)    , DT_JOYAXE },
                         { FIELD_OFFSET( DIJOYSTATE, lRy ) / sizeof(long)    , DT_JOYAXE },
                         { FIELD_OFFSET( DIJOYSTATE, lRz ) / sizeof(long)    , DT_JOYAXE },
-                        { FIELD_OFFSET( DIJOYSTATE, rglSlider[0] ) / sizeof(long)   , DT_JOYSLIDER },
-                        { FIELD_OFFSET( DIJOYSTATE, rglSlider[1] ) / sizeof(long)   , DT_JOYSLIDER },
-                        { FIELD_OFFSET( DIJOYSTATE, rgdwPOV[0] ) / sizeof(long) , DT_JOYPOV },
-                        { FIELD_OFFSET( DIJOYSTATE, rgdwPOV[1] ) / sizeof(long) , DT_JOYPOV },
-                        { FIELD_OFFSET( DIJOYSTATE, rgdwPOV[2] ) / sizeof(long) , DT_JOYPOV },
-                        { FIELD_OFFSET( DIJOYSTATE, rgdwPOV[3] ) / sizeof(long) , DT_JOYPOV }   };
+                        { (int)(FIELD_OFFSET( DIJOYSTATE, rglSlider[0] ) / sizeof(long))   , DT_JOYSLIDER },
+                        { (int)(FIELD_OFFSET( DIJOYSTATE, rglSlider[1] ) / sizeof(long))   , DT_JOYSLIDER },
+                        { (int)(FIELD_OFFSET( DIJOYSTATE, rgdwPOV[0] ) / sizeof(long)) , DT_JOYPOV },
+                        { (int)(FIELD_OFFSET( DIJOYSTATE, rgdwPOV[1] ) / sizeof(long)) , DT_JOYPOV },
+                        { (int)(FIELD_OFFSET( DIJOYSTATE, rgdwPOV[2] ) / sizeof(long)) , DT_JOYPOV },
+                        { (int)(FIELD_OFFSET( DIJOYSTATE, rgdwPOV[3] ) / sizeof(long)) , DT_JOYPOV }   };
 
     int i;
 

@@ -34,6 +34,12 @@ const UINT_PTR MenuBarHoverTimer = 0x5348;
 int g_PendingMenuBarIndex = -1;
 int g_OpenMenuBarIndex = -1;
 
+void FillRectCoords(HDC hdc, int left, int top, int right, int bottom, HBRUSH brush)
+{
+    RECT Rect = {left, top, right, bottom};
+    ::FillRect(hdc, &Rect, brush);
+}
+
 enum MenuIconIndex
 {
     MenuIconFile = 0,
@@ -477,10 +483,10 @@ void PaintWindowFrame(HWND hWnd)
     int CaptionHeight = GetSystemMetrics(SM_CYCAPTION);
 
     HBRUSH Background = CreateSolidBrush(ThemeSurface);
-    FillRect(hdc, &RECT{0, 0, Width, FrameY}, Background);
-    FillRect(hdc, &RECT{0, 0, FrameX, Height}, Background);
-    FillRect(hdc, &RECT{Width - FrameX, 0, Width, Height}, Background);
-    FillRect(hdc, &RECT{0, Height - FrameY, Width, Height}, Background);
+    FillRectCoords(hdc, 0, 0, Width, FrameY, Background);
+    FillRectCoords(hdc, 0, 0, FrameX, Height, Background);
+    FillRectCoords(hdc, Width - FrameX, 0, Width, Height, Background);
+    FillRectCoords(hdc, 0, Height - FrameY, Width, Height, Background);
 
     // Do not paint over the menu bar; its items are owner drawn. The caption
     // button area is included: DefWindowProc draws light system buttons there,
@@ -488,10 +494,10 @@ void PaintWindowFrame(HWND hWnd)
     int ButtonWidth = GetSystemMetrics(SM_CXSIZE);
     int CaptionRight = Width - FrameX - ButtonWidth * 3 - 4;
     int CaptionEnd = Width - FrameX;
-    FillRect(hdc, &RECT{FrameX, FrameY, CaptionEnd, FrameY + CaptionHeight}, Background);
+    FillRectCoords(hdc, FrameX, FrameY, CaptionEnd, FrameY + CaptionHeight, Background);
 
     HBRUSH Accent = CreateSolidBrush(ThemeAccent);
-    FillRect(hdc, &RECT{FrameX, FrameY + CaptionHeight - 2, CaptionEnd, FrameY + CaptionHeight}, Accent);
+    FillRectCoords(hdc, FrameX, FrameY + CaptionHeight - 2, CaptionEnd, FrameY + CaptionHeight, Accent);
 
     HFONT ButtonFont = CreateThemeFont(11, FW_NORMAL);
     HFONT OldButtonFont = (HFONT)SelectObject(hdc, ButtonFont);
@@ -1731,11 +1737,11 @@ void CMainGui::PaintCustomMenuBar(HWND hWnd, HDC hdc)
     int Height = CustomMenuHeight(hWnd);
 
     HBRUSH Background = CreateSolidBrush(ThemeMenuSurface);
-    FillRect(hdc, &RECT{0, 0, Client.right, Height}, Background);
+    FillRectCoords(hdc, 0, 0, Client.right, Height, Background);
     DeleteObject(Background);
 
     HBRUSH Border = CreateSolidBrush(ThemeBorder);
-    FillRect(hdc, &RECT{0, Height - 1, Client.right, Height}, Border);
+    FillRectCoords(hdc, 0, Height - 1, Client.right, Height, Border);
     DeleteObject(Border);
 
     float Scale = DPIScale(hWnd);

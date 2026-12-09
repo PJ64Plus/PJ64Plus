@@ -304,12 +304,12 @@ void GetTexInfo(int id, int tile)
         int y = (4096 - rdp.tiles(tile).t_mem) / (rdp.tiles(tile).line << 3);
 
         rdp.tiles(tile).clamp_t = 0;
-        rdp.tiles(tile).lr_t = rdp.tiles(tile).ul_t + y - 1;
+        rdp.tiles(tile).lr_t = (uint16_t)(rdp.tiles(tile).ul_t + y - 1);
 
         // calc mask
         int shift;
         for (shift = 0; (1 << shift) < y; shift++);
-        rdp.tiles(tile).mask_t = shift;
+        rdp.tiles(tile).mask_t = (uint8_t)shift;
 
         // restart the function
         WriteTrace(TraceRDP, TraceDebug, "restarting...");
@@ -956,7 +956,7 @@ void LoadTex(int id, gfxChipID_t tmu)
     cache->format = rdp.tiles(td).format;
     cache->size = rdp.tiles(td).size;
     cache->tmem_addr = voodoo.tmem_ptr[tmu];
-    cache->set_by = rdp.timg.set_by;
+    cache->set_by = (uint8_t)rdp.timg.set_by;
     cache->texrecting = rdp.texrecting;
     cache->last_used = frame_count;
     cache->uses = rdp.debug_n;
@@ -1537,7 +1537,7 @@ void LoadTex(int id, gfxChipID_t tmu)
                 {
                     texture = (uint8_t *)ghqTexInfo.data;
                     lod = (gfxLOD_t)ghqTexInfo.largeLodLog2;
-                    int splits = cache->splits;
+                    int OldSplits = cache->splits;
                     if (ghqTexInfo.is_hires_tex)
                     {
                         if (ghqTexInfo.tiles)
@@ -1548,11 +1548,11 @@ void LoadTex(int id, gfxChipID_t tmu)
                             cache->splitheight = ghqTexInfo.untiled_height;
                             cache->scale_x = 1.0f;
                             cache->scale_y = float(ghqTexInfo.untiled_height*ghqTexInfo.tiles) / float(ghqTexInfo.width);//*sy;
-                            if (splits == 1)
+                            if (OldSplits == 1)
                             {
-                                int shift;
-                                for (shift = 9; (1 << shift) < ghqTexInfo.untiled_width; shift++);
-                                float mult = float(1 << shift >> 8);
+                                int Shift;
+                                for (Shift = 9; (1 << Shift) < ghqTexInfo.untiled_width; Shift++);
+                                float mult = float(1 << Shift >> 8);
                                 cache->c_scl_x *= mult;
                                 cache->c_scl_y *= mult;
                             }

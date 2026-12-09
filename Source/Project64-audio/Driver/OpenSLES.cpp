@@ -362,6 +362,7 @@ void queueCallback(SLAndroidSimpleBufferQueueItf caller, void *context)
 
 void OpenSLESDriver::AI_SetFrequency(uint32_t freq, uint32_t BufferSize)
 {
+    (void)BufferSize;
     WriteTrace(TraceAudioInitShutdown, TraceDebug, "Start (freq: %d)", freq);
     if (freq < 4000)
     {

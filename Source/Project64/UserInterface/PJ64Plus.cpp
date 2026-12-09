@@ -1,4 +1,3 @@
-#define NOMINMAX
 #include "stdafx.h"
 
 #include "../Settings/UISettings.h"
@@ -391,7 +390,7 @@ float ShellScale(void)
     return Scale < 1.0f ? 1.0f : Scale;
 }
 
-int Scaled(float Value, float Scale)
+int Scaled(int Value, float Scale)
 {
     return (int)(Value * Scale + 0.5f);
 }
@@ -5920,10 +5919,10 @@ DWORD WINAPI CPJ64Plus::CoverThreadProc(LPVOID Parameter)
             LeaveCriticalSection(&Shell->m_CoverLock);
             if (Dirty)
             {
-                DWORD CoverCount = 0;
-                ULARGE_INTEGER LatestWrite;
-                Shell->CoverDirectoryStamp(CoverCount, LatestWrite);
-                Shell->SaveCoverCache(CoverCount, LatestWrite);
+                DWORD StampCount = 0;
+                ULARGE_INTEGER StampWrite;
+                Shell->CoverDirectoryStamp(StampCount, StampWrite);
+                Shell->SaveCoverCache(StampCount, StampWrite);
             }
             WaitForSingleObject(Shell->m_CoverWakeEvent, INFINITE);
             continue;

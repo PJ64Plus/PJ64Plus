@@ -47,6 +47,9 @@ Thumbs.db
 /Package
 /Plugin/Audio/Project64-Audio_d.dll
 /Plugin/Audio/Project64-Audio.dll
+/Plugin/Audio/lib
+/Plugin/Audio/map
+/Plugin/Audio/pdb
 /Plugin/GFX/lib
 /Plugin/GFX/map
 /Plugin/GFX/pdb
@@ -70,6 +73,9 @@ Thumbs.db
 /Plugin64/GFX/GLideN64
 /Plugin64/Audio/Project64-Audio_d.dll
 /Plugin64/Audio/Project64-Audio.dll
+/Plugin64/Audio/lib
+/Plugin64/Audio/map
+/Plugin64/Audio/pdb
 /Plugin64/GFX/lib
 /Plugin64/GFX/map
 /Plugin64/GFX/pdb

@@ -8,6 +8,10 @@
 
 #include "TextureFilters.h"
 
+// A few of the generated interpolation helpers are not referenced by the
+// active filter tables; they are kept for completeness.
+#pragma warning(disable : 4505) // unreferenced function with internal linkage
+
 // HQ2X filters
 
 // Basic types

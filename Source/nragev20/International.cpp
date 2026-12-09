@@ -141,8 +141,11 @@ LANGID DetectLanguage()
     TCHAR               LangKeyValue[MAX_KEY_BUFFER];
 
     VersionInfo.dwOSVersionInfoSize = sizeof(OSVERSIONINFO);
+#pragma warning(push)
+#pragma warning(disable : 4996) // GetVersionEx is deprecated but still valid for this check
     if( !GetVersionEx(&VersionInfo) )
         return(0);
+#pragma warning(pop)
 
     switch( VersionInfo.dwPlatformId )
     {

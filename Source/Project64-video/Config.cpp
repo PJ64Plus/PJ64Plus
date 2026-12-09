@@ -275,7 +275,7 @@ public:
             {
                 m_cmbFSResolution.AddString(stdstr(aRes[r]).ToUTF16().c_str());
             }
-            m_cmbFSResolution.SetCurSel(g_settings->FullScreenRes() < size ? g_settings->FullScreenRes() : 0);
+            m_cmbFSResolution.SetCurSel((int32_t)g_settings->FullScreenRes() < size ? g_settings->FullScreenRes() : 0);
         }
         TTSetTxt(IDC_CMB_FS_RESOLUTION, L"Full screen resolution:\n\nThis sets the full screen resolution.\nAll the resolutions that your video card / monitor support should be displayed.\n\n[Recommended:native(max) resolution of your monitor - unless performance becomes an issue]");
 

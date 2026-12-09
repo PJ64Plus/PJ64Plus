@@ -230,7 +230,7 @@ filled by the function. (see def above)
 Output: None
 */
 
-EXPORT void GetRspDebugInfo(RSPDEBUG_INFO * DebugInfo)
+EXPORT void GetRspDebugInfo(RSPDEBUG_INFO * DebugOut)
 {
 #ifdef _WIN32
 	if (hRSPMenu == NULL)
@@ -238,22 +238,22 @@ EXPORT void GetRspDebugInfo(RSPDEBUG_INFO * DebugInfo)
 		hRSPMenu = LoadMenu((HINSTANCE)hinstDLL,MAKEINTRESOURCE(RspMenu));
 		FixMenuState();
 	}
-	DebugInfo->hRSPMenu = hRSPMenu;
+	DebugOut->hRSPMenu = hRSPMenu;
 #endif
-	DebugInfo->ProcessMenuItem = ProcessMenuItem;
+	DebugOut->ProcessMenuItem = ProcessMenuItem;
 
-	DebugInfo->UseBPoints = TRUE;
-	sprintf(DebugInfo->BPPanelName," RSP ");
-	DebugInfo->Add_BPoint = Add_BPoint;
-	DebugInfo->CreateBPPanel = CreateBPPanel;
-	DebugInfo->HideBPPanel = HideBPPanel;
-	DebugInfo->PaintBPPanel = PaintBPPanel;
-	DebugInfo->RefreshBpoints = RefreshBpoints;
-	DebugInfo->RemoveAllBpoint = RemoveAllBpoint;
-	DebugInfo->RemoveBpoint = RemoveBpoint;
-	DebugInfo->ShowBPPanel = ShowBPPanel;
+	DebugOut->UseBPoints = TRUE;
+	sprintf(DebugOut->BPPanelName," RSP ");
+	DebugOut->Add_BPoint = Add_BPoint;
+	DebugOut->CreateBPPanel = CreateBPPanel;
+	DebugOut->HideBPPanel = HideBPPanel;
+	DebugOut->PaintBPPanel = PaintBPPanel;
+	DebugOut->RefreshBpoints = RefreshBpoints;
+	DebugOut->RemoveAllBpoint = RemoveAllBpoint;
+	DebugOut->RemoveBpoint = RemoveBpoint;
+	DebugOut->ShowBPPanel = ShowBPPanel;
 
-	DebugInfo->Enter_RSP_Commands_Window = Enter_RSP_Commands_Window;
+	DebugOut->Enter_RSP_Commands_Window = Enter_RSP_Commands_Window;
 }
 
 /*

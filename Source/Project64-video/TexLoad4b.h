@@ -564,7 +564,7 @@ uint32_t Load4bCI(uintptr_t dst, uintptr_t src, int wid_64, int height, int line
     if (rdp.tlut_mode == 2)
     {
         ext <<= 1;
-        load4bCI((uint8_t *)src, (uint8_t *)dst, wid_64, height, line, ext, (uint16_t *)pal);
+        load4bCI((uint8_t *)src, (uint8_t *)dst, wid_64, height, (uint16_t)line, ext, (uint16_t *)pal);
         return (1 << 16) | GFX_TEXFMT_ARGB_1555;
     }
 

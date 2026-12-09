@@ -154,7 +154,7 @@ static TBUFF_COLOR_IMAGE * AllocateTextureBuffer(COLOR_IMAGE & cimage)
             rdp.texbufs[i].count++;
             rdp.texbufs[i].clear_allowed = FALSE;
             texbuf.tex_addr = top;
-            rdp.cur_tex_buf = i;
+            rdp.cur_tex_buf = (uint8_t)i;
             texbuf.tmu = rdp.texbufs[i].tmu;
             rdp.texbufs[i].images[rdp.texbufs[i].count - 1] = texbuf;
             return &(rdp.texbufs[i].images[rdp.texbufs[i].count - 1]);
@@ -241,7 +241,7 @@ int OpenTextureBuffer(COLOR_IMAGE & cimage)
                     texbuf->t_mem = 0;
                     texbuf->tile = 0;
                     found = TRUE;
-                    rdp.cur_tex_buf = i;
+                    rdp.cur_tex_buf = (uint8_t)i;
                     rdp.texbufs[i].clear_allowed = FALSE;
                 }
                 else //check intersection
@@ -556,8 +556,8 @@ int SwapTextureBuffer()
     COLOR_IMAGE ci;
     ci.addr = rdp.tbuff_tex->addr;
     ci.format = rdp.tbuff_tex->format;
-    ci.width = rdp.tbuff_tex->width;
-    ci.height = rdp.tbuff_tex->height;
+    ci.width = (uint16_t)rdp.tbuff_tex->width;
+    ci.height = (uint16_t)rdp.tbuff_tex->height;
     ci.size = 2;
     ci.status = ci_main;
     ci.changed = FALSE;
@@ -654,7 +654,7 @@ int FindTextureBuffer(uint32_t addr, uint16_t width)
     uint32_t shift = 0;
     for (int i = 0; i < (nbTextureUnits > 2 ? 2 : 1) && !found; i++)
     {
-        uint8_t index = rdp.cur_tex_buf^i;
+        uint8_t index = (uint8_t)(rdp.cur_tex_buf ^ i);
         for (int j = 0; j < rdp.texbufs[index].count && !found; j++)
         {
             rdp.tbuff_tex = &(rdp.texbufs[index].images[j]);
@@ -664,7 +664,7 @@ int FindTextureBuffer(uint32_t addr, uint16_t width)
                 if (rdp.tbuff_tex->crc == 0)
                 {
                     rdp.tbuff_tex->crc = CalcCRC(rdp.tbuff_tex);
-                    bCorrect = width == 1 || rdp.tbuff_tex->width == width || (rdp.tbuff_tex->width > 320 && rdp.tbuff_tex->width == width * 2);
+                    bCorrect = width == 1 || (int)rdp.tbuff_tex->width == width || (rdp.tbuff_tex->width > 320 && (int)rdp.tbuff_tex->width == width * 2);
                 }
                 else
                     bCorrect = rdp.tbuff_tex->crc == CalcCRC(rdp.tbuff_tex);

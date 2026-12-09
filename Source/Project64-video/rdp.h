@@ -8,6 +8,7 @@
 
 #include <Project64-video/Renderer/Renderer.h>
 #include <stdint.h>
+#include <windows.h>
 
 extern char out_buf[2048];
 

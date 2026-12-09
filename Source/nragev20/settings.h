@@ -23,7 +23,9 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #ifndef _SETTINGS_H_
 #define _SETTINGS_H_
 
+#ifndef DIRECTINPUT_VERSION
 #define DIRECTINPUT_VERSION 0x0800
+#endif
 
 // Hacks for GNU C compilers? No, thank you...
 #ifdef __GNUC__

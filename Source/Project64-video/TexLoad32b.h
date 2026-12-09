@@ -13,6 +13,7 @@
 //
 uint32_t Load32bRGBA(uintptr_t dst, uintptr_t src, int wid_64, int height, int line, int real_width, int tile)
 {
+    (void)tile;
     if (height < 1) height = 1;
     const uint16_t *tmem16 = (uint16_t*)rdp.tmem;
     const uint32_t tbase = (src - (uintptr_t)rdp.tmem) >> 1;

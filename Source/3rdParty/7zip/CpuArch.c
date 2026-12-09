@@ -147,6 +147,7 @@ static Bool CPU_Sys_Is_SSE_Supported()
 {
   OSVERSIONINFO vi;
   vi.dwOSVersionInfoSize = sizeof(vi);
+#pragma warning(suppress : 4996) // GetVersionEx is deprecated in newer SDKs
   if (!GetVersionEx(&vi))
     return False;
   return (vi.dwMajorVersion >= 5);

@@ -10,6 +10,10 @@
 #include "TexCache.h"
 #include <Project64-video/trace.h>
 
+// Keep the hires depth-buffer helper available for debugging even when no
+// build configuration references it.
+#pragma warning(disable : 4505) // unreferenced function with internal linkage
+
 static gfxChipID_t SetupFBtoScreenCombiner(uint32_t texture_size, uint32_t opaque)
 {
     gfxChipID_t tmu;

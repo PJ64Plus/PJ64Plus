@@ -1280,7 +1280,7 @@ TxQuantize::ARGB8888_ARGB1555_ErrD(uint32* src, uint32* dst, int width, int heig
     // Floyd-Steinberg error-diffusion halftoning
 
     int i, x, y;
-    int qr, qg, qb; // Quantized incoming values
+    int qr = 0, qg = 0, qb = 0; // Quantized incoming values
     int ir, ig, ib; // Incoming values
     int t;
     int *errR = new int[width];
@@ -1507,7 +1507,7 @@ TxQuantize::ARGB8888_AI44_ErrD(uint32* src, uint32* dst, int width, int height)
     bool ditherAlpha = 0;
 
     int i, x, y;
-    int qi, qa; // Quantized incoming values
+    int qi = 0, qa = 0; // Quantized incoming values
     int ii, ia; // Incoming values
     int t;
     int *errI = new int[width];
@@ -1797,6 +1797,7 @@ TxQuantize::FXT1(uint8 *src, uint8 *dest,
     int srcwidth, int srcheight, uint16 srcformat,
     int *destwidth, int *destheight, uint16 *destformat)
 {
+    (void)srcformat;
     /*
     NOTE: Source must be in ARGB8888 format, srcformat describes
     the closest 16bbp representation of source.

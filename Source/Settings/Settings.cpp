@@ -67,7 +67,7 @@ typedef struct
     void(*FlushSettings) (void * handle);
 } PLUGIN_SETTINGS3;
 
-typedef struct
+typedef struct PLUGIN_SETTINGS_NOTIFICATION
 {
     typedef void(*SettingChangedFunc)(void *);
 

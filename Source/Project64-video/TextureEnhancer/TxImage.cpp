@@ -232,9 +232,10 @@ TxImage::writePNG(uint8* src, FILE* fp, int width, int height, int rowStride, ui
     png_structp png_ptr;
     png_infop info_ptr;
     png_color_8 sig_bit;
-    png_colorp palette_ptr;
-    png_bytep trans_ptr;//, tex_ptr;
-    int bit_depth, color_type, row_bytes, num_palette;
+    png_colorp palette_ptr = nullptr;
+    png_bytep trans_ptr = nullptr;//, tex_ptr;
+    int bit_depth = 0, color_type = 0, row_bytes = 0, num_palette = 0;
+    (void)palette;
     int i;
     //uint16 srcfmt, destfmt;
 

@@ -182,7 +182,7 @@ void GetXInputControllerKeys( const int indexController, LPDWORD Keys )
     DWORD result;
     XINPUT_STATE state;
 
-    ULONGLONG time = GetTickCount() / 1000;
+    DWORD time = GetTickCount() / 1000;
     if (g_pcControllers[indexController].XcheckTime != NULL && (time - g_pcControllers[indexController].XcheckTime) < 3)
         return;
 

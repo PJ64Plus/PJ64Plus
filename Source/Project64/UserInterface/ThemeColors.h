@@ -451,11 +451,11 @@ inline LRESULT CALLBACK ComboBoxProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM
         ::FrameRect(hdc, &Rect, Edge);
         ::DeleteObject(Edge);
 
-        int Selection = (int)::SendMessage(hWnd, CB_GETCURSEL, 0, 0);
+        int Selected = (int)::SendMessage(hWnd, CB_GETCURSEL, 0, 0);
         wchar_t Label[512] = {0};
-        if (Selection != CB_ERR)
+        if (Selected != CB_ERR)
         {
-            ::SendMessage(hWnd, CB_GETLBTEXT, (WPARAM)Selection, (LPARAM)Label);
+            ::SendMessage(hWnd, CB_GETLBTEXT, (WPARAM)Selected, (LPARAM)Label);
         }
 
         HFONT Font = (HFONT)::SendMessage(hWnd, WM_GETFONT, 0, 0);

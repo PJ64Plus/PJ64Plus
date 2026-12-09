@@ -663,7 +663,7 @@ Boolean WriteToVectorDest2(DWORD DestReg, int PC, Boolean RecursiveCall)
 				} else {
 					int length = 32 - RspOp.rt, count, del = RspOp.del >> 1, vect = RspOp.rt;
 					for (count = 0; count < length; count++) {
-						if (DestReg == vect + del) {
+						if ((int)DestReg == vect + del) {
 							return TRUE;
 						}
 						del = (del + 1) & 7;

@@ -902,7 +902,7 @@ void Compile_SB ( void ) {
 		sprintf(Address, "DMEM + %Xh", Addr);
 
 		if (IsRegConst(RSPOpC.rt) == TRUE) {
-			MoveConstByteToVariable(MipsRegConst(RSPOpC.rt), RSPInfo.DMEM + Addr, Address);
+			MoveConstByteToVariable((BYTE)MipsRegConst(RSPOpC.rt), RSPInfo.DMEM + Addr, Address);
 			return;
 		} else {
 			MoveVariableToX86regByte(&RSP_GPR[RSPOpC.rt].UW, GPR_Name(RSPOpC.rt), x86_EAX);
@@ -918,7 +918,7 @@ void Compile_SB ( void ) {
 		XorConstToX86Reg(x86_EBX, 3);
 		AndConstToX86Reg(x86_EBX, 0x0fff);
 
-		MoveConstByteToN64Mem(MipsRegConst(RSPOpC.rt), x86_EBX);
+		MoveConstByteToN64Mem((BYTE)MipsRegConst(RSPOpC.rt), x86_EBX);
 	} else {
 		MoveVariableToX86reg(&RSP_GPR[RSPOpC.base].UW, GPR_Name(RSPOpC.base), x86_EBX);
 		MoveVariableToX86regByte(&RSP_GPR[RSPOpC.rt].UW, GPR_Name(RSPOpC.rt), x86_EAX);
@@ -953,7 +953,7 @@ void Compile_SH ( void ) {
 			char Address[32];
 			sprintf(Address, "DMEM + %Xh", Addr);
 			if (IsRegConst(RSPOpC.rt) == TRUE) {
-				MoveConstHalfToVariable(MipsRegConst(RSPOpC.rt), RSPInfo.DMEM + Addr, Address);
+				MoveConstHalfToVariable((WORD)MipsRegConst(RSPOpC.rt), RSPInfo.DMEM + Addr, Address);
 			} else {
 				MoveVariableToX86regHalf(&RSP_GPR[RSPOpC.rt].UW, GPR_Name(RSPOpC.rt), x86_EAX);
 				MoveX86regHalfToVariable(x86_EAX, RSPInfo.DMEM + Addr, Address);
@@ -984,7 +984,7 @@ void Compile_SH ( void ) {
 	AndConstToX86Reg(x86_EBX, 0x0fff);
 
 	if (IsRegConst(RSPOpC.rt) == TRUE) {
-		MoveConstHalfToN64Mem(MipsRegConst(RSPOpC.rt), x86_EBX);
+		MoveConstHalfToN64Mem((WORD)MipsRegConst(RSPOpC.rt), x86_EBX);
 	} else {
 		MoveVariableToX86regHalf(&RSP_GPR[RSPOpC.rt].UW, GPR_Name(RSPOpC.rt), x86_EAX);
 		MoveX86regHalfToN64Mem(x86_EAX, x86_EBX);

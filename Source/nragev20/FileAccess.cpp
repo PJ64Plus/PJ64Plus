@@ -1475,11 +1475,14 @@ inline void GUIDtoStringA( char * szGUIDbuf, const GUID guid )
 
 inline bool StringtoGUIDA( LPGUID guid, const char * szGUIDbuf )
 {
-    short unsigned int lastbyte;
-    int blah = sscanf(szGUIDbuf, "{%08lX-%04hX-%04hX-%02hX%02hX-%02hX%02hX%02hX%02hX%02hX%02hX}", &guid->Data1, &guid->Data2, &guid->Data3, &guid->Data4[0], &guid->Data4[1], &guid->Data4[2], &guid->Data4[3], &guid->Data4[4], &guid->Data4[5], &guid->Data4[6], &lastbyte);
+    unsigned short data4[8];
+    int blah = sscanf(szGUIDbuf, "{%08lX-%04hX-%04hX-%02hX%02hX-%02hX%02hX%02hX%02hX%02hX%02hX}", &guid->Data1, &guid->Data2, &guid->Data3, &data4[0], &data4[1], &data4[2], &data4[3], &data4[4], &data4[5], &data4[6], &data4[7]);
     if (blah == 11)
     {
-        guid->Data4[7] = (BYTE)lastbyte;
+        for (int i = 0; i < 8; i++)
+        {
+            guid->Data4[i] = (BYTE)data4[i];
+        }
         return true;
     }
     else
