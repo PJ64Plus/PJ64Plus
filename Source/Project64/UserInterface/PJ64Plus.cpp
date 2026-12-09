@@ -16,6 +16,7 @@
 #include <cwchar>
 #include <deque>
 #include <fstream>
+#include <commctrl.h>
 
 namespace
 {
@@ -2337,6 +2338,11 @@ void CPJ64Plus::BuildRows(void)
         StatusLeft += ColumnWidths[c];
     }
     int StatusIconSize = Scaled(16, Scale);
+    int PlayTimeLeft = Left;
+    for (int c = 0; c < Column_PlayTime; c++)
+    {
+        PlayTimeLeft += ColumnWidths[c];
+    }
     int FileLeft = Left;
     for (int c = 0; c < Column_File; c++)
     {
@@ -2368,6 +2374,10 @@ void CPJ64Plus::BuildRows(void)
         Row.StatusIconRect.right = Row.StatusIconRect.left + StatusIconSize;
         Row.StatusIconRect.top = Row.Rect.top + (RowHeight - StatusIconSize) / 2;
         Row.StatusIconRect.bottom = Row.StatusIconRect.top + StatusIconSize;
+        Row.PlayTimeRect.left = PlayTimeLeft;
+        Row.PlayTimeRect.right = PlayTimeLeft + ColumnWidths[Column_PlayTime];
+        Row.PlayTimeRect.top = Row.Rect.top;
+        Row.PlayTimeRect.bottom = Row.Rect.bottom;
         Row.FileIconRect.left = FileLeft + ShellMax(0, (ColumnWidths[Column_File] - FileIconSize) / 2);
         Row.FileIconRect.right = Row.FileIconRect.left + FileIconSize;
         Row.FileIconRect.top = Row.Rect.top + (RowHeight - FileIconSize) / 2;
@@ -3407,6 +3417,7 @@ CPJ64Plus::SHELL_HIT CPJ64Plus::HitTest(int X, int Y, const RECT & Client) const
         if (m_ViewMode == ShellView_Table && Item < (int)m_Rows.size())
         {
             FavoriteRect = &m_Rows[Item].FavoriteIconRect;
+            PlayTimeRect = &m_Rows[Item].PlayTimeRect;
             FileRect = &m_Rows[Item].FileIconRect;
         }
         else if (Item < (int)m_Tiles.size())
@@ -3803,6 +3814,598 @@ void CPJ64Plus::LaunchSelected(void)
     m_RomBrowser.LaunchRom(m_VisibleRoms[m_Cursor]);
 }
 
+namespace
+{
+struct PLAY_STATS_DATA
+{
+    std::wstring Game;
+    std::wstring Total;
+    std::wstring Launches;
+    std::wstring FirstDuration;
+    std::wstring FirstStart;
+    std::wstring FirstEnd;
+    std::wstring LastDuration;
+    std::wstring LastStart;
+    std::wstring LastEnd;
+    std::wstring LongestDuration;
+    std::wstring LongestStart;
+    std::wstring LongestEnd;
+    std::vector<uint64_t> RecentRuns;
+    std::vector<RECT> HistoryBars;
+    RECT HistoryRect;
+    RECT HistoryPlot;
+    uint64_t HistoryMax;
+    int HistorySlot;
+    int ActiveTab;
+    int HoveredBar;
+    HWND List;
+    HBITMAP Cover;
+    RECT CoverRect;
+    HFONT BoldFont;
+};
+
+std::wstring StatsValue(const std::string & Text)
+{
+    return Text.empty() ? std::wstring(L"\x2014") : ToWide(Text.c_str());
+}
+
+void AddPlayStatsRow(HWND List, int Index, const wchar_t * Label, const std::wstring & Duration,
+                     const std::wstring & Start, const std::wstring & End)
+{
+    LVITEM Item;
+    memset(&Item, 0, sizeof(Item));
+    Item.mask = LVIF_TEXT;
+    Item.iItem = Index;
+    Item.iSubItem = 0;
+    Item.pszText = (LPWSTR)Label;
+    ListView_InsertItem(List, &Item);
+    ListView_SetItemText(List, Index, 1, (LPWSTR)Duration.c_str());
+    ListView_SetItemText(List, Index, 2, (LPWSTR)Start.c_str());
+    ListView_SetItemText(List, Index, 3, (LPWSTR)End.c_str());
+}
+
+// The native list view header has no dark visual style, so it paints a light
+// strip above the themed rows. Draw the column titles ourselves and skip the
+// header's own paint.
+void PaintStatsHeader(HWND Header, HDC hdc)
+{
+    RECT Client;
+    GetClientRect(Header, &Client);
+    if (Client.right <= 0 || Client.bottom <= 0)
+    {
+        return;
+    }
+
+    HDC Buffer = CreateCompatibleDC(hdc);
+    HBITMAP Bitmap = CreateCompatibleBitmap(hdc, Client.right, Client.bottom);
+    HGDIOBJ OldBitmap = SelectObject(Buffer, Bitmap);
+
+    FillRect(Buffer, &Client, PJ64PlusTheme::SurfaceBrush());
+
+    HFONT Font = (HFONT)SendMessageW(Header, WM_GETFONT, 0, 0);
+    HGDIOBJ OldFont = Font != nullptr ? SelectObject(Buffer, Font) : nullptr;
+    SetBkMode(Buffer, TRANSPARENT);
+    SetTextColor(Buffer, PJ64PlusTheme::Muted);
+
+    const int Count = Header_GetItemCount(Header);
+    for (int i = 0; i < Count; i++)
+    {
+        RECT Item;
+        if (!Header_GetItemRect(Header, i, &Item))
+        {
+            continue;
+        }
+
+        wchar_t Text[128];
+        Text[0] = 0;
+        HDITEMW Info;
+        memset(&Info, 0, sizeof(Info));
+        Info.mask = HDI_TEXT;
+        Info.pszText = Text;
+        Info.cchTextMax = (int)(sizeof(Text) / sizeof(Text[0]));
+        SendMessageW(Header, HDM_GETITEMW, (WPARAM)i, (LPARAM)&Info);
+
+        RECT Label = Item;
+        Label.left += 8;
+        Label.right -= 4;
+        DrawTextW(Buffer, Text, -1, &Label,
+                  DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+
+        if (i + 1 < Count)
+        {
+            RECT Divider = Item;
+            Divider.left = Divider.right - 1;
+            FillRect(Buffer, &Divider, PJ64PlusTheme::BorderBrush());
+        }
+    }
+
+    RECT Bottom = Client;
+    Bottom.top = ShellMax(0L, Bottom.bottom - 1);
+    FillRect(Buffer, &Bottom, PJ64PlusTheme::BorderBrush());
+
+    if (OldFont != nullptr)
+    {
+        SelectObject(Buffer, OldFont);
+    }
+    BitBlt(hdc, 0, 0, Client.right, Client.bottom, Buffer, 0, 0, SRCCOPY);
+    SelectObject(Buffer, OldBitmap);
+    DeleteObject(Bitmap);
+    DeleteDC(Buffer);
+}
+
+LRESULT CALLBACK StatsHeaderProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam,
+                                 UINT_PTR /*uIDSubclass*/, DWORD_PTR /*dwRefData*/)
+{
+    switch (uMsg)
+    {
+    case WM_ERASEBKGND:
+        return 1;
+    case WM_PAINT:
+    {
+        PAINTSTRUCT Paint;
+        HDC hdc = BeginPaint(hWnd, &Paint);
+        PaintStatsHeader(hWnd, hdc);
+        EndPaint(hWnd, &Paint);
+        return 0;
+    }
+    }
+    return DefSubclassProc(hWnd, uMsg, wParam, lParam);
+}
+
+// The cover is painted on the dialog itself, above the statistics table.
+void PaintPlayStats(HDC hdc, const PLAY_STATS_DATA * Data)
+{
+    if (Data == nullptr)
+    {
+        return;
+    }
+
+    RECT Well = Data->CoverRect;
+    FillRect(hdc, &Well, PJ64PlusTheme::SurfaceBrush());
+    if (Data->Cover != nullptr)
+    {
+        PaintCoverFitted(hdc, Data->Cover, Well);
+    }
+    FrameRect(hdc, &Well, PJ64PlusTheme::BorderBrush());
+}
+
+const COLORREF HistoryBarHover = RGB(0x5A, 0xD8, 0xC6);
+
+// Lay out the history chart once per dialog so the hover hit-test and the
+// painter use exactly the same bar rectangles.
+void LayoutPlayHistory(PLAY_STATS_DATA * Data)
+{
+    Data->HistoryBars.clear();
+    Data->HistoryMax = 0;
+    Data->HistorySlot = 0;
+    Data->HoveredBar = -1;
+
+    RECT Plot = Data->HistoryRect;
+    Plot.left += 60;
+    Plot.right -= 10;
+    Plot.top += 10;
+    Plot.bottom -= 18;
+    if (Plot.right <= Plot.left || Plot.bottom <= Plot.top)
+    {
+        return;
+    }
+    Data->HistoryPlot = Plot;
+
+    for (size_t i = 0; i < Data->RecentRuns.size(); i++)
+    {
+        if (Data->RecentRuns[i] > Data->HistoryMax)
+        {
+            Data->HistoryMax = Data->RecentRuns[i];
+        }
+    }
+    if (Data->RecentRuns.empty() || Data->HistoryMax == 0)
+    {
+        return;
+    }
+
+    const int Count = (int)Data->RecentRuns.size();
+    const int Slot = ShellMax(1, (int)(Plot.right - Plot.left) / Count);
+    int BarWidth = Slot - ShellMax(2, Slot / 4);
+    if (BarWidth < 2)
+    {
+        BarWidth = 2;
+    }
+    if (BarWidth > 30)
+    {
+        BarWidth = 30;
+    }
+    const int Span = Plot.bottom - Plot.top - 1;
+
+    Data->HistorySlot = Slot;
+    for (int i = 0; i < Count; i++)
+    {
+        int BarHeight = (int)((Data->RecentRuns[i] * (uint64_t)Span) / Data->HistoryMax);
+        if (BarHeight < 2)
+        {
+            BarHeight = 2;
+        }
+        RECT Bar;
+        Bar.left = Plot.left + i * Slot + (Slot - BarWidth) / 2;
+        Bar.right = Bar.left + BarWidth;
+        Bar.top = Plot.bottom - BarHeight;
+        Bar.bottom = Plot.bottom;
+        Data->HistoryBars.push_back(Bar);
+    }
+}
+
+// Draws the most recent sessions as a column chart. Older runs are on the
+// left, the newest run is on the right; hovering a column shows the exact
+// duration of that session.
+void PaintPlayHistory(HDC hdc, const PLAY_STATS_DATA * Data, HFONT Font)
+{
+    const RECT & Chart = Data->HistoryRect;
+    FillRect(hdc, &Chart, PJ64PlusTheme::SurfaceBrush());
+    FrameRect(hdc, &Chart, PJ64PlusTheme::BorderBrush());
+
+    HGDIOBJ OldFont = Font != nullptr ? SelectObject(hdc, Font) : nullptr;
+    SetBkMode(hdc, TRANSPARENT);
+
+    if (Data->RecentRuns.empty() || Data->HistoryMax == 0)
+    {
+        RECT Empty = Chart;
+        SetTextColor(hdc, PJ64PlusTheme::Muted);
+        DrawTextW(hdc, L"No individual sessions recorded yet.", -1, &Empty,
+                  DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        if (OldFont != nullptr)
+        {
+            SelectObject(hdc, OldFont);
+        }
+        return;
+    }
+
+    const RECT & Plot = Data->HistoryPlot;
+
+    // Guides at zero, half and the longest session, with their durations in
+    // the left margin.
+    std::wstring TopLabel = ToWide(CPlayTime::Format(Data->HistoryMax).c_str());
+    std::wstring MidLabel;
+    if (Data->HistoryMax / 2 > 0)
+    {
+        MidLabel = ToWide(CPlayTime::Format(Data->HistoryMax / 2).c_str());
+    }
+
+    const wchar_t * AxisText[3] = {TopLabel.c_str(), MidLabel.c_str(), L"0"};
+    const int AxisY[3] = {Plot.top, (Plot.top + Plot.bottom) / 2, Plot.bottom};
+    SetTextColor(hdc, PJ64PlusTheme::Muted);
+    for (int i = 0; i < 3; i++)
+    {
+        RECT Line = {Plot.left, AxisY[i], Plot.right, AxisY[i] + 1};
+        FillRect(hdc, &Line, i == 2 ? PJ64PlusTheme::BorderBrush() : PJ64PlusTheme::TickBrush());
+
+        RECT Label = {Chart.left + 4, AxisY[i] - 8, Plot.left - 8, AxisY[i] + 8};
+        DrawTextW(hdc, AxisText[i], -1, &Label,
+                  DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    }
+
+    for (size_t i = 0; i < Data->HistoryBars.size(); i++)
+    {
+        HBRUSH Fill = CreateSolidBrush((int)i == Data->HoveredBar ? HistoryBarHover : PJ64PlusTheme::Accent);
+        FillRect(hdc, &Data->HistoryBars[i], Fill);
+        DeleteObject(Fill);
+    }
+
+    // Session numbers under the columns; only when the columns are wide
+    // enough, otherwise just the oldest and newest.
+    for (size_t i = 0; i < Data->HistoryBars.size(); i++)
+    {
+        const bool Show = Data->HistorySlot >= 14 || i == 0 || i + 1 == Data->HistoryBars.size();
+        if (!Show)
+        {
+            continue;
+        }
+        const int Center = (Data->HistoryBars[i].left + Data->HistoryBars[i].right) / 2;
+        RECT Label = {Center - 12, Plot.bottom + 2, Center + 12, Chart.bottom - 1};
+        std::wstring Number = ToWide(stdstr_f("%d", (int)i + 1).c_str());
+        DrawTextW(hdc, Number.c_str(), -1, &Label, DT_CENTER | DT_TOP | DT_SINGLELINE | DT_NOPREFIX);
+    }
+
+    if (Data->HoveredBar >= 0 && Data->HoveredBar < (int)Data->RecentRuns.size())
+    {
+        const RECT & Bar = Data->HistoryBars[Data->HoveredBar];
+        std::wstring Text = ToWide(stdstr_f("Run %d", Data->HoveredBar + 1).c_str());
+        Text += L"   ";
+        Text += ToWide(CPlayTime::FormatWithSeconds(Data->RecentRuns[Data->HoveredBar]).c_str());
+
+        RECT Measure = {0, 0, 400, 40};
+        DrawTextW(hdc, Text.c_str(), -1, &Measure, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+
+        const int Width = Measure.right + 12;
+        const int Height = Measure.bottom + 6;
+        int Left = (Bar.left + Bar.right) / 2 - Width / 2;
+        if (Left < Chart.left + 4)
+        {
+            Left = Chart.left + 4;
+        }
+        if (Left + Width > Chart.right - 4)
+        {
+            Left = Chart.right - 4 - Width;
+        }
+        int Top = Bar.top - Height - 3;
+        if (Top < Chart.top + 3)
+        {
+            Top = Chart.top + 3;
+        }
+
+        RECT Box = {Left, Top, Left + Width, Top + Height};
+        FillRect(hdc, &Box, PJ64PlusTheme::BackgroundBrush());
+        FrameRect(hdc, &Box, PJ64PlusTheme::BorderBrush());
+        SetTextColor(hdc, PJ64PlusTheme::Text);
+        DrawTextW(hdc, Text.c_str(), -1, &Box,
+                  DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    }
+
+    if (OldFont != nullptr)
+    {
+        SelectObject(hdc, OldFont);
+    }
+}
+
+void SelectStatsTab(HWND hDlg, PLAY_STATS_DATA * Data, int Tab)
+{
+    if (Data == nullptr)
+    {
+        return;
+    }
+    if (Tab < 0)
+    {
+        Tab = 0;
+    }
+    if (Tab > 1)
+    {
+        Tab = 1;
+    }
+    Data->ActiveTab = Tab;
+    Data->HoveredBar = -1;
+    if (Data->List != nullptr)
+    {
+        ShowWindow(Data->List, Tab == 0 ? SW_SHOW : SW_HIDE);
+    }
+    InvalidateRect(hDlg, &Data->HistoryRect, TRUE);
+}
+
+INT_PTR CALLBACK PlayStatsProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    switch (uMsg)
+    {
+    case WM_INITDIALOG:
+    {
+        PJ64PlusTheme::SetDarkCaption(hDlg);
+        PJ64PlusTheme::ThemeDialog(hDlg);
+
+        PLAY_STATS_DATA * Data = (PLAY_STATS_DATA *)lParam;
+        SetWindowLongPtrW(hDlg, DWLP_USER, (LONG_PTR)Data);
+        SetDlgItemTextW(hDlg, IDC_STATS_GAME, Data->Game.c_str());
+
+        // The game name is a centred static; make it bold in the dialog font's
+        // size so it matches the shell's headings.
+        LOGFONTW LogFont;
+        memset(&LogFont, 0, sizeof(LogFont));
+        HFONT Font = (HFONT)SendMessageW(hDlg, WM_GETFONT, 0, 0);
+        if (Font != nullptr && GetObjectW(Font, sizeof(LogFont), &LogFont) > 0)
+        {
+            int Height = LogFont.lfHeight < 0 ? -LogFont.lfHeight : LogFont.lfHeight;
+            Data->BoldFont = CreateThemeFont(Height, FW_SEMIBOLD);
+            if (Data->BoldFont != nullptr)
+            {
+                SendDlgItemMessageW(hDlg, IDC_STATS_GAME, WM_SETFONT, (WPARAM)Data->BoldFont, TRUE);
+            }
+        }
+
+        RECT Cover = {124, 8, 236, 78};
+        MapDialogRect(hDlg, &Cover);
+        Data->CoverRect = Cover;
+
+        HWND List = GetDlgItem(hDlg, IDC_STATS_LIST);
+        ListView_SetExtendedListViewStyle(List, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
+
+        RECT ListRect = {0, 0, 0, 0};
+        GetClientRect(List, &ListRect);
+        int Width = ShellMax(1, (int)(ListRect.right - ListRect.left));
+
+        const wchar_t * Labels[4] = {L"Statistic", L"Duration", L"Start", L"End"};
+        const int Percent[4] = {28, 18, 27, 27};
+        for (int i = 0; i < 4; i++)
+        {
+            LVCOLUMN Column;
+            memset(&Column, 0, sizeof(Column));
+            Column.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
+            Column.pszText = (LPWSTR)Labels[i];
+            Column.cx = Width * Percent[i] / 100;
+            Column.iSubItem = i;
+            ListView_InsertColumn(List, i, &Column);
+        }
+
+        AddPlayStatsRow(List, 0, L"Longest run", Data->LongestDuration, Data->LongestStart, Data->LongestEnd);
+        AddPlayStatsRow(List, 1, L"First run", Data->FirstDuration, Data->FirstStart, Data->FirstEnd);
+        AddPlayStatsRow(List, 2, L"Last run", Data->LastDuration, Data->LastStart, Data->LastEnd);
+        AddPlayStatsRow(List, 3, L"Total play time", Data->Total, std::wstring(), std::wstring());
+        AddPlayStatsRow(List, 4, L"Launched", Data->Launches, std::wstring(), std::wstring());
+
+        // Two tabs: the summary table and the run history chart. The chart is
+        // painted by the dialog itself, so the table is hidden while it shows.
+        HWND Tabs = GetDlgItem(hDlg, IDC_STATS_TABS);
+        TCITEMW TabItem;
+        memset(&TabItem, 0, sizeof(TabItem));
+        TabItem.mask = TCIF_TEXT;
+        TabItem.pszText = (LPWSTR)L"Summary";
+        TabCtrl_InsertItem(Tabs, 0, &TabItem);
+        TabItem.pszText = (LPWSTR)L"History";
+        TabCtrl_InsertItem(Tabs, 1, &TabItem);
+        TabCtrl_SetCurSel(Tabs, 0);
+
+        // Trim the tab control to the height of its tab strip; the page area
+        // is drawn by this dialog instead of by the tab control.
+        RECT TabItemRect;
+        RECT TabWindow;
+        if (TabCtrl_GetItemRect(Tabs, 0, &TabItemRect) && GetWindowRect(Tabs, &TabWindow))
+        {
+            SetWindowPos(Tabs, nullptr, 0, 0, TabWindow.right - TabWindow.left,
+                         TabItemRect.bottom, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+            InvalidateRect(Tabs, nullptr, TRUE);
+        }
+
+        RECT History = {10, 112, 350, 192};
+        MapDialogRect(hDlg, &History);
+        Data->HistoryRect = History;
+        Data->List = List;
+        Data->ActiveTab = 0;
+        LayoutPlayHistory(Data);
+
+        HWND Header = (HWND)SendMessageW(List, LVM_GETHEADER, 0, 0);
+        if (Header != nullptr)
+        {
+            SetWindowSubclass(Header, StatsHeaderProc, 9, 0);
+            InvalidateRect(Header, nullptr, TRUE);
+        }
+        return TRUE;
+    }
+    case WM_COMMAND:
+        if (LOWORD(wParam) == IDC_CLOSE_BUTTON || LOWORD(wParam) == IDCANCEL || LOWORD(wParam) == IDOK)
+        {
+            EndDialog(hDlg, 0);
+            return TRUE;
+        }
+        break;
+    case WM_NOTIFY:
+    {
+        LPNMHDR Header = (LPNMHDR)lParam;
+        if (Header != nullptr && Header->idFrom == IDC_STATS_TABS && Header->code == TCN_SELCHANGE)
+        {
+            PLAY_STATS_DATA * Data = (PLAY_STATS_DATA *)GetWindowLongPtrW(hDlg, DWLP_USER);
+            SelectStatsTab(hDlg, Data, TabCtrl_GetCurSel(GetDlgItem(hDlg, IDC_STATS_TABS)));
+            return TRUE;
+        }
+        break;
+    }
+    case WM_MOUSEMOVE:
+    {
+        PLAY_STATS_DATA * Data = (PLAY_STATS_DATA *)GetWindowLongPtrW(hDlg, DWLP_USER);
+        if (Data != nullptr && Data->ActiveTab == 1)
+        {
+            POINT Point;
+            Point.x = (LONG)(short)LOWORD(lParam);
+            Point.y = (LONG)(short)HIWORD(lParam);
+
+            int Hover = -1;
+            if (PtInRect(&Data->HistoryRect, Point))
+            {
+                for (size_t i = 0; i < Data->HistoryBars.size(); i++)
+                {
+                    if (PtInRect(&Data->HistoryBars[i], Point))
+                    {
+                        Hover = (int)i;
+                        break;
+                    }
+                }
+            }
+            if (Hover != Data->HoveredBar)
+            {
+                Data->HoveredBar = Hover;
+                InvalidateRect(hDlg, &Data->HistoryRect, FALSE);
+            }
+
+            TRACKMOUSEEVENT Track;
+            memset(&Track, 0, sizeof(Track));
+            Track.cbSize = sizeof(Track);
+            Track.dwFlags = TME_LEAVE;
+            Track.hwndTrack = hDlg;
+            TrackMouseEvent(&Track);
+        }
+        break;
+    }
+    case WM_MOUSELEAVE:
+    {
+        PLAY_STATS_DATA * Data = (PLAY_STATS_DATA *)GetWindowLongPtrW(hDlg, DWLP_USER);
+        if (Data != nullptr && Data->HoveredBar >= 0)
+        {
+            Data->HoveredBar = -1;
+            InvalidateRect(hDlg, &Data->HistoryRect, FALSE);
+        }
+        return TRUE;
+    }
+    case WM_PAINT:
+    {
+        PAINTSTRUCT Paint;
+        HDC hdc = BeginPaint(hDlg, &Paint);
+        PLAY_STATS_DATA * Data = (PLAY_STATS_DATA *)GetWindowLongPtrW(hDlg, DWLP_USER);
+        PaintPlayStats(hdc, Data);
+        if (Data != nullptr && Data->ActiveTab == 1)
+        {
+            HFONT Font = (HFONT)SendMessageW(hDlg, WM_GETFONT, 0, 0);
+            PaintPlayHistory(hdc, Data, Font);
+        }
+        EndPaint(hDlg, &Paint);
+        return TRUE;
+    }
+    case WM_NCDESTROY:
+    {
+        PLAY_STATS_DATA * Data = (PLAY_STATS_DATA *)GetWindowLongPtrW(hDlg, DWLP_USER);
+        if (Data != nullptr && Data->BoldFont != nullptr)
+        {
+            DeleteObject(Data->BoldFont);
+            Data->BoldFont = nullptr;
+        }
+        SetWindowLongPtrW(hDlg, DWLP_USER, 0);
+        break;
+    }
+    case WM_CLOSE:
+        EndDialog(hDlg, 0);
+        return TRUE;
+    }
+    return FALSE;
+}
+}
+
+void CPJ64Plus::ShowPlayStats(int RomIndex)
+{
+    const CRomList::ROM_INFO * Info = m_RomBrowser.RomInfo(RomIndex);
+    if (Info == nullptr)
+    {
+        return;
+    }
+
+    CPlayTime::GAME_STATS Stats;
+    if (g_PlayTime != nullptr)
+    {
+        std::string Ident = CPlayTime::Ident(Info->CRC1, Info->CRC2, Info->Country);
+        g_PlayTime->GetGameStats(Ident.c_str(), Stats);
+    }
+
+    PLAY_STATS_DATA Data;
+    Data.Game = DisplayTitle(Info);
+    Data.Total = StatsValue(CPlayTime::Format(Stats.TotalSeconds));
+    Data.Launches = StatsValue(stdstr_f("%llux", (unsigned long long)Stats.Launches));
+    Data.FirstDuration = StatsValue(CPlayTime::Format(Stats.FirstRunSeconds));
+    Data.FirstStart = StatsValue(CPlayTime::FormatTimestamp(Stats.FirstRunStart));
+    Data.FirstEnd = StatsValue(CPlayTime::FormatTimestamp(Stats.FirstRunEnd));
+    Data.LastDuration = StatsValue(CPlayTime::Format(Stats.LastRunSeconds));
+    Data.LastStart = StatsValue(CPlayTime::FormatTimestamp(Stats.LastRunStart));
+    Data.LastEnd = StatsValue(CPlayTime::FormatTimestamp(Stats.LastRunEnd));
+    Data.LongestDuration = StatsValue(CPlayTime::Format(Stats.LongestRunSeconds));
+    Data.LongestStart = StatsValue(CPlayTime::FormatTimestamp(Stats.LongestRunStart));
+    Data.LongestEnd = StatsValue(CPlayTime::FormatTimestamp(Stats.LongestRunEnd));
+    Data.RecentRuns = Stats.RecentRuns;
+    Data.HistoryMax = 0;
+    Data.HistorySlot = 0;
+    Data.ActiveTab = 0;
+    Data.HoveredBar = -1;
+    Data.List = nullptr;
+    memset(&Data.HistoryRect, 0, sizeof(Data.HistoryRect));
+    memset(&Data.HistoryPlot, 0, sizeof(Data.HistoryPlot));
+    // The cover is normally already in the shell's cache because the browser
+    // shows it in the tiles and the table; LoadCover only queues it otherwise.
+    Data.Cover = LoadCover(Info);
+    memset(&Data.CoverRect, 0, sizeof(Data.CoverRect));
+    Data.BoldFont = nullptr;
+
+    DialogBoxParamW(GetModuleHandle(nullptr), MAKEINTRESOURCEW(IDD_Play_Stats), m_hWnd, PlayStatsProc, (LPARAM)&Data);
+}
+
 void CPJ64Plus::OnChar(WPARAM wParam)
 {
     if (!m_SearchFocused || wParam < 32)
@@ -4023,11 +4626,15 @@ void CPJ64Plus::UpdateHoverHint(SHELL_HIT Hit, int X, int Y)
     }
     case Hit_PlayTime:
     {
-        // The play time clock only exists in the grid views.
-        int Item = TileAt(X, Y);
+        int Item = m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y);
         const RECT * PlayTimeRect = nullptr;
         int RomIndex = -1;
-        if (Item >= 0 && Item < (int)m_Tiles.size())
+        if (m_ViewMode == ShellView_Table && Item >= 0 && Item < (int)m_Rows.size())
+        {
+            PlayTimeRect = &m_Rows[Item].PlayTimeRect;
+            RomIndex = m_Rows[Item].RomIndex;
+        }
+        else if (m_ViewMode != ShellView_Table && Item >= 0 && Item < (int)m_Tiles.size())
         {
             PlayTimeRect = &m_Tiles[Item].PlayTimeIconRect;
             RomIndex = m_Tiles[Item].RomIndex;
@@ -4036,8 +4643,8 @@ void CPJ64Plus::UpdateHoverHint(SHELL_HIT Hit, int X, int Y)
         if (PlayTimeRect != nullptr && Info != nullptr)
         {
             std::string PlayTime = CPlayTime::FormatWithSeconds(PlayTimeSeconds(Info));
-            Hint = PlayTime.empty() ? L"No play time recorded yet"
-                                    : L"Total play time: " + ToWide(PlayTime.c_str());
+            Hint = PlayTime.empty() ? L"No play time recorded yet (click for statistics)"
+                                    : L"Total play time: " + ToWide(PlayTime.c_str()) + L" (click for statistics)";
             Anchor = *PlayTimeRect;
         }
         break;
@@ -4351,6 +4958,18 @@ void CPJ64Plus::OnMouseDown(int X, int Y, bool DoubleClick)
         return;
     }
     case Hit_PlayTime:
+    {
+        int Item = m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y);
+        size_t Count = m_ViewMode == ShellView_Table ? m_Rows.size() : m_Tiles.size();
+        if (Item >= 0 && Item < (int)Count)
+        {
+            SetSearchFocus(false);
+            SelectCursor(Item);
+            int RomIndex = m_ViewMode == ShellView_Table ? m_Rows[Item].RomIndex : m_Tiles[Item].RomIndex;
+            ShowPlayStats(RomIndex);
+        }
+        return;
+    }
     case Hit_Item:
     {
         int Item = m_ViewMode == ShellView_Table ? RowAt(X, Y) : TileAt(X, Y);
@@ -5517,15 +6136,16 @@ LRESULT CALLBACK CPJ64Plus::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
     case WM_SETCURSOR:
         if (Shell != nullptr && LOWORD(lParam) == HTCLIENT)
         {
-            // The file icon opens the ROM information dialog and the favourite
-            // star toggles itself, so show a hand cursor on both click targets.
+            // The file icon opens the ROM information dialog, the favourite
+            // star toggles itself and the play time opens the statistics
+            // dialog, so show a hand cursor on all click targets.
             POINT Point = {0, 0};
             RECT Client;
             ::GetClientRect(hWnd, &Client);
             if (::GetCursorPos(&Point) && ::ScreenToClient(hWnd, &Point))
             {
                 SHELL_HIT Hit = Shell->HitTest(Point.x, Point.y, Client);
-                if (Hit == Hit_File || Hit == Hit_Favorite)
+                if (Hit == Hit_File || Hit == Hit_Favorite || Hit == Hit_PlayTime)
                 {
                     ::SetCursor(::LoadCursor(nullptr, IDC_HAND));
                     return TRUE;

@@ -52,6 +52,7 @@ private:
     struct SHELL_ROW
     {
         RECT Rect;
+        RECT PlayTimeRect;
         RECT StatusIconRect;
         RECT FileIconRect;
         RECT FavoriteIconRect;
@@ -237,6 +238,7 @@ private:
     void ApplyFilters(bool ResetScroll = true);
     void ClearSearch(void);
     void LaunchSelected(void);
+    void ShowPlayStats(int RomIndex);
     void ScrollTo(int Offset);
 
     void LoadFavorites(void);

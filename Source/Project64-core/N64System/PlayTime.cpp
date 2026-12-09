@@ -6,6 +6,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -26,13 +27,46 @@ const uint64_t MaxSampleUs = 1000000;
 const uint64_t CheckpointIntervalUs = 15000000;
 
 const char * PlayTimeSection = "PlayTime";
+const char * StatsSection = "Stats";
 const char * SessionSection = "Session";
+
+// Number of recent run durations kept per game for the history chart.
+const size_t RecentRunLimit = 20;
+
+std::vector<std::string> SplitFields(const std::string & Value, char Separator)
+{
+    std::vector<std::string> Fields;
+    size_t Start = 0;
+    while (true)
+    {
+        size_t Sep = Value.find(Separator, Start);
+        if (Sep == std::string::npos)
+        {
+            Fields.push_back(Value.substr(Start));
+            return Fields;
+        }
+        Fields.push_back(Value.substr(Start, Sep - Start));
+        Start = Sep + 1;
+    }
+}
+
+uint64_t ReadNumber(const std::string & Value)
+{
+    char * End = nullptr;
+    unsigned long long Parsed = strtoull(Value.c_str(), &End, 10);
+    if (End == Value.c_str() || (End != nullptr && *End != 0))
+    {
+        return 0;
+    }
+    return (uint64_t)Parsed;
+}
 }
 
 CPlayTime::CPlayTime(void) :
     m_AccumUs(0),
     m_SinceCheckpointUs(0),
     m_CheckpointSeconds(0),
+    m_SessionStart(0),
     m_SessionActive(false),
     m_Paused(false),
     m_Dirty(false),
@@ -51,10 +85,12 @@ void CPlayTime::Initialize(void)
     m_FileName.clear();
     m_CheckpointFile.clear();
     m_Times.clear();
+    m_Stats.clear();
     m_Dirty = false;
     m_CheckpointRecovered = false;
     m_SinceCheckpointUs = 0;
     m_CheckpointSeconds = 0;
+    m_SessionStart = 0;
 
     CPath Base(g_Settings->LoadStringVal(Cmd_BaseDirectory).c_str(), "");
     Base.AppendDirectory("Config");
@@ -76,6 +112,7 @@ void CPlayTime::CleanUp(void)
 
     CGuard Guard(m_CS);
     m_Times.clear();
+    m_Stats.clear();
     m_FileName.clear();
     m_CheckpointFile.clear();
 }
@@ -96,6 +133,16 @@ void CPlayTime::StartSession(const char * Ident)
     m_SessionActive = !m_SessionIdent.empty();
     m_Paused = false;
     m_Last.SetToNow();
+    m_SessionStart = (uint64_t)std::time(nullptr);
+
+    if (m_SessionActive)
+    {
+        // Launches are known as soon as the game boots, so persist them now
+        // instead of waiting for the session to finish.
+        m_Stats[m_SessionIdent].Launches++;
+        m_Dirty = true;
+        SaveIfDirtyLocked();
+    }
 }
 
 void CPlayTime::Tick(void)
@@ -187,6 +234,29 @@ void CPlayTime::FinishSession(void)
         }
         m_Times[m_SessionIdent] += Seconds;
         m_Dirty = true;
+
+        uint64_t End = (uint64_t)std::time(nullptr);
+        GAME_RECORD & Record = m_Stats[m_SessionIdent];
+        if (Record.FirstRunStart == 0)
+        {
+            Record.FirstRunStart = m_SessionStart;
+            Record.FirstRunEnd = End;
+            Record.FirstRunSeconds = Seconds;
+        }
+        Record.LastRunStart = m_SessionStart;
+        Record.LastRunEnd = End;
+        Record.LastRunSeconds = Seconds;
+        Record.RecentRuns.push_back(Seconds);
+        if (Record.RecentRuns.size() > RecentRunLimit)
+        {
+            Record.RecentRuns.erase(Record.RecentRuns.begin());
+        }
+        if (Record.LongestRunSeconds == 0 || Seconds > Record.LongestRunSeconds)
+        {
+            Record.LongestRunSeconds = Seconds;
+            Record.LongestRunStart = m_SessionStart;
+            Record.LongestRunEnd = End;
+        }
     }
 
     m_SessionIdent.clear();
@@ -267,9 +337,10 @@ void CPlayTime::WriteCheckpointLocked(void)
         return;
     }
 
-    bool Ok = fprintf(File, "[%s]\r\nIdent=%s\r\nSeconds=%llu\r\n",
+    bool Ok = fprintf(File, "[%s]\r\nIdent=%s\r\nSeconds=%llu\r\nStart=%llu\r\n",
                       SessionSection, m_SessionIdent.c_str(),
-                      (unsigned long long)TotalSeconds) >= 0;
+                      (unsigned long long)TotalSeconds,
+                      (unsigned long long)m_SessionStart) >= 0;
     if (fflush(File) != 0)
     {
         Ok = false;
@@ -336,6 +407,8 @@ void CPlayTime::RecoverCheckpointLocked(void)
     std::string Ident;
     uint64_t Seconds = 0;
     bool HasSeconds = false;
+    uint64_t Start = 0;
+    bool HasStart = false;
     char Buffer[512];
     while (fgets(Buffer, sizeof(Buffer), File) != nullptr)
     {
@@ -362,6 +435,17 @@ void CPlayTime::RecoverCheckpointLocked(void)
                 HasSeconds = true;
             }
         }
+        else if (Line.find("Start=") == 0)
+        {
+            const char * Value = Line.c_str() + 6;
+            char * End = nullptr;
+            unsigned long long Parsed = strtoull(Value, &End, 10);
+            if (End != Value && End != nullptr && *End == 0 && Parsed != 0)
+            {
+                Start = (uint64_t)Parsed;
+                HasStart = true;
+            }
+        }
     }
     bool ReadError = ferror(File) != 0;
     fclose(File);
@@ -377,10 +461,53 @@ void CPlayTime::RecoverCheckpointLocked(void)
         return;
     }
 
+    bool Changed = false;
+
     std::map<std::string, uint64_t>::iterator Found = m_Times.find(Ident);
     if (Found == m_Times.end() || Found->second < Seconds)
     {
         m_Times[Ident] = Seconds;
+        Changed = true;
+    }
+
+    // A crash ends the session without FinishSession, so rebuild the session
+    // statistics from the checkpoint as well.
+    if (HasStart)
+    {
+        GAME_RECORD & Record = m_Stats[Ident];
+        uint64_t End = Start + Seconds;
+        bool IsNewRun = Start > Record.LastRunStart;
+        if (Record.FirstRunStart == 0 || Start < Record.FirstRunStart)
+        {
+            Record.FirstRunStart = Start;
+            Record.FirstRunEnd = End;
+            Record.FirstRunSeconds = Seconds;
+        }
+        if (Start >= Record.LastRunStart)
+        {
+            Record.LastRunStart = Start;
+            Record.LastRunEnd = End;
+            Record.LastRunSeconds = Seconds;
+        }
+        if (IsNewRun)
+        {
+            Record.RecentRuns.push_back(Seconds);
+            if (Record.RecentRuns.size() > RecentRunLimit)
+            {
+                Record.RecentRuns.erase(Record.RecentRuns.begin());
+            }
+        }
+        if (Seconds > Record.LongestRunSeconds)
+        {
+            Record.LongestRunSeconds = Seconds;
+            Record.LongestRunStart = Start;
+            Record.LongestRunEnd = End;
+        }
+        Changed = true;
+    }
+
+    if (Changed)
+    {
         m_Dirty = true;
         if (!SaveIfDirtyLocked())
         {
@@ -411,6 +538,38 @@ uint64_t CPlayTime::GetSeconds(const char * Ident) const
     CGuard Guard(m_CS);
     std::map<std::string, uint64_t>::const_iterator Found = m_Times.find(Ident);
     return Found == m_Times.end() ? 0 : Found->second;
+}
+
+void CPlayTime::GetGameStats(const char * Ident, GAME_STATS & Stats) const
+{
+    Stats = GAME_STATS();
+    if (Ident == nullptr || Ident[0] == 0)
+    {
+        return;
+    }
+
+    CGuard Guard(m_CS);
+    std::map<std::string, uint64_t>::const_iterator TimeFound = m_Times.find(Ident);
+    if (TimeFound != m_Times.end())
+    {
+        Stats.TotalSeconds = TimeFound->second;
+    }
+
+    std::map<std::string, GAME_RECORD>::const_iterator Found = m_Stats.find(Ident);
+    if (Found != m_Stats.end())
+    {
+        Stats.FirstRunStart = Found->second.FirstRunStart;
+        Stats.FirstRunEnd = Found->second.FirstRunEnd;
+        Stats.FirstRunSeconds = Found->second.FirstRunSeconds;
+        Stats.LastRunStart = Found->second.LastRunStart;
+        Stats.LastRunEnd = Found->second.LastRunEnd;
+        Stats.LastRunSeconds = Found->second.LastRunSeconds;
+        Stats.LongestRunStart = Found->second.LongestRunStart;
+        Stats.LongestRunEnd = Found->second.LongestRunEnd;
+        Stats.LongestRunSeconds = Found->second.LongestRunSeconds;
+        Stats.Launches = Found->second.Launches;
+        Stats.RecentRuns = Found->second.RecentRuns;
+    }
 }
 
 std::string CPlayTime::Ident(uint32_t Crc1, uint32_t Crc2, uint8_t Country)
@@ -464,6 +623,31 @@ std::string CPlayTime::FormatWithSeconds(uint64_t Seconds)
     return FormatPlayTime(Seconds, true);
 }
 
+std::string CPlayTime::FormatTimestamp(uint64_t UnixTime)
+{
+    if (UnixTime == 0)
+    {
+        return std::string();
+    }
+
+    time_t Value = (time_t)UnixTime;
+    struct tm LocalTime;
+#ifdef _WIN32
+    if (localtime_s(&LocalTime, &Value) != 0)
+    {
+        return std::string();
+    }
+#else
+    if (localtime_r(&Value, &LocalTime) == nullptr)
+    {
+        return std::string();
+    }
+#endif
+    return stdstr_f("%04d-%02d-%02d %02d:%02d:%02d",
+                    LocalTime.tm_year + 1900, LocalTime.tm_mon + 1, LocalTime.tm_mday,
+                    LocalTime.tm_hour, LocalTime.tm_min, LocalTime.tm_sec);
+}
+
 void CPlayTime::Load(void)
 {
     // Do not create the file just to read it; the first finished session will.
@@ -482,6 +666,69 @@ void CPlayTime::Load(void)
         {
             m_Times[itr->first] = Seconds;
         }
+    }
+
+    m_Stats.clear();
+    CIniFile::KeyValueData StatValues;
+    Ini.GetKeyValueData(StatsSection, StatValues);
+    for (CIniFile::KeyValueData::const_iterator itr = StatValues.begin(); itr != StatValues.end(); ++itr)
+    {
+        if (itr->first.empty())
+        {
+            continue;
+        }
+
+        std::vector<std::string> Fields = SplitFields(itr->second, '|');
+
+        GAME_RECORD Record;
+        if (Fields.size() >= 9)
+        {
+            Record.FirstRunStart = ReadNumber(Fields[0]);
+            Record.FirstRunEnd = ReadNumber(Fields[1]);
+            Record.FirstRunSeconds = ReadNumber(Fields[2]);
+            Record.LastRunStart = ReadNumber(Fields[3]);
+            Record.LastRunEnd = ReadNumber(Fields[4]);
+            Record.LastRunSeconds = ReadNumber(Fields[5]);
+            Record.LongestRunStart = ReadNumber(Fields[6]);
+            Record.LongestRunEnd = ReadNumber(Fields[7]);
+            Record.LongestRunSeconds = ReadNumber(Fields[8]);
+            if (Fields.size() > 9)
+            {
+                Record.Launches = ReadNumber(Fields[9]);
+            }
+            if (Fields.size() > 10)
+            {
+                std::vector<std::string> Runs = SplitFields(Fields[10], ',');
+                for (size_t i = 0; i < Runs.size(); i++)
+                {
+                    uint64_t Seconds = ReadNumber(Runs[i]);
+                    if (Seconds > 0)
+                    {
+                        Record.RecentRuns.push_back(Seconds);
+                    }
+                }
+                if (Record.RecentRuns.size() > RecentRunLimit)
+                {
+                    Record.RecentRuns.erase(Record.RecentRuns.begin(),
+                                            Record.RecentRuns.end() - RecentRunLimit);
+                }
+            }
+        }
+        else if (Fields.size() == 5)
+        {
+            // Older builds stored only the first/last start and the longest
+            // run; the run durations and launch count were never recorded.
+            Record.FirstRunStart = ReadNumber(Fields[0]);
+            Record.LastRunStart = ReadNumber(Fields[1]);
+            Record.LongestRunSeconds = ReadNumber(Fields[2]);
+            Record.LongestRunStart = ReadNumber(Fields[3]);
+            Record.LongestRunEnd = ReadNumber(Fields[4]);
+        }
+        else
+        {
+            continue;
+        }
+        m_Stats[itr->first] = Record;
     }
 }
 
@@ -508,6 +755,41 @@ bool CPlayTime::Save(void)
         {
             Ini.SaveString(PlayTimeSection, itr->first.c_str(),
                            stdstr_f("%llu", (unsigned long long)itr->second).c_str());
+        }
+
+        Ini.DeleteSection(StatsSection);
+        for (std::map<std::string, GAME_RECORD>::const_iterator itr = m_Stats.begin(); itr != m_Stats.end(); ++itr)
+        {
+            const GAME_RECORD & Record = itr->second;
+            if (Record.FirstRunStart == 0 && Record.LastRunStart == 0 &&
+                Record.LongestRunSeconds == 0 && Record.Launches == 0)
+            {
+                continue;
+            }
+
+            std::string Runs;
+            for (size_t i = 0; i < Record.RecentRuns.size(); i++)
+            {
+                if (i > 0)
+                {
+                    Runs += ',';
+                }
+                Runs += stdstr_f("%llu", (unsigned long long)Record.RecentRuns[i]);
+            }
+
+            Ini.SaveString(StatsSection, itr->first.c_str(),
+                           stdstr_f("%llu|%llu|%llu|%llu|%llu|%llu|%llu|%llu|%llu|%llu|%s",
+                                    (unsigned long long)Record.FirstRunStart,
+                                    (unsigned long long)Record.FirstRunEnd,
+                                    (unsigned long long)Record.FirstRunSeconds,
+                                    (unsigned long long)Record.LastRunStart,
+                                    (unsigned long long)Record.LastRunEnd,
+                                    (unsigned long long)Record.LastRunSeconds,
+                                    (unsigned long long)Record.LongestRunStart,
+                                    (unsigned long long)Record.LongestRunEnd,
+                                    (unsigned long long)Record.LongestRunSeconds,
+                                    (unsigned long long)Record.Launches,
+                                    Runs.c_str()).c_str());
         }
         Ini.FlushChanges();
     }
