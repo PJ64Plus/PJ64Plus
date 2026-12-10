@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="Github/pj64plus.png" alt="PJ64+" width="480">
+</p>
+
 # PJ64+
 
 PJ64+ is a free and open-source **Nintendo 64 and 64DD emulator for Windows**. It is an
@@ -37,6 +41,33 @@ recently played list, in one consistent dark interface.
 - Not a ROM manager. PJ64+ reads your ROM directory and caches the list; it never
   renames, moves or edits your files.
 - Not affiliated with, or endorsed by, the Project64 team.
+
+## Impression
+
+Screenshots are censored for copyright reasons.
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="Github/small_grid_box_cover.jpg" alt="Small grid with box covers" width="480"><br>
+      <sub>Small grid — box covers</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="Github/small_grid_title_cover.jpg" alt="Small grid with title covers" width="480"><br>
+      <sub>Small grid — title covers</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="Github/large_grid_box_cover.jpg" alt="Large grid with box covers" width="480"><br>
+      <sub>Large grid — box covers</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="Github/table_box_cover.jpg" alt="Table view with box covers" width="480"><br>
+      <sub>Table view — box covers</sub>
+    </td>
+  </tr>
+</table>
 
 ## Features
 
