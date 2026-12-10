@@ -93,10 +93,10 @@ recently played list, in one consistent dark interface.
 
 Builds are published on the project's GitHub page: <https://github.com/PJ64Plus/PJ64Plus>
 
-- **Installer** — `Setup PJ64Plus.exe` installs to `C:\Program Files (x86)\PJ64Plus`
+- **Installer** — `Setup_PJ64Plus_v<version>.exe` installs to `C:\Program Files (x86)\PJ64Plus`
   with the emulator, plugins, language files, cheats, enhancements and licenses. It does
   not include covers; the first start creates a clean configuration.
-- **Portable ZIP** — `PJ64Plus-Win32.zip` contains the same files and does not include
+- **Portable ZIP** — `PJ64Plus-Win32_v<version>.zip` contains the same files and does not include
   cover art either. Unpack it anywhere and run `PJ64Plus.exe`. Settings, saves and logs
   stay inside that folder.
 

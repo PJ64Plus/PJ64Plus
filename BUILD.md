@@ -50,11 +50,14 @@ it is still in use. Compilation inside a project still uses multiple cores.
 ## Output
 
 ```text
-bin\Release\PJ64Plus.exe            emulator (Release, Win32)
-bin\Release\Setup PJ64Plus.exe      installer
-Package\PJ64Plus-Win32\             portable folder
-Package\PJ64Plus-Win32.zip          portable ZIP
+bin\Release\PJ64Plus.exe               emulator (Release, Win32)
+bin\Release\Setup_PJ64Plus_v3.5.1.exe  installer
+Package\PJ64Plus-Win32\                portable folder
+Package\PJ64Plus-Win32_v3.5.1.zip      portable ZIP
 ```
+
+The short version in the installer and ZIP names is read from the built executable, so
+the file names follow the program version automatically.
 
 The portable ZIP contains the executable, `Config`, `Plugin`, `Lang`, `Scripts` and empty
 `Save`, `Screenshots`, `Logs` and `Textures` folders. Caches, shader caches and

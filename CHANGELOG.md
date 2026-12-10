@@ -94,7 +94,8 @@ fork, newest first. Features that come unchanged from the base are summarised at
   not distributed, inside the repository or the releases.
 - **Installer identity of its own**: `PJ64+` name and publisher, AppId
   `{C1ABEC35-2D15-45F0-999C-12D47CDA8A9D}`, default folder `{pf32}\PJ64Plus`, fixed
-  `Setup PJ64Plus.exe` name and version information derived from the built executable.
+  `Setup_PJ64Plus_v3.5.1.exe` name and version information derived from the built
+  executable; the portable ZIP is named `PJ64Plus-Win32_v3.5.1.zip`.
   PJ64+ can be installed next to Project64 without touching it.
 - **Documentation**: a single English README, English cover documentation, a restyled
   JavaScript API page (`apidoc.htm`) in the shell theme with the PJ64+ icon as inline

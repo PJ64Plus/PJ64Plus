@@ -48,7 +48,7 @@ for %%P in ("Release" "Debug" "Release64" "Debug64") do (
         call :RemoveGlob "!OUT!\*.pdb"
         call :RemoveGlob "!OUT!\*.ilk"
         call :RemoveGlob "!OUT!\*.idb"
-        call :RemoveGlob "!OUT!\Setup PJ64Plus*.exe"
+        call :RemoveGlob "!OUT!\Setup*PJ64Plus*.exe"
         call :RemoveGlob "!OUT!\Setup Project64*.exe"
     )
 )

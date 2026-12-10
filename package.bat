@@ -65,13 +65,19 @@ if /I "%PLATFORM%"=="x64" (set "EXENAME=Project64.exe") else (set "EXENAME=PJ64P
 set "EXE=%ROOT%\bin\Release%SUFFIX%\%EXENAME%"
 set "PLUGINDIR=Plugin%SUFFIX%"
 set "OUT=%ROOT%\Package\PJ64Plus-%PLATFORM%"
-set "ZIP=%ROOT%\Package\PJ64Plus-%PLATFORM%.zip"
 
 if not exist "%EXE%" (
     echo [ERROR] Missing "%EXE%". Build %PLATFORM% first:
     echo         build.bat Release %PLATFORM% -allplugins
     exit /B 1
 )
+
+for /f "usebackq delims=" %%V in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "(Get-Item '%EXE%').VersionInfo.FileVersionRaw.ToString(3)"`) do set "SHORTVERSION=%%V"
+if not defined SHORTVERSION (
+    echo [ERROR] Could not determine the version of "%EXE%".
+    exit /B 1
+)
+set "ZIP=%ROOT%\Package\PJ64Plus-%PLATFORM%_v!SHORTVERSION!.zip"
 
 echo [%PLATFORM%] Building portable folder...
 if exist "%OUT%" rmdir /S /Q "%OUT%" >nul 2>&1

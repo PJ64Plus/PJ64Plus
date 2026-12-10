@@ -11,7 +11,9 @@ set "CONFIG=Release"
 set "OUTDIR=bin\%CONFIG%"
 set "PLUGINDIR=Plugin"
 set "PACKAGEDIR=Package\PJ64Plus-Win32"
-set "PACKAGEZIP=Package\PJ64Plus-Win32.zip"
+set "PACKAGEZIP="
+set "SETUPEXE="
+set "VERSION_TAG="
 
 echo PJ64Plus full release
 echo   Root:      %ROOT%
@@ -180,7 +182,9 @@ echo   - GLideN64 translations
 if errorlevel 1 goto fail
 
 echo [8/9] Building the installer...
-echo   - Installer
+call :DetectVersion
+if errorlevel 1 goto fail
+echo   - Installer (%VERSION_TAG%)
 "%ISCC%" /dConfiguration=%CONFIG% "%ROOT%\Source\Installer\Installer.iss"
 if errorlevel 1 goto fail
 
@@ -210,10 +214,10 @@ echo [Verify] Checking release files...
 set "MISSING=0"
 call :CheckFile "%ROOT%\%OUTDIR%\PJ64Plus.exe"
 call :CheckFile "%ROOT%\%PACKAGEZIP%"
-if exist "%ROOT%\%OUTDIR%\Setup PJ64Plus.exe" (
-    for %%Z in ("%ROOT%\%OUTDIR%\Setup PJ64Plus.exe") do echo   OK  %%~fZ ^(%%~zZ bytes^)
+if exist "%ROOT%\%SETUPEXE%" (
+    for %%Z in ("%ROOT%\%SETUPEXE%") do echo   OK  %%~fZ ^(%%~zZ bytes^)
 ) else (
-    echo   [ERROR] Missing: %OUTDIR%\Setup PJ64Plus.exe
+    echo   [ERROR] Missing: %SETUPEXE%
     set "MISSING=1"
 )
 if "!MISSING!"=="1" goto fail
@@ -221,9 +225,22 @@ if "!MISSING!"=="1" goto fail
 echo.
 echo FULL RELEASE OK.
 echo   EXE:     "%ROOT%\%OUTDIR%\PJ64Plus.exe"
-echo   Setup:   "%ROOT%\%OUTDIR%\Setup PJ64Plus.exe"
+echo   Setup:   "%ROOT%\%SETUPEXE%"
 echo   ZIP:     "%ROOT%\%PACKAGEZIP%"
 endlocal & exit /B 0
+
+:DetectVersion
+rem Use the numeric file version of the built executable so the installer and
+rem the portable ZIP carry the same short version (for example v3.5.1).
+for /f "usebackq delims=" %%V in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "(Get-Item '%ROOT%\%OUTDIR%\PJ64Plus.exe').VersionInfo.FileVersionRaw.ToString(3)"`) do set "VERSION_TAG=v%%V"
+if not defined VERSION_TAG (
+    echo [ERROR] Could not determine the program version from "%OUTDIR%\PJ64Plus.exe".
+    exit /B 1
+)
+echo   Version:   %VERSION_TAG%
+set "PACKAGEZIP=Package\PJ64Plus-Win32_%VERSION_TAG%.zip"
+set "SETUPEXE=%OUTDIR%\Setup_PJ64Plus_%VERSION_TAG%.exe"
+exit /B 0
 
 :PackagePortable
 set "OUT=%ROOT%\%PACKAGEDIR%"

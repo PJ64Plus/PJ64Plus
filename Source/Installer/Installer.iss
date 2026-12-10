@@ -1,6 +1,7 @@
 #define BaseDir ExtractFilePath(ExtractFilePath(ExtractFilePath(SourcePath)))
 #define AppVersion GetFileVersion(BaseDir + "\Bin\" + Configuration + "\PJ64Plus.exe")
 #define ShortVersion Copy(AppVersion, 1, RPos(".", AppVersion) - 1)
+#define VersionTag "v" + ShortVersion
 
 [Setup]
 AppId={{C1ABEC35-2D15-45F0-999C-12D47CDA8A9D}
@@ -14,7 +15,7 @@ AppPublisherURL=https://pj64plus.github.io
 AppSupportURL=https://pj64plus.github.io
 AppUpdatesURL=https://github.com/PJ64Plus/PJ64Plus
 OutputDir={#BaseDir}\Bin\{#Configuration}
-OutputBaseFilename=Setup PJ64Plus
+OutputBaseFilename=Setup_PJ64Plus_{#VersionTag}
 Compression=lzma2/ultra64
 WizardImageFile=installer_sidebar.bmp
 WizardSmallImageFile=PJ64Plus.bmp
