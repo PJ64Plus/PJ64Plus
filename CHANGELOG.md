@@ -12,10 +12,19 @@ fork, newest first. Features that come unchanged from the base are summarised at
 - **Grid view.** Cover tiles with title, genre, players, version, region icon and
   compatibility icon. Two densities: `Compact` and `Large`; Large scales itself so two
   full rows fit on a maximised 1080p window. The chosen density is remembered.
-- **Table view.** Columns `Game`, `Version`, `Region`, `Genre`, `Players`, `Status`, `ID`,
-  `Filename` and `Fav`. Click a header to sort, click again to reverse; the active column
-  and direction are marked with a teal arrow.
+- **Table view.** Columns `Game`, `Version`, `Region`, `Play Time`, `Genre`, `Players`,
+  `Status`, `ID`, `File` and `Fav`. Click a header to sort, click again to reverse; the
+  active column and direction are marked with a teal arrow.
+- **Per-game play time.** Play time is tracked automatically while a game runs and saved
+  to `Config\PlayTime.ini` with a `Config\PlayTime.session` checkpoint, keyed by CRC and
+  country so totals survive renaming or moving a ROM. It appears as a `Play Time` table
+  column and as a clock icon on grid tiles, with the total shown as a tooltip.
+- **Play Statistics dialog.** Clicking a game's play time opens a summary with Longest
+  run, First run, Last run, Total play time and Launched, plus a History tab that charts
+  the last 20 sessions as columns; hovering a column shows its exact duration.
 - **Library, Recent and Favorites sections**, shown as tabs below the search controls.
+  Recent is ordered by last played, newest first, and drops entries for ROMs that no
+  longer exist.
 - **Search.** Matches title, filename, full path, internal name, CartID, status, genre,
   developer, version and region. `/` focuses the field, `Esc` clears and closes it, and
   menu accelerators are ignored while typing.
@@ -98,8 +107,8 @@ fork, newest first. Features that come unchanged from the base are summarised at
   `PJ64Plus.exe`.
 - Renamed the Shell64 implementation and classes to PJ64Plus. User-visible strings
   changed; configuration keys and data file names keep their old names for compatibility.
-- Reordered the ROM table to `Game`, `Version`, `Region`, `Genre`, `Players`, `Status`,
-  `ID`, `Filename` and `Fav`.
+- Reordered the ROM table to `Game`, `Version`, `Region`, `Play Time`, `Genre`, `Players`,
+  `Status`, `ID`, `File` and `Fav`.
 - Changed the grid metadata line to genre, players and version, with the region and
   compatibility icons alongside it.
 - Renamed the Debugger menu to **Debug** and disabled the debugger by default; it remains

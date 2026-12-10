@@ -592,7 +592,7 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
         g_Settings->SaveDword(Game_CurrentSaveState, (DWORD)((MenuID - ID_CURRENT_SAVE_1) + 1));
         break;
     case ID_HELP_GITHUB: ShellExecute(nullptr, L"open", L"https://github.com/PJ64Plus/PJ64Plus", nullptr, nullptr, SW_SHOWMAXIMIZED); break;
-    case ID_HELP_WEBSITE: ShellExecute(nullptr, L"open", L"https://github.com/", nullptr, nullptr, SW_SHOWMAXIMIZED); break;
+    case ID_HELP_WEBSITE: ShellExecute(nullptr, L"open", L"https://pj64plus.github.io", nullptr, nullptr, SW_SHOWMAXIMIZED); break;
     case ID_HELP_ABOUT: CAboutDlg().DoModal(); break;
     case ID_OPTIONS_REBUILDCOVERS:
         if (g_Notify->AskYesNoQuestion(GS(MSG_REBUILD_COVERS_SURE)))

@@ -18,7 +18,8 @@ recently played list, in one consistent dark interface.
 - **A new front end on a proven core.** Emulation, plugins, save states, cheats and
   enhancements come from Project64 3.0.1; PJ64+ replaces the browser around them.
 - **A library for real collections.** Grid and table views, two grid densities, search
-  across every ROM field, `ALL / USA / EU / JAPAN` filters, favorites and recents.
+  across every ROM field, `ALL / USA / EU / JAPAN` filters, favorites, recents and
+  per-game play time with statistics.
 - **Cover art first.** Separate title art and box art sets, forgiving filename matching,
   a placeholder when art is missing, and a cache that keeps large libraries responsive.
 - **One dark interface.** Menu bar, popups, status bar, settings pages and plugin
@@ -44,15 +45,21 @@ recently played list, in one consistent dark interface.
 - **Grid and table views**, switchable at any time and sharing one filtered, sorted list
   and the same selection.
 - **Grid densities**: `Compact` and `Large`, both remembered between sessions.
-- **Table columns**: `Game`, `Version`, `Region`, `Genre`, `Players`, `Status`, `ID`,
-  `Filename` and `Fav`. Click a header to sort, click again to reverse; the active column
-  and direction are marked with a teal arrow.
+- **Table columns**: `Game`, `Version`, `Region`, `Play Time`, `Genre`, `Players`,
+  `Status`, `ID`, `File` and `Fav`. Click a header to sort, click again to reverse; the
+  active column and direction are marked with a teal arrow.
 - **Search** across title, filename, path, internal name, CartID, status, genre,
   developer, version and region. Press `/` to focus the field; `Esc` clears and closes it.
 - **Region filter** `ALL | USA | EU | JAPAN`, from the file name with the ROM header as
   fallback, combined with the active search.
-- **Library, Recent and Favorites** sections. A star in the table and on each grid tile
-  adds or removes a game without starting it; the choice is saved immediately.
+- **Library, Recent and Favorites** sections. Recent is ordered by last played, newest
+  first, and drops entries for ROMs that no longer exist. A star in the table and on each
+  grid tile adds or removes a game without starting it; the choice is saved immediately.
+- **Play time tracking.** Time per game is recorded automatically and shown as a `Play
+  Time` column and a clock icon on each grid tile; the total appears as a tooltip.
+- **Play Statistics.** Clicking a game's play time opens a dialog with the longest, first
+  and last run, total play time and launch count, plus a History tab that charts the last
+  20 sessions; hover a bar for its exact duration.
 - **Compatibility icons** for compatible, issues, unsupported and unknown statuses, with
   the full text as a tooltip after one second.
 - **Hover tooltips** explain every top-bar control.
@@ -130,26 +137,48 @@ On first start PJ64+ creates `Config\Project64.cfg`.
 
 ## Covers
 
-Cover art is not included in the source tree or the releases. Create these sets
-yourself and place them under `Config\Covers\`:
+Cover art is not included in the source tree or the releases. PJ64+ reads two
+independent PNG sets from the `Config\Covers\` folder next to `PJ64Plus.exe`:
 
 ```text
-Config\Covers\title_covers\   title logos / title art (TITLE)
-Config\Covers\box_covers\     boxes / box art (BOX)
+Config\Covers\title_covers\   title logos / title art (TITLE in the toolbar)
+Config\Covers\box_covers\     boxes / box art (BOX in the toolbar)
 ```
 
-Choose **TITLE** or **BOX** in the toolbar; the choice is remembered. For each set the
-shell tries `<CartID>.png`, then the ROM filename, the RDB good name, the database name,
-the internal ROM name and finally the filename with extension. Matching is
-case-insensitive and forgiving: text in `()`, `[]` or `{}` is ignored, punctuation
-collapses, a leading `The` or release number is optional and word order does not matter.
-The first match wins. A missing cover shows a placeholder letter; the other set is never
-used as a fallback.
+### Adding your own covers
+
+1. Open `Config\Covers\`. The installer creates `title_covers` and `box_covers`;
+   in the portable ZIP, create whichever folder is missing.
+2. Put your PNG files directly in the set you want. Use one file per game and do
+   not create subfolders; only the top level of each folder is scanned.
+3. Name each file after the game. For each set the first match in this order is
+   used:
+   1. `<CartID>.png` — for example `NSME.png`
+   2. the ROM filename without extension — for example `Super Mario 64 (USA).png`
+   3. the game's good name from the RDB
+   4. the game's database name, if it is not a placeholder
+   5. the ROM's internal name
+   6. the ROM filename including its extension
+4. Matching is case-insensitive and forgiving: text in `()`, `[]` or `{}` is
+   ignored, punctuation and repeated spaces collapse, a leading `The` or release
+   number is optional, and word order does not matter. No-Intro names therefore
+   work as-is when they match the ROM filename.
+5. Start PJ64+ and choose **TITLE** or **BOX** in the toolbar. The choice is saved
+   in `Config\Project64.cfg` as `Settings\PJ64Plus Cover Style`.
+
+A missing cover shows the game's initial as a placeholder. The selected set is
+never mixed with the other one, so TITLE stays title art and BOX stays box art.
+If a newly added cover does not appear, check the filename and choose
+**Options > Rebuild Cover Cache**.
 
 Decoded previews are cached in `Config\Covers.title.cache` and
-`Config\Covers.box.cache`. The cache is keyed by ROM filename and rebuilt automatically
-when the set changes; **Options > Rebuild Cover Cache** forces a full rebuild. See
-`Config\Covers\README.txt` for the full rules.
+`Config\Covers.box.cache`. The cache is keyed by ROM filename and rebuilt
+automatically when the set changes; **Options > Rebuild Cover Cache** forces a
+full rebuild.
+
+Box and title art are copyrighted, so PJ64+ does not distribute covers with the
+source tree or the releases. The build and packaging scripts copy only
+`Config\Covers\README.txt`; add your own sets.
 
 ## System requirements
 
@@ -172,6 +201,7 @@ Requirements, the build stages, outputs and troubleshooting are documented in
 ## Configuration and data
 
 - `Config\Project64.cfg` — settings, created on first start
+- `Config\PlayTime.ini` — per-game play time, with `Config\PlayTime.session` as checkpoint
 - `Config\Covers\` — cover art and its caches
 - `Config\Cheats\`, `Config\Enhancements\` — cheat and enhancement files
 - `Save\`, `Screenshots\`, `Logs\`, `Textures\` — user data
