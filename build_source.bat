@@ -417,7 +417,7 @@ if exist "%~1" (
 exit /B 0
 
 :usage
-echo Usage: build_all.bat
+echo Usage: build_source.bat
 echo.
 echo Builds Release Win32 with all plugins, the installer and the portable
 echo package. Cover art is not included. This script takes no arguments.

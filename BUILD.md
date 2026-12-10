@@ -3,7 +3,7 @@
 PJ64+ is built from the repository root on Windows with one script:
 
 ```bat
-build_all.bat
+build_source.bat
 ```
 
 It produces the complete 32-bit release in a single run: the executable, all plugins, the
@@ -83,7 +83,7 @@ The build is incremental. For a full rebuild, close PJ64+ and run:
 
 ```bat
 clean.bat
-build_all.bat
+build_source.bat
 ```
 
 `clean.bat` removes `build\`, `Package\`, the generated executables and symbol data,

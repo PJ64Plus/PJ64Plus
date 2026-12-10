@@ -192,7 +192,7 @@ source tree or the releases. The build and packaging scripts copy only
 
 ## Building from source
 
-PJ64+ ships as a 32-bit Windows release built with `build_all.bat`, which produces the
+PJ64+ ships as a 32-bit Windows release built with `build_source.bat`, which produces the
 executable, all plugins, the installer and the portable ZIP in one run. Cover art is not
 part of the build.
 Requirements, the build stages, outputs and troubleshooting are documented in

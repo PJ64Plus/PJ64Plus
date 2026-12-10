@@ -89,7 +89,7 @@ fork, newest first. Features that come unchanged from the base are summarised at
   the default graphics plugin, speaks the legacy Zilmar 0x103 plugin spec for Project64
   3.0.1 compatibility, ships its translations and a `GLideN64.custom.ini` with the fork
   overrides, and is selectable from the welcome screen again.
-- **Portable package** plus `build_all.bat`, which builds the Release Win32 binaries,
+- **Portable package** plus `build_source.bat`, which builds the Release Win32 binaries,
   installer and portable ZIP and then checks that every artefact exists. Cover art is
   not distributed, inside the repository or the releases.
 - **Installer identity of its own**: `PJ64+` name and publisher, AppId
@@ -119,9 +119,8 @@ fork, newest first. Features that come unchanged from the base are summarised at
 - Reduced the hover tooltip delay from two seconds to one.
 - Build scripts now target the Release layout (`bin\Release` and `Plugin\`) and use the
   vendored sources with the VS2022 toolset.
-- Combined the emulator build, plugins, installer and packaging into one `build_all.bat`
-  for Win32. `build.bat` and `package.bat` remain available for partial builds and
-  packaging; `clean.bat` still performs a full clean.
+- Combined the emulator build, plugins, installer and packaging into one `build_source.bat`
+  for Win32; `clean.bat` still performs a full clean.
 - Replaced the hand-run `rebuild-cover-cache.bat` helper with **Options > Rebuild Cover
   Cache**, which asks for confirmation, drops the in-memory thumbnails, deletes both cache
   files and regenerates them from the source PNGs with a progress bar, without leaving the
