@@ -2,8 +2,8 @@
 setlocal EnableExtensions EnableDelayedExpansion
 
 rem PJ64Plus release build for Windows.
-rem Builds the Release Win32 emulator with all plugins, the installer,
-rem the portable package and the cover pack in one run.
+rem Builds the Release Win32 emulator with all plugins, the installer and
+rem the portable package in one run. Cover art is not part of the build.
 
 cd /d "%~dp0"
 set "ROOT=%CD%"
@@ -12,15 +12,13 @@ set "OUTDIR=bin\%CONFIG%"
 set "PLUGINDIR=Plugin"
 set "PACKAGEDIR=Package\PJ64Plus-Win32"
 set "PACKAGEZIP=Package\PJ64Plus-Win32.zip"
-set "COVERSDIR=Package\PJ64Plus-Covers"
-set "COVERSZIP=Package\PJ64Plus-Covers.zip"
 
 echo PJ64Plus full release
 echo   Root:      %ROOT%
 echo   Config:    %CONFIG%
 echo   Platform:  Win32
 echo   Output:    %OUTDIR%\PJ64Plus.exe
-echo   Steps:     build + plugins, installer, portable ZIP, cover pack
+echo   Steps:     build + plugins, installer, portable ZIP
 echo.
 
 if not "%~1"=="" goto usage
@@ -181,27 +179,13 @@ echo   - GLideN64 translations
 "%MSBUILD%" "Source\GLideN64\ts2lang.vcxproj" %MSBOPTS% /t:Build
 if errorlevel 1 goto fail
 
-echo [8/9] Building the installer and staging the covers...
+echo [8/9] Building the installer...
 echo   - Installer
 "%ISCC%" /dConfiguration=%CONFIG% "%ROOT%\Source\Installer\Installer.iss"
 if errorlevel 1 goto fail
 
-echo   - Covers
-set "RUNTIMECONFIG=%ROOT%\%OUTDIR%\Config"
-if not exist "%RUNTIMECONFIG%" mkdir "%RUNTIMECONFIG%"
-if exist "%RUNTIMECONFIG%\Covers" rmdir /S /Q "%RUNTIMECONFIG%\Covers"
-if exist "%ROOT%\Config\Covers" (
-    xcopy /E /Y /I /Q "%ROOT%\Config\Covers\*" "%RUNTIMECONFIG%\Covers\" >nul
-    if errorlevel 1 (
-        echo [ERROR] Failed to copy covers.
-        goto fail
-    )
-)
-
 echo [9/9] Packaging the release...
 call :PackagePortable
-if errorlevel 1 goto fail
-call :PackageCovers
 if errorlevel 1 goto fail
 
 echo [Verify] Checking required plugins...
@@ -226,7 +210,6 @@ echo [Verify] Checking release files...
 set "MISSING=0"
 call :CheckFile "%ROOT%\%OUTDIR%\PJ64Plus.exe"
 call :CheckFile "%ROOT%\%PACKAGEZIP%"
-call :CheckFile "%ROOT%\%COVERSZIP%"
 if exist "%ROOT%\%OUTDIR%\Setup PJ64Plus.exe" (
     for %%Z in ("%ROOT%\%OUTDIR%\Setup PJ64Plus.exe") do echo   OK  %%~fZ ^(%%~zZ bytes^)
 ) else (
@@ -240,7 +223,6 @@ echo FULL RELEASE OK.
 echo   EXE:     "%ROOT%\%OUTDIR%\PJ64Plus.exe"
 echo   Setup:   "%ROOT%\%OUTDIR%\Setup PJ64Plus.exe"
 echo   ZIP:     "%ROOT%\%PACKAGEZIP%"
-echo   Covers:  "%ROOT%\%COVERSZIP%"
 endlocal & exit /B 0
 
 :PackagePortable
@@ -283,8 +265,9 @@ call :CopyTree "%ROOT%\Config\Cheats" "%OUT%\Config\Cheats"
 if errorlevel 1 exit /B 1
 call :CopyTree "%ROOT%\Config\Enhancements" "%OUT%\Config\Enhancements"
 if errorlevel 1 exit /B 1
-call :CopyTree "%ROOT%\Config\Covers" "%OUT%\Config\Covers"
-if errorlevel 1 exit /B 1
+rem Cover art is not distributed (copyright). Ship only the lookup rules so users
+rem can drop their own title_covers and box_covers sets into Config\Covers.
+if exist "%ROOT%\Config\Covers\README.txt" copy /Y "%ROOT%\Config\Covers\README.txt" "%OUT%\Config\Covers\" >nul
 
 call :CopyTree "%ROOT%\Lang" "%OUT%\Lang"
 if errorlevel 1 exit /B 1
@@ -357,57 +340,6 @@ if exist "%ZIP%" for %%Z in ("%ZIP%") do echo   ZIP:    %%~fZ ^(%%~zZ bytes^)
 echo.
 exit /B 0
 
-:PackageCovers
-set "OUT=%ROOT%\%COVERSDIR%"
-set "ZIP=%ROOT%\%COVERSZIP%"
-
-if not exist "%ROOT%\Config\Covers\title_covers" (
-    echo [ERROR] Missing "%ROOT%\Config\Covers\title_covers".
-    exit /B 1
-)
-
-echo   - Cover pack
-if exist "%OUT%" rmdir /S /Q "%OUT%" >nul 2>&1
-if exist "%OUT%" (
-    echo [ERROR] Could not remove "%OUT%".
-    exit /B 1
-)
-mkdir "%OUT%\Config\Covers" >nul 2>&1
-
-call :CopyTree "%ROOT%\Config\Covers" "%OUT%\Config\Covers"
-if errorlevel 1 exit /B 1
-
-(
-    echo PJ64Plus covers
-    echo.
-    echo Optional cover art for PJ64Plus. The game runs without it and shows an
-    echo initial letter for any game that has no cover.
-    echo.
-    echo Installation
-    echo ------------
-    echo Copy the Config folder from this archive into the PJ64+ folder, next to
-    echo PJ64Plus.exe, and merge it with the Config folder that is already there.
-    echo.
-    echo   portable ZIP:  the folder that contains PJ64Plus.exe
-    echo   installer:     C:\Program Files ^(x86^)\PJ64Plus
-    echo.
-    echo Only merge Config\Covers. Do not replace Config\Project64.cfg, the RDB
-    echo files, or the Cheats and Enhancements folders.
-    echo.
-    echo Covers are PNG files named after the ROM, for example NSME.png or
-    echo Super_Mario_64.png. See Config\Covers\README.txt for the lookup rules.
-    echo The title_covers and box_covers sets are separate; TITLE and BOX in the
-    echo toolbar choose which set the shell draws.
-) > "%OUT%\README.txt"
-
-call :CreateZip "%OUT%" "%ZIP%" "PJ64Plus-Covers" 1
-if errorlevel 1 exit /B 1
-
-echo   Folder: %OUT%
-if exist "%ZIP%" for %%Z in ("%ZIP%") do echo   ZIP:    %%~fZ ^(%%~zZ bytes^)
-echo.
-exit /B 0
-
 :CopyRequired
 if not exist "%~1" (
     echo [ERROR] Missing required file: "%~1".
@@ -470,8 +402,8 @@ exit /B 0
 :usage
 echo Usage: build_all.bat
 echo.
-echo Builds Release Win32 with all plugins, the installer, the portable
-echo package and the cover pack. This script takes no arguments.
+echo Builds Release Win32 with all plugins, the installer and the portable
+echo package. Cover art is not included. This script takes no arguments.
 endlocal & exit /B 1
 
 :fail

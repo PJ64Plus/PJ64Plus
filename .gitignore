@@ -44,6 +44,10 @@ Thumbs.db
 /Config/Covers.cache.tmp
 /Config/Covers.*.cache
 /Config/Covers.*.cache.tmp
+# cover art is not distributed with the source (copyright); only the README stays
+/Config/Covers/box_covers
+/Config/Covers/title_covers
+/Config/Covers/_original
 /Config/Enhancements-User
 /Config/PlayTime.ini
 /Config/PlayTime.ini.tmp

@@ -1,5 +1,5 @@
-# Converteert palet/transparante cover-PNG's naar 32-bit ARGB PNG.
-# Originalen worden bewaard in de map _original (niet gescand door de shell).
+# Converts palette/transparent cover PNGs to 32-bit ARGB PNG.
+# Originals are kept in the _original folder (not scanned by the shell).
 Add-Type -AssemblyName System.Drawing
 
 $Directory = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -41,7 +41,7 @@ Get-ChildItem -Path $Directory -Filter '*.png' -File | ForEach-Object {
     catch {
         $Failed++
         if (Test-Path $TempPath) { Remove-Item $TempPath -Force }
-        Write-Warning "Kon $_.Name niet converteren: $($_.Exception.Message)"
+        Write-Warning "Could not convert $_.Name`: $($_.Exception.Message)"
     }
 }
 

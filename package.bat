@@ -5,8 +5,6 @@ cd /d "%~dp0"
 set "ROOT=%CD%"
 set "TARGETS="
 
-if /I "%~1"=="covers" goto covers
-
 if "%~1"==""       set "TARGETS=Win32 x64"
 if /I "%~1"=="all"  set "TARGETS=Win32 x64"
 if /I "%~1"=="both" set "TARGETS=Win32 x64"
@@ -31,19 +29,6 @@ for %%P in (%TARGETS%) do (
     if errorlevel 1 goto fail
 )
 
-call :PackageCovers
-if errorlevel 1 goto fail
-
-echo.
-echo PACKAGE OK
-endlocal & exit /B 0
-
-:covers
-echo PJ64Plus cover pack
-echo   Root: %ROOT%
-echo.
-call :PackageCovers
-if errorlevel 1 goto fail
 echo.
 echo PACKAGE OK
 endlocal & exit /B 0
@@ -112,8 +97,9 @@ call :CopyTree "%ROOT%\Config\Cheats" "%OUT%\Config\Cheats"
 if errorlevel 1 exit /B 1
 call :CopyTree "%ROOT%\Config\Enhancements" "%OUT%\Config\Enhancements"
 if errorlevel 1 exit /B 1
-call :CopyTree "%ROOT%\Config\Covers" "%OUT%\Config\Covers"
-if errorlevel 1 exit /B 1
+rem Cover art is not distributed (copyright). Ship only the lookup rules so users
+rem can drop their own title_covers and box_covers sets into Config\Covers.
+if exist "%ROOT%\Config\Covers\README.txt" copy /Y "%ROOT%\Config\Covers\README.txt" "%OUT%\Config\Covers\" >nul
 
 call :CopyTree "%ROOT%\Lang" "%OUT%\Lang"
 if errorlevel 1 exit /B 1
@@ -206,85 +192,11 @@ if exist "%ZIP%" for %%Z in ("%ZIP%") do echo   ZIP:    %%~fZ ^(%%~zZ bytes^)
 echo.
 exit /B 0
 
-:PackageCovers
-set "COVERSOUT=%ROOT%\Package\PJ64Plus-Covers"
-set "COVERSZIP=%ROOT%\Package\PJ64Plus-Covers.zip"
-
-if not exist "%ROOT%\Config\Covers\title_covers" (
-    echo [ERROR] Missing "%ROOT%\Config\Covers\title_covers".
-    exit /B 1
-)
-
-echo [Covers] Building optional cover pack...
-if exist "%COVERSOUT%" rmdir /S /Q "%COVERSOUT%" >nul 2>&1
-if exist "%COVERSOUT%" (
-    echo [ERROR] Could not remove "%COVERSOUT%".
-    exit /B 1
-)
-mkdir "%COVERSOUT%\Config\Covers" >nul 2>&1
-
-call :CopyTree "%ROOT%\Config\Covers" "%COVERSOUT%\Config\Covers"
-if errorlevel 1 exit /B 1
-
-(
-    echo PJ64Plus covers
-    echo.
-    echo Optional cover art for PJ64Plus. The game runs without it and shows an
-    echo initial letter for any game that has no cover.
-    echo.
-    echo Installation
-    echo ------------
-    echo Copy the Config folder from this archive into the PJ64+ folder, next to
-    echo PJ64Plus.exe, and merge it with the Config folder that is already there.
-    echo.
-    echo   portable ZIP:  the folder that contains PJ64Plus.exe
-    echo   installer:     C:\Program Files ^(x86^)\PJ64Plus
-    echo.
-    echo Only merge Config\Covers. Do not replace Config\Project64.cfg, the RDB
-    echo files, or the Cheats and Enhancements folders.
-    echo.
-    echo Covers are PNG files named after the ROM, for example NSME.png or
-    echo Super_Mario_64.png. See Config\Covers\README.txt for the lookup rules.
-    echo The title_covers and box_covers sets are separate; TITLE and BOX in the
-    echo toolbar choose which set the shell draws.
-) > "%COVERSOUT%\README.txt"
-
-echo   Creating ZIP...
-if exist "%COVERSZIP%" del /F /Q "%COVERSZIP%" >nul 2>&1
-set "SEVENZIP="
-for /F "delims=" %%I in ('where 7z 2^>nul') do if not defined SEVENZIP set "SEVENZIP=%%I"
-if not defined SEVENZIP if exist "%ProgramFiles%\7-Zip\7z.exe" set "SEVENZIP=%ProgramFiles%\7-Zip\7z.exe"
-
-if defined SEVENZIP (
-    rem PNGs are already compressed, so a low level keeps this fast.
-    pushd "%ROOT%\Package"
-    "%SEVENZIP%" a -tzip -mx=1 "%COVERSZIP%" "PJ64Plus-Covers" >nul
-    if errorlevel 1 (
-        popd
-        echo [ERROR] 7-Zip could not create "%COVERSZIP%".
-        exit /B 1
-    )
-    popd
-) else (
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "Compress-Archive -LiteralPath '%COVERSOUT%' -DestinationPath '%COVERSZIP%' -CompressionLevel Optimal -Force"
-    if errorlevel 1 (
-        echo [ERROR] Could not create "%COVERSZIP%".
-        exit /B 1
-    )
-)
-
-echo   Folder: %COVERSOUT%
-if exist "%COVERSZIP%" for %%Z in ("%COVERSZIP%") do echo   ZIP:    %%~fZ ^(%%~zZ bytes^)
-echo.
-exit /B 0
-
 :usage
-echo Usage: package.bat [Win32^|x64^|all^|covers]
+echo Usage: package.bat [Win32^|x64^|all^]
 echo.
-echo Builds a portable folder and ZIP in Package\, plus the optional
-echo Package\PJ64Plus-Covers.zip with only the cover art.
+echo Builds a portable folder and ZIP in Package\. Cover art is not included.
 echo Without an argument both Win32 and x64 are packaged.
-echo "covers" builds only the cover pack.
 endlocal & exit /B 0
 
 :fail

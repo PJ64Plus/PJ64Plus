@@ -7,9 +7,9 @@ build_all.bat
 ```
 
 It produces the complete 32-bit release in a single run: the executable, all plugins, the
-installer, the portable ZIP and the cover pack. The script is self-contained; no other
-build scripts are needed. It takes no arguments, stops at the first error and returns a
-non-zero exit code.
+installer and the portable ZIP. Cover art is deliberately not part of the build. The
+script is self-contained; no other build scripts are needed. It takes no arguments, stops
+at the first error and returns a non-zero exit code.
 
 Only the Release Win32 build is supported. The vendored GLideN64 and SDL sources are part
 of the tree, so no submodules or extra downloads are needed.
@@ -38,9 +38,9 @@ of the tree, so no submodules or extra downloads are needed.
    projects. Then builds Project64-Input, GLideN64 and the GLideN64 translations.
 4. **Builds the installer.** Compiles `Source\Installer\Installer.iss` with the bundled
    Inno Setup compiler; the installer version is read from the freshly built executable.
-5. **Packages.** Copies the cover art into the runtime folder, builds the portable folder
-   and ZIP, and writes the separate cover pack. 7-Zip is used when available; otherwise
-   the ZIPs are created with PowerShell.
+5. **Packages.** Builds the portable folder and ZIP. 7-Zip is used when available;
+   otherwise the ZIP is created with PowerShell. Only `Config\Covers\README.txt` is copied
+   into the package; cover images are never distributed.
 6. **Verifies.** Confirms that the required plugins and all release artefacts exist.
 
 Projects are built one after another on purpose: several pre-build steps run
@@ -54,14 +54,13 @@ bin\Release\PJ64Plus.exe            emulator (Release, Win32)
 bin\Release\Setup PJ64Plus.exe      installer
 Package\PJ64Plus-Win32\             portable folder
 Package\PJ64Plus-Win32.zip          portable ZIP
-Package\PJ64Plus-Covers\            cover pack folder
-Package\PJ64Plus-Covers.zip         cover pack ZIP
 ```
 
 The portable ZIP contains the executable, `Config`, `Plugin`, `Lang`, `Scripts` and empty
 `Save`, `Screenshots`, `Logs` and `Textures` folders. Caches, shader caches and
 machine-specific plugin settings are deliberately left out. The installer installs the
-same runtime files without cover art and creates empty `Config\Covers` folders.
+same runtime files and creates empty `Config\Covers` folders. Neither contains cover art:
+copyrighted box and title art is not distributed with the repository or the releases.
 
 ## Version information
 

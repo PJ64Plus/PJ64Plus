@@ -25,11 +25,7 @@ back to TITLE.
 
 The selected set is remembered in Project64.cfg (Settings\PJ64Plus Cover Style).
 
-The box art in box_covers comes from the RetroArch-Nintendo-64-USA-Box-Art set
-(512x374 PNG). Feel free to replace that folder with your own set.
-
-build_all.bat copies this folder automatically to
-bin\Release\Config\Covers.
-
-The covers are also available as a separate archive: PJ64Plus-Covers.zip.
-See README.md in the source tree; that archive contains the same two folders.
+This folder is empty by default. Box and title art are copyrighted, so PJ64Plus
+does not distribute covers with the source tree or the releases; add your own
+sets. The build and packaging scripts copy only this README into the package.
+See README.md in the source tree for the rest of the cover documentation.

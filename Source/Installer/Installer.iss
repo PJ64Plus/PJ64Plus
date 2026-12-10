@@ -10,9 +10,9 @@ DefaultDirName={pf32}\PJ64Plus
 VersionInfoVersion={#AppVersion}
 VersionInfoDescription=Installation Setup of PJ64+ {#ShortVersion}
 AppPublisher=PJ64+
-AppPublisherURL=https://github.com/
-AppSupportURL=https://github.com/
-AppUpdatesURL=https://github.com/
+AppPublisherURL=https://github.com/PJ64Plus/PJ64Plus
+AppSupportURL=https://github.com/PJ64Plus/PJ64Plus
+AppUpdatesURL=https://github.com/PJ64Plus/PJ64Plus
 OutputDir={#BaseDir}\Bin\{#Configuration}
 OutputBaseFilename=Setup PJ64Plus
 Compression=lzma2/ultra64
@@ -67,7 +67,7 @@ Name: "{app}\Plugin\GFX\GLideN64"; Permissions: everyone-full
 Name: "{commondesktop}\PJ64+"; Filename: "{app}\PJ64Plus.exe"; Tasks: desktopicon
 Name: "{commonprograms}\PJ64+\PJ64+"; Filename: "{app}\PJ64Plus.exe"
 Name: "{commonprograms}\PJ64+\Uninstall PJ64+"; Filename: "{uninstallexe}"; Parameters: "/LOG"; Flags: createonlyiffileexists
-Name: "{commonprograms}\PJ64+\GitHub"; Filename: "https://github.com/"
+Name: "{commonprograms}\PJ64+\GitHub"; Filename: "https://github.com/PJ64Plus/PJ64Plus"
 
 [Tasks]
 Name: desktopicon; Description: "Create a &desktop icon"

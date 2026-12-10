@@ -31,8 +31,8 @@ recently played list, in one consistent dark interface.
 ## What it is not
 
 - Not a new emulator core. Compatibility comes from Project64 3.0.1 and its plugins.
-- Not a ROM or cover downloader. You provide your own dumps; the portable build and the
-  optional cover pack ship two curated PNG sets.
+- Not a ROM or cover downloader. You provide your own dumps and cover art; the builds do
+  not bundle any cover images.
 - Not a ROM manager. PJ64+ reads your ROM directory and caches the list; it never
   renames, moves or edits your files.
 - Not affiliated with, or endorsed by, the Project64 team.
@@ -84,17 +84,17 @@ recently played list, in one consistent dark interface.
 
 ### Download
 
-Builds are published on the project's GitHub page: <https://github.com/>
+Builds are published on the project's GitHub page: <https://github.com/PJ64Plus/PJ64Plus>
 
 - **Installer** — `Setup PJ64Plus.exe` installs to `C:\Program Files (x86)\PJ64Plus`
   with the emulator, plugins, language files, cheats, enhancements and licenses. It does
   not include covers; the first start creates a clean configuration.
-- **Portable ZIP** — `PJ64Plus-Win32.zip` contains the same files plus the PNG covers.
-  Unpack it anywhere and run `PJ64Plus.exe`. Settings, saves and logs stay inside that
-  folder.
-- **Cover pack** — `PJ64Plus-Covers.zip` contains only `Config\Covers`, for installer
-  users or to update cover art separately. Unpack it above the folder that holds
-  `PJ64Plus.exe`.
+- **Portable ZIP** — `PJ64Plus-Win32.zip` contains the same files and does not include
+  cover art either. Unpack it anywhere and run `PJ64Plus.exe`. Settings, saves and logs
+  stay inside that folder.
+
+Cover art is not distributed with the releases. Put your own PNG sets in
+`Config\Covers\title_covers` and `Config\Covers\box_covers`; see [Covers](#covers).
 
 PJ64+ uses its own installer identity and folder, so it can be installed next to an
 existing Project64 installation without touching it.
@@ -130,7 +130,8 @@ On first start PJ64+ creates `Config\Project64.cfg`.
 
 ## Covers
 
-Two PNG sets ship under `Config\Covers\`:
+Cover art is not included in the source tree or the releases. Create these sets
+yourself and place them under `Config\Covers\`:
 
 ```text
 Config\Covers\title_covers\   title logos / title art (TITLE)
@@ -163,7 +164,8 @@ when the set changes; **Options > Rebuild Cover Cache** forces a full rebuild. S
 ## Building from source
 
 PJ64+ ships as a 32-bit Windows release built with `build_all.bat`, which produces the
-executable, all plugins, the installer, the portable ZIP and the cover pack in one run.
+executable, all plugins, the installer and the portable ZIP in one run. Cover art is not
+part of the build.
 Requirements, the build stages, outputs and troubleshooting are documented in
 [BUILD.md](BUILD.md).
 

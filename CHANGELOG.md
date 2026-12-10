@@ -80,9 +80,9 @@ fork, newest first. Features that come unchanged from the base are summarised at
   the default graphics plugin, speaks the legacy Zilmar 0x103 plugin spec for Project64
   3.0.1 compatibility, ships its translations and a `GLideN64.custom.ini` with the fork
   overrides, and is selectable from the welcome screen again.
-- **Portable package and cover pack** plus `build_all.bat`, which builds the Release
-  Win32 binaries, installer, portable ZIP and cover pack and then checks that every
-  artefact exists.
+- **Portable package** plus `build_all.bat`, which builds the Release Win32 binaries,
+  installer and portable ZIP and then checks that every artefact exists. Cover art is
+  not distributed, inside the repository or the releases.
 - **Installer identity of its own**: `PJ64+` name and publisher, AppId
   `{C1ABEC35-2D15-45F0-999C-12D47CDA8A9D}`, default folder `{pf32}\PJ64Plus`, fixed
   `Setup PJ64Plus.exe` name and version information derived from the built executable.

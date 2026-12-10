@@ -591,7 +591,7 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
         g_Notify->DisplayMessage(3, stdstr_f(GS(MENU_SLOT_SAVE), GetSaveSlotString((MenuID - ID_CURRENT_SAVE_1) + 1).c_str()).c_str());
         g_Settings->SaveDword(Game_CurrentSaveState, (DWORD)((MenuID - ID_CURRENT_SAVE_1) + 1));
         break;
-    case ID_HELP_GITHUB: ShellExecute(nullptr, L"open", L"https://github.com/", nullptr, nullptr, SW_SHOWMAXIMIZED); break;
+    case ID_HELP_GITHUB: ShellExecute(nullptr, L"open", L"https://github.com/PJ64Plus/PJ64Plus", nullptr, nullptr, SW_SHOWMAXIMIZED); break;
     case ID_HELP_WEBSITE: ShellExecute(nullptr, L"open", L"https://github.com/", nullptr, nullptr, SW_SHOWMAXIMIZED); break;
     case ID_HELP_ABOUT: CAboutDlg().DoModal(); break;
     case ID_OPTIONS_REBUILDCOVERS:
