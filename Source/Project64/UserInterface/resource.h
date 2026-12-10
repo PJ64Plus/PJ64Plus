@@ -5,14 +5,10 @@
 #define IDI_PJ64_Icon                   101
 #define IDD_Rom_Information             104
 #define IDD_Key_Prompt                  108
-#define IDI_RIGHT                       110
-#define IDI_LEFT                        111
 #define IDI_SearchAccent                40201
 #define IDI_SearchMuted                 40202
 #define IDI_ListAccent                  40203
 #define IDI_ListMuted                   40204
-#define IDI_GridAccent                  40205
-#define IDI_GridMuted                   40206
 #define IDI_LibraryAccent               40207
 #define IDI_LibraryMuted                40208
 #define IDI_HistoryAccent               40209

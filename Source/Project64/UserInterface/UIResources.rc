@@ -69,9 +69,6 @@ END
 // remains consistent on all systems.
 IDI_PJ64_Icon           ICON                    "Icons\\pj64plus.ico"
 
-IDI_RIGHT               ICON                    "Icons\\right.ico"
-
-IDI_LEFT                ICON                    "Icons\\left.ico"
 IDI_SearchAccent        ICON                    "Icons\\search-accent.ico"
 
 IDI_SearchMuted         ICON                    "Icons\\search-muted.ico"
@@ -79,10 +76,6 @@ IDI_SearchMuted         ICON                    "Icons\\search-muted.ico"
 IDI_ListAccent          ICON                    "Icons\\list-accent.ico"
 
 IDI_ListMuted           ICON                    "Icons\\list-muted.ico"
-
-IDI_GridAccent          ICON                    "Icons\\layout-grid-accent.ico"
-
-IDI_GridMuted           ICON                    "Icons\\layout-grid-muted.ico"
 
 IDI_LibraryAccent       ICON                    "Icons\\library-accent.ico"
 
@@ -155,7 +148,7 @@ IDI_MenuMaximize        ICON                    "Icons\\menu-maximize.ico"
 
 IDI_MenuPin             ICON                    "Icons\\menu-pin.ico"
 
-IDI_MenuMonitor         ICON                    "Icons\\menu-monitor.ico"
+IDI_MenuMonitor         ICON                    "Icons\\menu-system.ico"
 
 IDI_MenuVolume          ICON                    "Icons\\menu-volume.ico"
 
@@ -163,13 +156,13 @@ IDI_MenuCpu             ICON                    "Icons\\menu-cpu.ico"
 
 IDI_MenuActivity        ICON                    "Icons\\menu-activity.ico"
 
-IDI_MenuSettings        ICON                    "Icons\\menu-settings.ico"
+IDI_MenuSettings        ICON                    "Icons\\menu-options.ico"
 
 IDI_MenuGithub          ICON                    "Icons\\menu-github.ico"
 
 IDI_MenuGlobe           ICON                    "Icons\\menu-globe.ico"
 
-IDI_MenuHelpCircle      ICON                    "Icons\\menu-help-circle.ico"
+IDI_MenuHelpCircle      ICON                    "Icons\\menu-help.ico"
 
 IDI_SubmenuBorder       ICON                    "Icons\\submenu-border.ico"
 
