@@ -3,7 +3,7 @@
 PJ64+ is an independent fork of Project64 3.0.1. This file records the changes in the
 fork, newest first. Features that come unchanged from the base are summarised at the end.
 
-## Unreleased — first PJ64+ release
+## 3.5.1 — first PJ64+ release
 
 ### Added
 

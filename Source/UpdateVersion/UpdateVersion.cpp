@@ -147,6 +147,24 @@ int main()
     InFile.Read(InputData.get(), FileLen);
     strvector VersionData = stdstr(std::string((char *)InputData.get(), FileLen)).Tokenize("\n");
 
+    uint32_t VersionMajor = 0, VersionMinor = 0, VersionRevision = 0;
+    for (size_t i = 0, n = VersionData.size(); i < n; i++)
+    {
+        const char * line = VersionData[i].c_str();
+        if (_strnicmp(line, "#define VERSION_MAJOR", 21) == 0)
+        {
+            VersionMajor = atoi(line + 21);
+        }
+        else if (_strnicmp(line, "#define VERSION_MINOR", 21) == 0)
+        {
+            VersionMinor = atoi(line + 21);
+        }
+        else if (_strnicmp(line, "#define VERSION_REVISION", 24) == 0)
+        {
+            VersionRevision = atoi(line + 24);
+        }
+    }
+
     CFile OutFile(DestFile, CFileBase::modeWrite | CFileBase::modeCreate);
     if (!OutFile.IsOpen())
     {
@@ -176,6 +194,13 @@ int main()
         else if (_strnicmp(line.c_str(), "#define GIT_DIRTY ", 11) == 0)
         {
             line.Format("#define GIT_DIRTY                   \"%s\"\n", BuildDirty ? "Dirty" : "");
+        }
+        else if (_strnicmp(line.c_str(), "#define VER_PRODUCT_VERSION_STR", 31) == 0)
+        {
+            // Written as a single string literal: the resource compiler omits the
+            // key terminator for even-length VERSIONINFO keys when the value is a
+            // concatenation of literals, which hid ProductVersion from Explorer.
+            line.Format("#define VER_PRODUCT_VERSION_STR     \"%u.%u.%u.%u\"\n", VersionMajor, VersionMinor, VersionRevision, VersionBuild);
         }
         if (!OutFile.Write(line.c_str(), (uint32_t)line.length()))
         {
