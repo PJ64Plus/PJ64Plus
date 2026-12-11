@@ -202,6 +202,22 @@ int main()
             // concatenation of literals, which hid ProductVersion from Explorer.
             line.Format("#define VER_PRODUCT_VERSION_STR     \"%u.%u.%u.%u\"\n", VersionMajor, VersionMinor, VersionRevision, VersionBuild);
         }
+        else if (_strnicmp(line.c_str(), "#define VER_FILE_VERSION_STR", 28) == 0)
+        {
+            // Same workaround as the product version: rc.exe mangles VERSIONINFO
+            // values built from concatenated literals, which dropped the leading
+            // major version from FileVersion in every module.
+            stdstr FileVersion = stdstr_f("%u.%u.%u.%u", VersionMajor, VersionMinor, VersionRevision, VersionBuild);
+            if (!RevisionShort.empty())
+            {
+                FileVersion += "-" + RevisionShort;
+                if (BuildDirty)
+                {
+                    FileVersion += "-Dirty";
+                }
+            }
+            line.Format("#define VER_FILE_VERSION_STR       \"%s\"\n", FileVersion.c_str());
+        }
         if (!OutFile.Write(line.c_str(), (uint32_t)line.length()))
         {
             return 0;
