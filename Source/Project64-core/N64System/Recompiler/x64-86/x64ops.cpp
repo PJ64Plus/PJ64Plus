@@ -262,6 +262,11 @@ void CX64Ops::CmpConstToVariable(void * Variable, const char * VariableName, uin
     cmp(VariableMem(Variable, VariableName, 4, asmjit::x86::r11), Const);
 }
 
+void CX64Ops::CompConstByteToVariable(void * Variable, const char * VariableName, uint8_t Const)
+{
+    cmp(VariableMem(Variable, VariableName, 1, asmjit::x86::r11), Const);
+}
+
 void CX64Ops::CmpRegToVariable(const asmjit::x86::Gp & Reg, void * Variable, const char * VariableName)
 {
     cmp(Reg.r32(), VariableMem(Variable, VariableName, 4, asmjit::x86::r11));

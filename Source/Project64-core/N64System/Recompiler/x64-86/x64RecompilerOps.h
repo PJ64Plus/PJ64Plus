@@ -209,6 +209,7 @@ public:
     void CompileExitCode();
     void CompileInPermLoop(CRegInfo & RegSet, uint32_t ProgramCounter);
     void SyncRegState(const CRegInfo & SyncTo);
+    bool SetupRegisterForLoop(CCodeBlock & BlockInfo, const CRegInfo & RegSet);
     CX64RegInfo & GetRegWorkingSet(void);
     void SetRegWorkingSet(const CX64RegInfo & RegInfo);
     bool InheritParentInfo();
@@ -227,6 +228,7 @@ public:
 
     void UpdateCounters(CRegInfo & RegSet, bool CheckTimer, bool ClearValues = false, bool UpdateTimer = true);
     void CompileSystemCheck(uint32_t TargetPC, const CRegInfo & RegSet);
+    void CompileTestInterruptPending();
     void CompileExecuteBP(void);
     void CompileExecuteDelaySlotBP(void);
     uint32_t ColdEntryOffset(void) const;
@@ -286,6 +288,10 @@ private:
     void * FprAddress(FprAccess Access, uint32_t Reg) const;
     std::string FprName(FprAccess Access, uint32_t Reg) const;
     void CompileSetFpuException(const asmjit::x86::Gp & FcsrPtr, const asmjit::x86::Gp & Flags, const asmjit::x86::Gp & Temp, asmjit::Label & Unimplemented, asmjit::Label & Exception);
+
+    static void x64CompilerBreakPoint();
+    static void x64BreakPointDelaySlot();
+    static void x64TestInterruptPending();
 
     CRecompiler *& m_Recompiler;
     CN64Rom & m_Rom;

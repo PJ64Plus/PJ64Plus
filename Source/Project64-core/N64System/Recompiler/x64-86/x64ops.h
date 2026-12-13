@@ -30,6 +30,7 @@ public:
     void JpLabel(const char * LabelName, asmjit::Label & JumpLabel);
     void JbLabel(const char * LabelName, asmjit::Label & JumpLabel);
     void CmpConstToVariable(void * Variable, const char * VariableName, uint32_t Const);
+    void CompConstByteToVariable(void * Variable, const char * VariableName, uint8_t Const);
     void CmpRegToVariable(const asmjit::x86::Gp & Reg, void * Variable, const char * VariableName);
     void MoveConstToVariable(void * Variable, const char * VariableName, uint32_t Const);
     void MoveConst64ToVariable(void * Variable, const char * VariableName, uint64_t Const);

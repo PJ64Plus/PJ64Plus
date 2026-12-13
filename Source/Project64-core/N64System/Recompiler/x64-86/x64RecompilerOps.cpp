@@ -1,11 +1,15 @@
 #include "stdafx.h"
 #if defined(__amd64__) || defined(_M_X64)
 
+#include <Project64-core/Debugger.h>
 #include <Project64-core/N64System/Interpreter/InterpreterOps.h>
+#include <Project64-core/N64System/Mips/Disk.h>
 #include <Project64-core/N64System/N64System.h>
 #include <Project64-core/N64System/Recompiler/CodeBlock.h>
 #include <Project64-core/N64System/Recompiler/CodeSection.h>
+#include <Project64-core/N64System/Recompiler/LoopAnalysis.h>
 #include <Project64-core/N64System/Recompiler/Recompiler.h>
+#include <Project64-core/N64System/Recompiler/SectionInfo.h>
 #include <Project64-core/N64System/Recompiler/x64-86/x64RecompilerOps.h>
 #include <Project64-core/N64System/SystemGlobals.h>
 
@@ -40,9 +44,152 @@ CX64RecompilerOps::~CX64RecompilerOps()
 {
 }
 
-void CX64RecompilerOps::Compile_TrapCompare(RecompilerTrapCompare /*CompareType*/)
+void CX64RecompilerOps::x64CompilerBreakPoint()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    g_Settings->SaveBool(Debugger_SteppingOps, true);
+    do
+    {
+        g_Debugger->WaitForStep();
+        if (g_DebugSettings.skipOp)
+        {
+            // Skip command if instructed by the debugger
+            g_Settings->SaveBool(Debugger_SkipOp, false);
+            g_Reg->m_PROGRAM_COUNTER += 4;
+
+            uint32_t OpcodeValue;
+            if (!g_MMU->MemoryValue32((uint32_t)g_Reg->m_PROGRAM_COUNTER, OpcodeValue))
+            {
+                g_Reg->TriggerAddressException(g_Reg->m_PROGRAM_COUNTER, EXC_RMISS);
+                g_Reg->m_PROGRAM_COUNTER = g_System->JumpToLocation();
+                g_System->m_PipelineStage = PIPELINE_STAGE_NORMAL;
+                continue;
+            }
+            continue;
+        }
+        g_System->m_OpCodes.ExecuteOps(g_GameSettings.countPerOp);
+        if (g_SyncSystem)
+        {
+            g_System->UpdateSyncCPU(g_GameSettings.countPerOp);
+            g_System->SyncSystem();
+        }
+
+    } while (g_DebugSettings.stepping);
+
+    if (g_System->PipelineStage() != PIPELINE_STAGE_NORMAL)
+    {
+        g_System->m_OpCodes.ExecuteOps(g_GameSettings.countPerOp);
+        if (g_SyncSystem)
+        {
+            g_System->UpdateSyncCPU(g_GameSettings.countPerOp);
+            g_System->SyncSystem();
+        }
+    }
+}
+
+void CX64RecompilerOps::x64BreakPointDelaySlot()
+{
+    g_System->m_OpCodes.ExecuteOps(g_GameSettings.countPerOp);
+    if (g_SyncSystem)
+    {
+        g_System->UpdateSyncCPU(g_GameSettings.countPerOp);
+        g_System->SyncSystem();
+    }
+    if (g_Debugger->ExecutionBP((uint32_t)g_Reg->m_PROGRAM_COUNTER))
+    {
+        x64CompilerBreakPoint();
+    }
+    if (g_System->PipelineStage() != PIPELINE_STAGE_NORMAL)
+    {
+        g_System->m_OpCodes.ExecuteOps(g_GameSettings.countPerOp);
+        if (g_SyncSystem)
+        {
+            g_System->UpdateSyncCPU(g_GameSettings.countPerOp);
+            g_System->SyncSystem();
+        }
+    }
+}
+
+void CX64RecompilerOps::x64TestInterruptPending()
+{
+    if (g_Reg->InterruptPending())
+    {
+        g_System->m_TestTimer = true;
+    }
+}
+
+void CX64RecompilerOps::Compile_TrapCompare(RecompilerTrapCompare CompareType)
+{
+    uintptr_t FunctAddress = 0;
+    const char * FunctName = nullptr;
+    switch (CompareType)
+    {
+    case RecompilerTrapCompare_TEQ:
+        FunctAddress = MemberFuncAddress(&R4300iOp::SPECIAL_TEQ);
+        FunctName = "R4300iOp::SPECIAL_TEQ";
+        break;
+    case RecompilerTrapCompare_TNE:
+        FunctAddress = MemberFuncAddress(&R4300iOp::SPECIAL_TNE);
+        FunctName = "R4300iOp::SPECIAL_TNE";
+        break;
+    case RecompilerTrapCompare_TGE:
+        FunctAddress = MemberFuncAddress(&R4300iOp::SPECIAL_TGE);
+        FunctName = "R4300iOp::SPECIAL_TGE";
+        break;
+    case RecompilerTrapCompare_TGEU:
+        FunctAddress = MemberFuncAddress(&R4300iOp::SPECIAL_TGEU);
+        FunctName = "R4300iOp::SPECIAL_TGEU";
+        break;
+    case RecompilerTrapCompare_TLT:
+        FunctAddress = MemberFuncAddress(&R4300iOp::SPECIAL_TLT);
+        FunctName = "R4300iOp::SPECIAL_TLT";
+        break;
+    case RecompilerTrapCompare_TLTU:
+        FunctAddress = MemberFuncAddress(&R4300iOp::SPECIAL_TLTU);
+        FunctName = "R4300iOp::SPECIAL_TLTU";
+        break;
+    case RecompilerTrapCompare_TEQI:
+        FunctAddress = MemberFuncAddress(&R4300iOp::REGIMM_TEQI);
+        FunctName = "R4300iOp::REGIMM_TEQI";
+        break;
+    case RecompilerTrapCompare_TNEI:
+        FunctAddress = MemberFuncAddress(&R4300iOp::REGIMM_TNEI);
+        FunctName = "R4300iOp::REGIMM_TNEI";
+        break;
+    case RecompilerTrapCompare_TGEI:
+        FunctAddress = MemberFuncAddress(&R4300iOp::REGIMM_TGEI);
+        FunctName = "R4300iOp::REGIMM_TGEI";
+        break;
+    case RecompilerTrapCompare_TGEIU:
+        FunctAddress = MemberFuncAddress(&R4300iOp::REGIMM_TGEIU);
+        FunctName = "R4300iOp::REGIMM_TGEIU";
+        break;
+    case RecompilerTrapCompare_TLTI:
+        FunctAddress = MemberFuncAddress(&R4300iOp::REGIMM_TLTI);
+        FunctName = "R4300iOp::REGIMM_TLTI";
+        break;
+    case RecompilerTrapCompare_TLTIU:
+        FunctAddress = MemberFuncAddress(&R4300iOp::REGIMM_TLTIU);
+        FunctName = "R4300iOp::REGIMM_TLTIU";
+        break;
+    default:
+        g_Notify->BreakPoint(__FILE__, __LINE__);
+        return;
+    }
+
+    if (m_RegWorkingSet.IsMapped(m_Opcode.rs))
+    {
+        m_RegWorkingSet.UnMap_GPR(m_Opcode.rs, true);
+    }
+    if (m_RegWorkingSet.IsMapped(m_Opcode.rt))
+    {
+        m_RegWorkingSet.UnMap_GPR(m_Opcode.rt, true);
+    }
+    m_RegWorkingSet.BeforeCallDirect();
+    m_Assembler.MoveConstToVariable(&m_System.m_OpCodes.m_Opcode.Value, "R4300iOp::m_Opcode.Value", m_Opcode.Value);
+    m_Assembler.sub(asmjit::x86::rsp, 32);
+    m_Assembler.CallThis(&m_System.m_OpCodes, FunctAddress, FunctName);
+    m_Assembler.add(asmjit::x86::rsp, 32);
+    m_RegWorkingSet.AfterCallDirect();
 }
 
 void CX64RecompilerOps::CompileCop1Test()
@@ -80,7 +227,39 @@ void CX64RecompilerOps::Compile_Branch(RecompilerBranchCompare CompareType, bool
     if (m_PipelineStage == PIPELINE_STAGE_DELAY_SLOT)
     {
         Compile_BranchCompare(CompareType);
-        g_Notify->BreakPoint(__FILE__, __LINE__);
+        if (m_Section->m_Jump.FallThrough || (!m_Section->m_Cont.FallThrough && m_Section->m_Jump.LinkLocation.isValid()))
+        {
+            LinkJump(m_Section->m_Jump);
+            m_Assembler.MoveConst64ToVariable(&g_System->m_JumpDelayLocation, "System::m_JumpDelayLocation", (uint64_t)(int64_t)(int32_t)(m_CompilePC + ((int16_t)m_Opcode.offset << 2) + 8));
+            if (m_Section->m_Cont.LinkLocation.isValid())
+            {
+                // jump to link
+                g_Notify->BreakPoint(__FILE__, __LINE__);
+            }
+        }
+
+        if (m_Section->m_Cont.FallThrough)
+        {
+            LinkJump(m_Section->m_Cont);
+            m_Assembler.MoveConst64ToVariable(&g_System->m_JumpDelayLocation, "System::m_JumpDelayLocation", (uint64_t)(int64_t)(int32_t)(m_CompilePC + 8));
+            if (m_Section->m_Jump.LinkLocation.isValid())
+            {
+                // jump to link
+                g_Notify->BreakPoint(__FILE__, __LINE__);
+            }
+        }
+
+        if (m_Section->m_Jump.LinkLocation.isValid() || m_Section->m_Cont.LinkLocation.isValid())
+        {
+            g_Notify->BreakPoint(__FILE__, __LINE__);
+        }
+        if (Link)
+        {
+            m_RegWorkingSet.Map_GPR_32bit(31, true, -1);
+            m_Assembler.MoveVariableToX64reg(m_RegWorkingSet.GetMipsRegMap(31), &g_System->m_JumpToLocation, "System::m_JumpToLocation", false);
+            m_Assembler.add(m_RegWorkingSet.GetMipsRegMap(31).r32(), 4);
+        }
+        OverflowDelaySlot(false);
     }
     else if (m_PipelineStage == PIPELINE_STAGE_NORMAL)
     {
@@ -437,12 +616,32 @@ void CX64RecompilerOps::Compile_BranchLikely(RecompilerBranchCompare CompareType
         }
         if ((m_CompilePC & 0xFFC) == 0xFFC)
         {
-            g_Notify->BreakPoint(__FILE__, __LINE__);
+            if (m_Section->m_Cont.FallThrough)
+            {
+                if (m_Section->m_Jump.LinkLocation.isValid())
+                {
+                    g_Notify->BreakPoint(__FILE__, __LINE__);
+                }
+            }
+
+            if (m_Section->m_Jump.LinkLocation.isValid() || m_Section->m_Jump.FallThrough)
+            {
+                LinkJump(m_Section->m_Jump);
+                m_Assembler.MoveConst64ToVariable(&g_System->m_JumpToLocation, "System::m_JumpToLocation", (uint64_t)(int64_t)(int32_t)m_Section->m_Jump.TargetPC);
+                OverflowDelaySlot(false);
+                m_CodeBlock.Log("      ");
+                m_CodeBlock.Log("      %s:", m_Section->m_Cont.BranchLabel.c_str());
+            }
+            else if (!m_Section->m_Cont.FallThrough)
+            {
+                g_Notify->BreakPoint(__FILE__, __LINE__);
+            }
+
+            LinkJump(m_Section->m_Cont);
+            CompileExit(m_CompilePC, m_CompilePC + 8, m_Section->m_Cont.RegSet, ExitReason_Normal);
+            return;
         }
-        else
-        {
-            m_PipelineStage = PIPELINE_STAGE_DO_DELAY_SLOT;
-        }
+        m_PipelineStage = PIPELINE_STAGE_DO_DELAY_SLOT;
 
         if (GameLinkBlocks())
         {
@@ -927,11 +1126,13 @@ void CX64RecompilerOps::J()
             OverflowDelaySlot(false);
             return;
         }
+
         R4300iOpcode DelaySlot;
         g_MMU->MemoryValue32((uint32_t)(m_CompilePC + 4), DelaySlot.Value);
         if (R4300iInstruction(m_CompilePC + 4, DelaySlot.Value).HasDelaySlot())
         {
-            g_Notify->BreakPoint(__FILE__, __LINE__);
+            m_Assembler.MoveConst64ToVariable(&g_System->m_JumpToLocation, "System::m_JumpToLocation", (uint64_t)(int64_t)(int32_t)((m_CompilePC & 0xF0000000) + (m_Opcode.target << 2)));
+            m_PipelineStage = PIPELINE_STAGE_DO_DELAY_SLOT;
             return;
         }
 
@@ -1261,8 +1462,8 @@ void CX64RecompilerOps::ORI()
 
     if (g_GameSettings.fastSP && m_Opcode.rs == 29 && m_Opcode.rt == 29)
     {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
-        return;
+        const asmjit::x86::Gp StackReg = m_RegWorkingSet.Map_MemoryStack(asmjit::x86::Gpq(), true, true);
+        m_Assembler.or_(StackReg.r64(), m_Opcode.immediate);
     }
 
     if (m_RegWorkingSet.IsConst(m_Opcode.rs))
@@ -1296,7 +1497,8 @@ void CX64RecompilerOps::ORI()
 
     if (g_GameSettings.fastSP && m_Opcode.rt == 29 && m_Opcode.rs != 29)
     {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
+        m_RegWorkingSet.ResetRegisterProtection();
+        ResetMemoryStack();
     }
 }
 
@@ -1466,17 +1668,49 @@ void CX64RecompilerOps::DADDIU()
 
 void CX64RecompilerOps::LDL()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    if (m_Opcode.base != 0)
+    {
+        m_RegWorkingSet.UnMap_GPR(m_Opcode.base, true);
+    }
+
+    if (m_Opcode.rt != 0)
+    {
+        m_RegWorkingSet.UnMap_GPR(m_Opcode.rt, true);
+    }
+
+    m_RegWorkingSet.BeforeCallDirect();
+    m_Assembler.MoveConstToVariable(&m_System.m_OpCodes.m_Opcode.Value, "R4300iOp::m_Opcode.Value", m_Opcode.Value);
+    m_Assembler.sub(asmjit::x86::rsp, 32);
+    m_Assembler.CallThis(&m_System.m_OpCodes, MemberFuncAddress(&R4300iOp::LDL), "R4300iOp::LDL");
+    m_Assembler.add(asmjit::x86::rsp, 32);
+    m_RegWorkingSet.AfterCallDirect();
 }
 
 void CX64RecompilerOps::LDR()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    if (m_Opcode.base != 0)
+    {
+        m_RegWorkingSet.UnMap_GPR(m_Opcode.base, true);
+    }
+
+    if (m_Opcode.rt != 0)
+    {
+        m_RegWorkingSet.UnMap_GPR(m_Opcode.rt, true);
+    }
+
+    m_RegWorkingSet.BeforeCallDirect();
+    m_Assembler.MoveConstToVariable(&m_System.m_OpCodes.m_Opcode.Value, "R4300iOp::m_Opcode.Value", m_Opcode.Value);
+    m_Assembler.sub(asmjit::x86::rsp, 32);
+    m_Assembler.CallThis(&m_System.m_OpCodes, MemberFuncAddress(&R4300iOp::LDR), "R4300iOp::LDR");
+    m_Assembler.add(asmjit::x86::rsp, 32);
+    m_RegWorkingSet.AfterCallDirect();
 }
 
 void CX64RecompilerOps::RESERVED31()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    m_RegWorkingSet.SetBlockCycleCount(m_RegWorkingSet.GetBlockCycleCount() + g_GameSettings.countPerOp);
+    CompileExit(m_CompilePC, m_CompilePC, m_RegWorkingSet, ExitReason_IllegalInstruction, nullptr);
+    m_PipelineStage = PIPELINE_STAGE_END_BLOCK;
 }
 
 void CX64RecompilerOps::LB()
@@ -1558,19 +1792,14 @@ void CX64RecompilerOps::LW()
         m_Assembler.movsxd(DestReg.r64(), asmjit::x86::dword_ptr(StackReg, (int32_t)((int16_t)m_Opcode.offset)));
         if (m_Opcode.rt == 29)
         {
-            g_Notify->BreakPoint(__FILE__, __LINE__);
+            m_RegWorkingSet.ResetRegisterProtection();
+            ResetMemoryStack();
         }
         return;
     }
 
     if (m_RegWorkingSet.IsConst(m_Opcode.base))
     {
-        if (!m_RegWorkingSet.Is32Bit(m_Opcode.base))
-        {
-            g_Notify->BreakPoint(__FILE__, __LINE__);
-            return;
-        }
-
         const uint32_t Address = m_RegWorkingSet.GetMipsRegLo(m_Opcode.base) + (int16_t)m_Opcode.offset;
         if ((Address & 3u) != 0)
         {
@@ -1579,7 +1808,6 @@ void CX64RecompilerOps::LW()
         }
         if (m_Opcode.rt == 0)
         {
-            g_Notify->BreakPoint(__FILE__, __LINE__);
             return;
         }
         m_RegWorkingSet.Map_GPR_32bit(m_Opcode.rt, true, -1);
@@ -1588,11 +1816,6 @@ void CX64RecompilerOps::LW()
     }
 
     m_RegWorkingSet.ProtectGPR(m_Opcode.base);
-    if (m_RegWorkingSet.IsMapped(m_Opcode.base) && m_RegWorkingSet.Is32Bit(m_Opcode.base) && !m_RegWorkingSet.IsSigned(m_Opcode.base))
-    {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
-        return;
-    }
     const asmjit::x86::Gp AddressReg = BaseOffsetAddress();
     CRegInfo ExitRegSet = m_RegWorkingSet.WithAddedCycles(g_GameSettings.countPerOp);
 
@@ -1670,7 +1893,8 @@ void CX64RecompilerOps::LW()
     m_Assembler.bind(AfterLoad);
     if (g_GameSettings.fastSP && m_Opcode.rt == 29)
     {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
+        m_RegWorkingSet.ResetRegisterProtection();
+        ResetMemoryStack();
     }
 }
 
@@ -1745,7 +1969,34 @@ void CX64RecompilerOps::LWR()
 
 void CX64RecompilerOps::LWU()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    if (m_Opcode.rt == 0)
+    {
+        return;
+    }
+
+    if (m_RegWorkingSet.IsConst(m_Opcode.base) && m_RegWorkingSet.Is32Bit(m_Opcode.base))
+    {
+        const uint32_t Address = m_RegWorkingSet.GetMipsRegLo(m_Opcode.base) + (int16_t)m_Opcode.offset;
+        if (g_DebugSettings.haveReadBP && g_Debugger != nullptr)
+        {
+            g_Notify->BreakPoint(__FILE__, __LINE__);
+            return;
+        }
+
+        // An aligned known address directly in RDRAM can be read without going through the memory map,
+        // everything else (including the address error for a misaligned address) uses the general path below
+        uint32_t PAddr = 0;
+        if ((Address & 3) == 0 && Address >= 0x80000000 && Address < 0xC0000000 && m_MMU.VAddrToPAddr(Address, PAddr) && PAddr < m_MMU.RdramSize())
+        {
+            m_RegWorkingSet.Map_GPR_32bit(m_Opcode.rt, false, -1);
+            LW_KnownAddress(m_RegWorkingSet.GetMipsRegMap(m_Opcode.rt), Address, false);
+            return;
+        }
+    }
+
+    m_RegWorkingSet.Map_GPR_32bit(m_Opcode.rt, false, m_Opcode.base == m_Opcode.rt ? m_Opcode.rt : -1);
+    asmjit::x86::Gp AddressReg;
+    CompileLoadMemoryValue(AddressReg, m_RegWorkingSet.GetMipsRegMap(m_Opcode.rt), asmjit::x86::Gp(), 32, false);
 }
 
 void CX64RecompilerOps::SB()
@@ -1873,17 +2124,8 @@ void CX64RecompilerOps::SW()
         return;
     }
 
-    if (m_RegWorkingSet.IsMapped(m_Opcode.base) && m_RegWorkingSet.Is32Bit(m_Opcode.base) && !m_RegWorkingSet.IsSigned(m_Opcode.base))
-    {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
-    }
-
     if (m_RegWorkingSet.IsConst(m_Opcode.base))
     {
-        if (!m_RegWorkingSet.Is32Bit(m_Opcode.base))
-        {
-            g_Notify->BreakPoint(__FILE__, __LINE__);
-        }
         const uint32_t Address = m_RegWorkingSet.GetMipsRegLo(m_Opcode.base) + (int16_t)m_Opcode.offset;
         if ((Address & 3u) != 0)
         {
@@ -1895,21 +2137,28 @@ void CX64RecompilerOps::SW()
             g_Notify->BreakPoint(__FILE__, __LINE__);
             return;
         }
-        if (m_RegWorkingSet.IsConst(m_Opcode.rt))
+
+        // A known address directly in RDRAM can be written without going through the memory map,
+        // everything else uses the general path below
+        uint32_t PAddr = 0;
+        if (Address >= 0x80000000 && Address < 0xC0000000 && !g_GameSettings.smmStoreInstruc && m_MMU.VAddrToPAddr(Address, PAddr) && PAddr < m_MMU.RdramSize())
         {
-            SW_KnownAddress(Address, nullptr, m_RegWorkingSet.GetMipsRegLo(m_Opcode.rt));
+            if (m_RegWorkingSet.IsConst(m_Opcode.rt))
+            {
+                SW_KnownAddress(Address, nullptr, m_RegWorkingSet.GetMipsRegLo(m_Opcode.rt));
+            }
+            else if (m_RegWorkingSet.IsMapped(m_Opcode.rt))
+            {
+                m_RegWorkingSet.ProtectGPR(m_Opcode.rt);
+                SW_KnownAddress(Address, &m_RegWorkingSet.GetMipsRegMap(m_Opcode.rt), 0);
+            }
+            else
+            {
+                const asmjit::x86::Gp TempReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpd(), m_Opcode.rt);
+                SW_KnownAddress(Address, &TempReg, 0);
+            }
+            return;
         }
-        else if (m_RegWorkingSet.IsMapped(m_Opcode.rt))
-        {
-            m_RegWorkingSet.ProtectGPR(m_Opcode.rt);
-            SW_KnownAddress(Address, &m_RegWorkingSet.GetMipsRegMap(m_Opcode.rt), 0);
-        }
-        else
-        {
-            const asmjit::x86::Gp TempReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpd(), m_Opcode.rt);
-            SW_KnownAddress(Address, &TempReg, 0);
-        }
-        return;
     }
 
     if (m_RegWorkingSet.IsMapped(m_Opcode.rt))
@@ -1960,7 +2209,8 @@ void CX64RecompilerOps::SW()
     }
 
     m_RegWorkingSet.BeforeCallDirect();
-    m_Assembler.mov(asmjit::x86::edx, AddressReg.r32());
+    // Set the value argument before the address argument: ValueReg can be edx itself,
+    // in which case writing the address to edx first would clobber the value.
     if (m_RegWorkingSet.IsConst(m_Opcode.rt))
     {
         m_Assembler.mov(asmjit::x86::r8d, m_RegWorkingSet.GetMipsRegLo(m_Opcode.rt));
@@ -1969,6 +2219,7 @@ void CX64RecompilerOps::SW()
     {
         m_Assembler.mov(asmjit::x86::r8d, ValueReg.r32());
     }
+    m_Assembler.mov(asmjit::x86::edx, AddressReg.r32());
     m_Assembler.sub(asmjit::x86::rsp, 32);
     m_Assembler.CallThis(&m_MMU, MemberFuncAddress(&CMipsMemoryVM::SW_VAddr32), "CMipsMemoryVM::SW_VAddr32");
     m_Assembler.add(asmjit::x86::rsp, 32);
@@ -1997,12 +2248,42 @@ void CX64RecompilerOps::SWR()
 
 void CX64RecompilerOps::SDL()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    if (m_Opcode.base != 0)
+    {
+        m_RegWorkingSet.UnMap_GPR(m_Opcode.base, true);
+    }
+
+    if (m_Opcode.rt != 0)
+    {
+        m_RegWorkingSet.UnMap_GPR(m_Opcode.rt, true);
+    }
+
+    m_RegWorkingSet.BeforeCallDirect();
+    m_Assembler.MoveConstToVariable(&m_System.m_OpCodes.m_Opcode.Value, "R4300iOp::m_Opcode.Value", m_Opcode.Value);
+    m_Assembler.sub(asmjit::x86::rsp, 32);
+    m_Assembler.CallThis(&m_System.m_OpCodes, MemberFuncAddress(&R4300iOp::SDL), "R4300iOp::SDL");
+    m_Assembler.add(asmjit::x86::rsp, 32);
+    m_RegWorkingSet.AfterCallDirect();
 }
 
 void CX64RecompilerOps::SDR()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    if (m_Opcode.base != 0)
+    {
+        m_RegWorkingSet.UnMap_GPR(m_Opcode.base, true);
+    }
+
+    if (m_Opcode.rt != 0)
+    {
+        m_RegWorkingSet.UnMap_GPR(m_Opcode.rt, true);
+    }
+
+    m_RegWorkingSet.BeforeCallDirect();
+    m_Assembler.MoveConstToVariable(&m_System.m_OpCodes.m_Opcode.Value, "R4300iOp::m_Opcode.Value", m_Opcode.Value);
+    m_Assembler.sub(asmjit::x86::rsp, 32);
+    m_Assembler.CallThis(&m_System.m_OpCodes, MemberFuncAddress(&R4300iOp::SDR), "R4300iOp::SDR");
+    m_Assembler.add(asmjit::x86::rsp, 32);
+    m_RegWorkingSet.AfterCallDirect();
 }
 
 void CX64RecompilerOps::CACHE()
@@ -2060,15 +2341,6 @@ void CX64RecompilerOps::CACHE()
 void CX64RecompilerOps::LL()
 {
     m_RegWorkingSet.ProtectGPR(m_Opcode.base);
-    if (m_RegWorkingSet.IsMapped(m_Opcode.base) && m_RegWorkingSet.Is32Bit(m_Opcode.base) && !m_RegWorkingSet.IsSigned(m_Opcode.base))
-    {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
-    }
-    if (m_RegWorkingSet.IsConst(m_Opcode.base) && !m_RegWorkingSet.Is32Bit(m_Opcode.base))
-    {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
-        return;
-    }
 
     asmjit::x86::Gp ValueReg;
     if (m_Opcode.rt == 0)
@@ -2105,10 +2377,6 @@ void CX64RecompilerOps::LWC1()
     CompileCop1Test();
 
     m_RegWorkingSet.ProtectGPR(m_Opcode.base);
-    if (m_RegWorkingSet.IsMapped(m_Opcode.base) && m_RegWorkingSet.Is32Bit(m_Opcode.base) && !m_RegWorkingSet.IsSigned(m_Opcode.base))
-    {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
-    }
 
     const asmjit::x86::Gp ValueReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpd(), -1);
     asmjit::x86::Gp AddressReg;
@@ -2122,10 +2390,6 @@ void CX64RecompilerOps::LDC1()
     CompileCop1Test();
 
     m_RegWorkingSet.ProtectGPR(m_Opcode.base);
-    if (m_RegWorkingSet.IsMapped(m_Opcode.base) && m_RegWorkingSet.Is32Bit(m_Opcode.base) && !m_RegWorkingSet.IsSigned(m_Opcode.base))
-    {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
-    }
 
     const asmjit::x86::Gp ValueReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpq(), -1, asmjit::RegType::kX86_Gpq);
     asmjit::x86::Gp AddressReg;
@@ -2149,10 +2413,6 @@ void CX64RecompilerOps::LD()
         m_Assembler.mov(DestReg.r64(), asmjit::x86::qword_ptr(StackReg, (int32_t)((int16_t)m_Opcode.offset)));
         m_Assembler.ror(DestReg.r64(), 32);
     }
-    else if (m_RegWorkingSet.IsConst(m_Opcode.base) && !m_RegWorkingSet.Is32Bit(m_Opcode.base))
-    {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
-    }
     else
     {
         // A constant address that is aligned and in KSEG0/KSEG1 RDRAM can be read directly,
@@ -2175,10 +2435,6 @@ void CX64RecompilerOps::LD()
         else
         {
             m_RegWorkingSet.ProtectGPR(m_Opcode.base);
-            if (m_RegWorkingSet.IsMapped(m_Opcode.base) && m_RegWorkingSet.Is32Bit(m_Opcode.base) && !m_RegWorkingSet.IsSigned(m_Opcode.base))
-            {
-                g_Notify->BreakPoint(__FILE__, __LINE__);
-            }
 
             if (m_RegWorkingSet.IsMapped(m_Opcode.rt))
             {
@@ -2199,15 +2455,6 @@ void CX64RecompilerOps::LD()
 void CX64RecompilerOps::SC()
 {
     m_RegWorkingSet.ProtectGPR(m_Opcode.base);
-    if (m_RegWorkingSet.IsMapped(m_Opcode.base) && m_RegWorkingSet.Is32Bit(m_Opcode.base) && !m_RegWorkingSet.IsSigned(m_Opcode.base))
-    {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
-    }
-    if (m_RegWorkingSet.IsConst(m_Opcode.base) && !m_RegWorkingSet.Is32Bit(m_Opcode.base))
-    {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
-        return;
-    }
 
     asmjit::x86::Gp ValueReg;
     if (!m_RegWorkingSet.IsConst(m_Opcode.rt))
@@ -2288,10 +2535,6 @@ void CX64RecompilerOps::SWC1()
     CompileCop1Test();
 
     m_RegWorkingSet.ProtectGPR(m_Opcode.base);
-    if (m_RegWorkingSet.IsMapped(m_Opcode.base) && m_RegWorkingSet.Is32Bit(m_Opcode.base) && !m_RegWorkingSet.IsSigned(m_Opcode.base))
-    {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
-    }
 
     const asmjit::x86::Gp ValueReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpq(), -1, asmjit::RegType::kX86_Gpq);
     m_Assembler.MoveVariable32ToX64reg(ValueReg, FprAddress(FprAccess_S, m_Opcode.ft), FprName(FprAccess_S, m_Opcode.ft).c_str());
@@ -2303,10 +2546,6 @@ void CX64RecompilerOps::SDC1()
     CompileCop1Test();
 
     m_RegWorkingSet.ProtectGPR(m_Opcode.base);
-    if (m_RegWorkingSet.IsMapped(m_Opcode.base) && m_RegWorkingSet.Is32Bit(m_Opcode.base) && !m_RegWorkingSet.IsSigned(m_Opcode.base))
-    {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
-    }
 
     const asmjit::x86::Gp ValueReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpq(), -1, asmjit::RegType::kX86_Gpq);
     m_Assembler.MoveVariable64ToX64reg(ValueReg, FprAddress(FprAccess_D, m_Opcode.ft), FprName(FprAccess_D, m_Opcode.ft).c_str());
@@ -2315,12 +2554,6 @@ void CX64RecompilerOps::SDC1()
 
 void CX64RecompilerOps::SD()
 {
-    if (m_RegWorkingSet.IsConst(m_Opcode.base) && !m_RegWorkingSet.Is32Bit(m_Opcode.base))
-    {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
-        return;
-    }
-
     uint32_t PAddr = 0;
     bool KnownRdram = false;
     if (m_RegWorkingSet.IsConst(m_Opcode.base) && !g_DebugSettings.haveWriteBP && !g_GameSettings.smmStoreInstruc)
@@ -2500,9 +2733,26 @@ void CX64RecompilerOps::SPECIAL_SRLV()
         return;
     }
 
-    if (m_RegWorkingSet.IsKnown(m_Opcode.rs) && m_RegWorkingSet.IsConst(m_Opcode.rs))
+    if (m_RegWorkingSet.IsConst(m_Opcode.rs))
     {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
+        const uint8_t Shift = (uint8_t)(m_RegWorkingSet.GetMipsRegLo(m_Opcode.rs) & 0x1F);
+        if (m_RegWorkingSet.IsConst(m_Opcode.rt))
+        {
+            if (m_RegWorkingSet.IsMapped(m_Opcode.rd))
+            {
+                m_RegWorkingSet.UnMap_GPR(m_Opcode.rd, false);
+            }
+            m_RegWorkingSet.SetMipsRegLo(m_Opcode.rd, m_RegWorkingSet.GetMipsRegLo(m_Opcode.rt) >> Shift);
+            m_RegWorkingSet.SetMipsRegState(m_Opcode.rd, CRegInfo::STATE_CONST_32_SIGN);
+        }
+        else
+        {
+            m_RegWorkingSet.Map_GPR_32bit(m_Opcode.rd, true, m_Opcode.rt);
+            if (Shift != 0)
+            {
+                m_Assembler.shr(m_RegWorkingSet.GetMipsRegMap(m_Opcode.rd).r32(), Shift);
+            }
+        }
     }
     else
     {
@@ -2515,7 +2765,56 @@ void CX64RecompilerOps::SPECIAL_SRLV()
 
 void CX64RecompilerOps::SPECIAL_SRAV()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    if (m_Opcode.rd == 0)
+    {
+        return;
+    }
+
+    if (m_RegWorkingSet.IsConst(m_Opcode.rs))
+    {
+        const uint8_t Shift = (uint8_t)(m_RegWorkingSet.GetMipsRegLo(m_Opcode.rs) & 0x1F);
+        if (m_RegWorkingSet.IsConst(m_Opcode.rt))
+        {
+            if (m_RegWorkingSet.IsMapped(m_Opcode.rd))
+            {
+                m_RegWorkingSet.UnMap_GPR(m_Opcode.rd, false);
+            }
+            m_RegWorkingSet.SetMipsRegLo(m_Opcode.rd, m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rt) >> Shift);
+            m_RegWorkingSet.SetMipsRegState(m_Opcode.rd, CRegInfo::STATE_CONST_32_SIGN);
+        }
+        else if (m_RegWorkingSet.IsMapped(m_Opcode.rt) && m_RegWorkingSet.Is32Bit(m_Opcode.rt))
+        {
+            m_RegWorkingSet.Map_GPR_32bit(m_Opcode.rd, true, m_Opcode.rt);
+            if (Shift != 0)
+            {
+                m_Assembler.sar(m_RegWorkingSet.GetMipsRegMap(m_Opcode.rd).r32(), Shift);
+            }
+        }
+        else
+        {
+            m_RegWorkingSet.Map_GPR_64bit(m_Opcode.rd, m_Opcode.rt);
+            if (Shift != 0)
+            {
+                m_Assembler.sar(m_RegWorkingSet.GetMipsRegMap(m_Opcode.rd).r64(), Shift);
+            }
+            m_RegWorkingSet.Map_GPR_32bit(m_Opcode.rd, true, m_Opcode.rd);
+        }
+    }
+    else if (m_RegWorkingSet.IsMapped(m_Opcode.rt) && m_RegWorkingSet.Is32Bit(m_Opcode.rt))
+    {
+        m_RegWorkingSet.Map_TempReg(asmjit::x86::ecx, m_Opcode.rs);
+        m_Assembler.and_(asmjit::x86::ecx, 0x1F);
+        m_RegWorkingSet.Map_GPR_32bit(m_Opcode.rd, true, m_Opcode.rt);
+        m_Assembler.sar(m_RegWorkingSet.GetMipsRegMap(m_Opcode.rd).r32(), asmjit::x86::cl);
+    }
+    else
+    {
+        m_RegWorkingSet.Map_TempReg(asmjit::x86::ecx, m_Opcode.rs);
+        m_Assembler.and_(asmjit::x86::ecx, 0x1F);
+        m_RegWorkingSet.Map_GPR_64bit(m_Opcode.rd, m_Opcode.rt);
+        m_Assembler.sar(m_RegWorkingSet.GetMipsRegMap(m_Opcode.rd).r64(), asmjit::x86::cl);
+        m_RegWorkingSet.Map_GPR_32bit(m_Opcode.rd, true, m_Opcode.rd);
+    }
 }
 
 void CX64RecompilerOps::SPECIAL_JR()
@@ -2541,24 +2840,11 @@ void CX64RecompilerOps::SPECIAL_JR()
         if (g_MMU->MemoryValue32((uint32_t)(m_CompilePC + 4), DelaySlot.Value) &&
             R4300iInstruction(m_CompilePC, m_Opcode.Value).DelaySlotEffectsCompare(DelaySlot.Value))
         {
-            g_Notify->BreakPoint(__FILE__, __LINE__);
-        }
-        m_PipelineStage = PIPELINE_STAGE_DO_DELAY_SLOT;
-    }
-    else if (m_PipelineStage == PIPELINE_STAGE_DELAY_SLOT_DONE)
-    {
-        R4300iOpcode DelaySlot;
-        if (g_MMU->MemoryValue32((uint32_t)(m_CompilePC + 4), DelaySlot.Value) && R4300iInstruction(m_CompilePC, m_Opcode.Value).DelaySlotEffectsCompare(DelaySlot.Value))
-        {
-            g_Notify->BreakPoint(__FILE__, __LINE__);
-        }
-        else
-        {
             if (m_RegWorkingSet.IsConst(m_Opcode.rs))
             {
                 if (((int)m_CompilePC >> 31) != (m_RegWorkingSet.Is64Bit(m_Opcode.rs) ? (int)m_RegWorkingSet.GetMipsRegHi(m_Opcode.rs) : (m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rs) >> 31)))
                 {
-                    g_Notify->BreakPoint(__FILE__, __LINE__);
+                    m_Assembler.MoveConst64ToVariable(&m_Reg.m_PROGRAM_COUNTER, "PROGRAM_COUNTER", m_RegWorkingSet.Is64Bit(m_Opcode.rs) ? m_RegWorkingSet.GetMipsReg(m_Opcode.rs) : (uint64_t)(int64_t)m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rs));
                 }
                 else
                 {
@@ -2569,7 +2855,48 @@ void CX64RecompilerOps::SPECIAL_JR()
             {
                 if (m_RegWorkingSet.Is64Bit(m_Opcode.rs))
                 {
-                    g_Notify->BreakPoint(__FILE__, __LINE__);
+                    m_Assembler.MovQwordToVariable(&m_Reg.m_PROGRAM_COUNTER, "PROGRAM_COUNTER", m_RegWorkingSet.GetMipsRegMap(m_Opcode.rs));
+                }
+                else
+                {
+                    const asmjit::x86::Gp PcReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpq(), m_Opcode.rs, asmjit::RegType::kX86_Gpq);
+                    m_Assembler.MovQwordToVariable(&m_Reg.m_PROGRAM_COUNTER, "PROGRAM_COUNTER", PcReg);
+                }
+            }
+            else
+            {
+                const asmjit::x86::Gp PcReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpq(), m_Opcode.rs, asmjit::RegType::kX86_Gpq);
+                m_Assembler.MovQwordToVariable(&m_Reg.m_PROGRAM_COUNTER, "PROGRAM_COUNTER", PcReg);
+            }
+        }
+        m_PipelineStage = PIPELINE_STAGE_DO_DELAY_SLOT;
+    }
+    else if (m_PipelineStage == PIPELINE_STAGE_DELAY_SLOT_DONE)
+    {
+        R4300iOpcode DelaySlot;
+        if (g_MMU->MemoryValue32((uint32_t)(m_CompilePC + 4), DelaySlot.Value) && R4300iInstruction(m_CompilePC, m_Opcode.Value).DelaySlotEffectsCompare(DelaySlot.Value))
+        {
+            UpdateCounters(m_RegWorkingSet, true, true, false);
+            CompileExit(m_CompilePC, (uint32_t)-1, m_RegWorkingSet, ExitReason_CheckPCAlignment);
+        }
+        else
+        {
+            if (m_RegWorkingSet.IsConst(m_Opcode.rs))
+            {
+                if (((int)m_CompilePC >> 31) != (m_RegWorkingSet.Is64Bit(m_Opcode.rs) ? (int)m_RegWorkingSet.GetMipsRegHi(m_Opcode.rs) : (m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rs) >> 31)))
+                {
+                    m_Assembler.MoveConst64ToVariable(&m_Reg.m_PROGRAM_COUNTER, "PROGRAM_COUNTER", m_RegWorkingSet.Is64Bit(m_Opcode.rs) ? m_RegWorkingSet.GetMipsReg(m_Opcode.rs) : (uint64_t)(int64_t)m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rs));
+                }
+                else
+                {
+                    m_Assembler.MoveConstToVariable(&m_Reg.m_PROGRAM_COUNTER, "PROGRAM_COUNTER", m_RegWorkingSet.GetMipsRegLo(m_Opcode.rs));
+                }
+            }
+            else if (m_RegWorkingSet.IsMapped(m_Opcode.rs))
+            {
+                if (m_RegWorkingSet.Is64Bit(m_Opcode.rs))
+                {
+                    m_Assembler.MovQwordToVariable(&m_Reg.m_PROGRAM_COUNTER, "PROGRAM_COUNTER", m_RegWorkingSet.GetMipsRegMap(m_Opcode.rs));
                 }
                 else
                 {
@@ -2586,12 +2913,12 @@ void CX64RecompilerOps::SPECIAL_JR()
             CompileExit((uint32_t)-1, (uint32_t)-1, m_RegWorkingSet, ExitReason_CheckPCAlignment);
             if (m_Section->m_JumpSection)
             {
-                g_Notify->BreakPoint(__FILE__, __LINE__);
+                m_Section->GenerateSectionLinkage();
             }
         }
         m_PipelineStage = PIPELINE_STAGE_END_BLOCK;
     }
-    else
+    else if (g_DebugSettings.haveDebugger)
     {
         g_Notify->BreakPoint(__FILE__, __LINE__);
     }
@@ -2605,7 +2932,34 @@ void CX64RecompilerOps::SPECIAL_JALR()
         if (g_MMU->MemoryValue32((uint32_t)(m_CompilePC + 4), DelaySlot.Value) &&
             R4300iInstruction(m_CompilePC, m_Opcode.Value).DelaySlotEffectsCompare(DelaySlot.Value) && (m_CompilePC & 0xFFC) != 0xFFC)
         {
-            g_Notify->BreakPoint(__FILE__, __LINE__);
+            if (m_RegWorkingSet.IsConst(m_Opcode.rs))
+            {
+                if (((int)m_CompilePC >> 31) != (m_RegWorkingSet.Is64Bit(m_Opcode.rs) ? (int)m_RegWorkingSet.GetMipsRegHi(m_Opcode.rs) : (m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rs) >> 31)))
+                {
+                    m_Assembler.MoveConst64ToVariable(&m_Reg.m_PROGRAM_COUNTER, "PROGRAM_COUNTER", m_RegWorkingSet.Is64Bit(m_Opcode.rs) ? m_RegWorkingSet.GetMipsReg(m_Opcode.rs) : (uint64_t)(int64_t)m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rs));
+                }
+                else
+                {
+                    m_Assembler.MoveConstToVariable(&m_Reg.m_PROGRAM_COUNTER, "PROGRAM_COUNTER", m_RegWorkingSet.GetMipsRegLo(m_Opcode.rs));
+                }
+            }
+            else if (m_RegWorkingSet.IsMapped(m_Opcode.rs))
+            {
+                if (m_RegWorkingSet.Is64Bit(m_Opcode.rs))
+                {
+                    m_Assembler.MovQwordToVariable(&m_Reg.m_PROGRAM_COUNTER, "PROGRAM_COUNTER", m_RegWorkingSet.GetMipsRegMap(m_Opcode.rs));
+                }
+                else
+                {
+                    const asmjit::x86::Gp PcReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpq(), m_Opcode.rs, asmjit::RegType::kX86_Gpq);
+                    m_Assembler.MovQwordToVariable(&m_Reg.m_PROGRAM_COUNTER, "PROGRAM_COUNTER", PcReg);
+                }
+            }
+            else
+            {
+                const asmjit::x86::Gp PcReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpq(), m_Opcode.rs, asmjit::RegType::kX86_Gpq);
+                m_Assembler.MovQwordToVariable(&m_Reg.m_PROGRAM_COUNTER, "PROGRAM_COUNTER", PcReg);
+            }
         }
 
         if ((m_CompilePC & 0xFFC) == 0xFFC)
@@ -2643,6 +2997,7 @@ void CX64RecompilerOps::SPECIAL_JALR()
         R4300iOpcode DelaySlot;
         if (g_MMU->MemoryValue32((uint32_t)(m_CompilePC + 4), DelaySlot.Value) && R4300iInstruction(m_CompilePC, m_Opcode.Value).DelaySlotEffectsCompare(DelaySlot.Value))
         {
+            UpdateCounters(m_RegWorkingSet, true, true, false);
             CompileExit(m_CompilePC, (uint32_t)-1, m_RegWorkingSet, ExitReason_CheckPCAlignment);
         }
         else
@@ -2692,12 +3047,22 @@ void CX64RecompilerOps::SPECIAL_JALR()
 
 void CX64RecompilerOps::SPECIAL_SYSCALL()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    m_RegWorkingSet.SetBlockCycleCount(m_RegWorkingSet.GetBlockCycleCount() + g_GameSettings.countPerOp);
+    CompileExit(m_CompilePC, m_CompilePC, m_RegWorkingSet, ExitReason_DoSysCall, nullptr);
+    if (m_PipelineStage == PIPELINE_STAGE_NORMAL)
+    {
+        m_PipelineStage = PIPELINE_STAGE_END_BLOCK;
+    }
 }
 
 void CX64RecompilerOps::SPECIAL_BREAK()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    m_RegWorkingSet.SetBlockCycleCount(m_RegWorkingSet.GetBlockCycleCount() + g_GameSettings.countPerOp);
+    CompileExit(m_CompilePC, m_CompilePC, m_RegWorkingSet, ExitReason_Break, nullptr);
+    if (m_PipelineStage == PIPELINE_STAGE_NORMAL)
+    {
+        m_PipelineStage = PIPELINE_STAGE_END_BLOCK;
+    }
 }
 
 void CX64RecompilerOps::SPECIAL_SYNC()
@@ -2719,24 +3084,18 @@ void CX64RecompilerOps::SPECIAL_MTLO()
 {
     if (m_RegWorkingSet.IsConst(m_Opcode.rs))
     {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
+        const uint64_t Value = m_RegWorkingSet.Is64Bit(m_Opcode.rs) ? m_RegWorkingSet.GetMipsReg(m_Opcode.rs) : (m_RegWorkingSet.IsSigned(m_Opcode.rs) ? (uint64_t)(int64_t)m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rs) : (uint64_t)m_RegWorkingSet.GetMipsRegLo(m_Opcode.rs));
+        m_Assembler.MoveConst64ToVariable(&m_Reg.m_LO.UDW, "RegLO.UDW", Value);
     }
-    else if (m_RegWorkingSet.IsMapped(m_Opcode.rs))
+    else if (m_RegWorkingSet.IsMapped(m_Opcode.rs) && m_RegWorkingSet.Is64Bit(m_Opcode.rs))
     {
         m_RegWorkingSet.ProtectGPR(m_Opcode.rs);
-        if (m_RegWorkingSet.Is64Bit(m_Opcode.rs))
-        {
-            m_Assembler.MovQwordToVariable(&m_Reg.m_LO.UDW, "RegLO.UDW", m_RegWorkingSet.GetMipsRegMap(m_Opcode.rs));
-        }
-        else
-        {
-            const asmjit::x86::Gp Val64 = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpq(), m_Opcode.rs, asmjit::RegType::kX86_Gpq);
-            m_Assembler.MovQwordToVariable(&m_Reg.m_LO.UDW, "RegLO.UDW", Val64);
-        }
+        m_Assembler.MovQwordToVariable(&m_Reg.m_LO.UDW, "RegLO.UDW", m_RegWorkingSet.GetMipsRegMap(m_Opcode.rs));
     }
     else
     {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
+        const asmjit::x86::Gp Val64 = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpq(), m_Opcode.rs, asmjit::RegType::kX86_Gpq);
+        m_Assembler.MovQwordToVariable(&m_Reg.m_LO.UDW, "RegLO.UDW", Val64);
     }
 }
 
@@ -2755,11 +3114,13 @@ void CX64RecompilerOps::SPECIAL_MTHI()
 {
     if (m_RegWorkingSet.IsConst(m_Opcode.rs))
     {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
+        const uint64_t Value = m_RegWorkingSet.Is64Bit(m_Opcode.rs) ? m_RegWorkingSet.GetMipsReg(m_Opcode.rs) : (m_RegWorkingSet.IsSigned(m_Opcode.rs) ? (uint64_t)(int64_t)m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rs) : (uint64_t)m_RegWorkingSet.GetMipsRegLo(m_Opcode.rs));
+        m_Assembler.MoveConst64ToVariable(&m_Reg.m_HI.UDW, "RegHI.UDW", Value);
     }
-    else if (m_RegWorkingSet.IsMapped(m_Opcode.rs))
+    else if (m_RegWorkingSet.IsMapped(m_Opcode.rs) && m_RegWorkingSet.Is64Bit(m_Opcode.rs))
     {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
+        m_RegWorkingSet.ProtectGPR(m_Opcode.rs);
+        m_Assembler.MovQwordToVariable(&m_Reg.m_HI.UDW, "RegHI.UDW", m_RegWorkingSet.GetMipsRegMap(m_Opcode.rs));
     }
     else
     {
@@ -2770,22 +3131,157 @@ void CX64RecompilerOps::SPECIAL_MTHI()
 
 void CX64RecompilerOps::SPECIAL_DSLLV()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    if (m_Opcode.rd == 0)
+    {
+        return;
+    }
+
+    if (m_RegWorkingSet.IsConst(m_Opcode.rs))
+    {
+        const uint8_t Shift = (uint8_t)(m_RegWorkingSet.GetMipsRegLo(m_Opcode.rs) & 0x3F);
+        if (m_RegWorkingSet.IsConst(m_Opcode.rt))
+        {
+            const uint64_t rtValue = m_RegWorkingSet.Is64Bit(m_Opcode.rt) ? m_RegWorkingSet.GetMipsReg(m_Opcode.rt) : (m_RegWorkingSet.IsSigned(m_Opcode.rt) ? (uint64_t)(int64_t)m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rt) : (uint64_t)m_RegWorkingSet.GetMipsRegLo(m_Opcode.rt));
+            if (m_RegWorkingSet.IsMapped(m_Opcode.rd))
+            {
+                m_RegWorkingSet.UnMap_GPR(m_Opcode.rd, false);
+            }
+            m_RegWorkingSet.SetMipsReg(m_Opcode.rd, rtValue << Shift);
+            if ((m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rd) < 0 && m_RegWorkingSet.GetMipsRegHi_S(m_Opcode.rd) == -1) ||
+                (m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rd) >= 0 && m_RegWorkingSet.GetMipsRegHi_S(m_Opcode.rd) == 0))
+            {
+                m_RegWorkingSet.SetMipsRegState(m_Opcode.rd, CRegInfo::STATE_CONST_32_SIGN);
+            }
+            else
+            {
+                m_RegWorkingSet.SetMipsRegState(m_Opcode.rd, CRegInfo::STATE_CONST_64);
+            }
+        }
+        else
+        {
+            m_RegWorkingSet.Map_GPR_64bit(m_Opcode.rd, m_Opcode.rt);
+            if (Shift != 0)
+            {
+                m_Assembler.shl(m_RegWorkingSet.GetMipsRegMap(m_Opcode.rd).r64(), Shift);
+            }
+        }
+    }
+    else
+    {
+        m_RegWorkingSet.Map_TempReg(asmjit::x86::ecx, m_Opcode.rs);
+        m_Assembler.and_(asmjit::x86::ecx, 0x3F);
+        m_RegWorkingSet.Map_GPR_64bit(m_Opcode.rd, m_Opcode.rt);
+        m_Assembler.shl(m_RegWorkingSet.GetMipsRegMap(m_Opcode.rd).r64(), asmjit::x86::cl);
+    }
 }
 
 void CX64RecompilerOps::SPECIAL_DSRLV()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    if (m_Opcode.rd == 0)
+    {
+        return;
+    }
+
+    if (m_RegWorkingSet.IsConst(m_Opcode.rs))
+    {
+        const uint8_t Shift = (uint8_t)(m_RegWorkingSet.GetMipsRegLo(m_Opcode.rs) & 0x3F);
+        if (m_RegWorkingSet.IsConst(m_Opcode.rt))
+        {
+            const uint64_t rtValue = m_RegWorkingSet.Is64Bit(m_Opcode.rt) ? m_RegWorkingSet.GetMipsReg(m_Opcode.rt) : (m_RegWorkingSet.IsSigned(m_Opcode.rt) ? (uint64_t)(int64_t)m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rt) : (uint64_t)m_RegWorkingSet.GetMipsRegLo(m_Opcode.rt));
+            if (m_RegWorkingSet.IsMapped(m_Opcode.rd))
+            {
+                m_RegWorkingSet.UnMap_GPR(m_Opcode.rd, false);
+            }
+            m_RegWorkingSet.SetMipsReg(m_Opcode.rd, rtValue >> Shift);
+            if ((m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rd) < 0 && m_RegWorkingSet.GetMipsRegHi_S(m_Opcode.rd) == -1) ||
+                (m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rd) >= 0 && m_RegWorkingSet.GetMipsRegHi_S(m_Opcode.rd) == 0))
+            {
+                m_RegWorkingSet.SetMipsRegState(m_Opcode.rd, CRegInfo::STATE_CONST_32_SIGN);
+            }
+            else
+            {
+                m_RegWorkingSet.SetMipsRegState(m_Opcode.rd, CRegInfo::STATE_CONST_64);
+            }
+        }
+        else
+        {
+            m_RegWorkingSet.Map_GPR_64bit(m_Opcode.rd, m_Opcode.rt);
+            if (Shift != 0)
+            {
+                m_Assembler.shr(m_RegWorkingSet.GetMipsRegMap(m_Opcode.rd).r64(), Shift);
+            }
+        }
+    }
+    else
+    {
+        m_RegWorkingSet.Map_TempReg(asmjit::x86::ecx, m_Opcode.rs);
+        m_Assembler.and_(asmjit::x86::ecx, 0x3F);
+        m_RegWorkingSet.Map_GPR_64bit(m_Opcode.rd, m_Opcode.rt);
+        m_Assembler.shr(m_RegWorkingSet.GetMipsRegMap(m_Opcode.rd).r64(), asmjit::x86::cl);
+    }
 }
 
 void CX64RecompilerOps::SPECIAL_DSRAV()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    if (m_Opcode.rd == 0)
+    {
+        return;
+    }
+
+    if (m_RegWorkingSet.IsConst(m_Opcode.rs))
+    {
+        const uint8_t Shift = (uint8_t)(m_RegWorkingSet.GetMipsRegLo(m_Opcode.rs) & 0x3F);
+        if (m_RegWorkingSet.IsConst(m_Opcode.rt))
+        {
+            const int64_t rtValue = m_RegWorkingSet.Is64Bit(m_Opcode.rt) ? m_RegWorkingSet.GetMipsReg_S(m_Opcode.rt) : (m_RegWorkingSet.IsSigned(m_Opcode.rt) ? (int64_t)m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rt) : (int64_t)m_RegWorkingSet.GetMipsRegLo(m_Opcode.rt));
+            if (m_RegWorkingSet.IsMapped(m_Opcode.rd))
+            {
+                m_RegWorkingSet.UnMap_GPR(m_Opcode.rd, false);
+            }
+            m_RegWorkingSet.SetMipsReg(m_Opcode.rd, (uint64_t)(rtValue >> Shift));
+            if ((m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rd) < 0 && m_RegWorkingSet.GetMipsRegHi_S(m_Opcode.rd) == -1) ||
+                (m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rd) >= 0 && m_RegWorkingSet.GetMipsRegHi_S(m_Opcode.rd) == 0))
+            {
+                m_RegWorkingSet.SetMipsRegState(m_Opcode.rd, CRegInfo::STATE_CONST_32_SIGN);
+            }
+            else
+            {
+                m_RegWorkingSet.SetMipsRegState(m_Opcode.rd, CRegInfo::STATE_CONST_64);
+            }
+        }
+        else
+        {
+            m_RegWorkingSet.Map_GPR_64bit(m_Opcode.rd, m_Opcode.rt);
+            if (Shift != 0)
+            {
+                m_Assembler.sar(m_RegWorkingSet.GetMipsRegMap(m_Opcode.rd).r64(), Shift);
+            }
+        }
+    }
+    else
+    {
+        m_RegWorkingSet.Map_TempReg(asmjit::x86::ecx, m_Opcode.rs);
+        m_Assembler.and_(asmjit::x86::ecx, 0x3F);
+        m_RegWorkingSet.Map_GPR_64bit(m_Opcode.rd, m_Opcode.rt);
+        m_Assembler.sar(m_RegWorkingSet.GetMipsRegMap(m_Opcode.rd).r64(), asmjit::x86::cl);
+    }
 }
 
 void CX64RecompilerOps::SPECIAL_MULT()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    m_RegWorkingSet.SetX64Protected(asmjit::x86::edx.id(), true);
+    m_RegWorkingSet.Map_TempReg(asmjit::x86::eax, m_Opcode.rs);
+    m_RegWorkingSet.SetX64Protected(asmjit::x86::edx.id(), false);
+    m_RegWorkingSet.Map_TempReg(asmjit::x86::edx, m_Opcode.rt);
+
+    m_Assembler.imul(asmjit::x86::edx);
+
+    m_Assembler.MovDwordToVariable(&m_Reg.m_LO.UW[0], "RegLO.UW[0]", asmjit::x86::eax);
+    m_Assembler.MovDwordToVariable(&m_Reg.m_HI.UW[0], "RegHI.UW[0]", asmjit::x86::edx);
+    m_Assembler.sar(asmjit::x86::eax, 31);
+    m_Assembler.sar(asmjit::x86::edx, 31);
+    m_Assembler.MovDwordToVariable(&m_Reg.m_LO.UW[1], "RegLO.UW[1]", asmjit::x86::eax);
+    m_Assembler.MovDwordToVariable(&m_Reg.m_HI.UW[1], "RegHI.UW[1]", asmjit::x86::edx);
 }
 
 void CX64RecompilerOps::SPECIAL_MULTU()
@@ -2809,7 +3305,37 @@ void CX64RecompilerOps::SPECIAL_DIV()
 {
     if (m_RegWorkingSet.IsConst(m_Opcode.rt) && m_RegWorkingSet.GetMipsRegLo(m_Opcode.rt) == 0)
     {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
+        if (m_RegWorkingSet.IsConst(m_Opcode.rs))
+        {
+            const int32_t Rs = m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rs);
+            m_Assembler.MoveConstToVariable(&m_Reg.m_LO.UW[0], "RegLO.UW[0]", Rs < 0 ? 0x00000001u : 0xFFFFFFFFu);
+            m_Assembler.MoveConstToVariable(&m_Reg.m_LO.UW[1], "RegLO.UW[1]", Rs < 0 ? 0x00000000u : 0xFFFFFFFFu);
+            m_Assembler.MoveConstToVariable(&m_Reg.m_HI.UW[0], "RegHI.UW[0]", m_RegWorkingSet.GetMipsRegLo(m_Opcode.rs));
+            m_Assembler.MoveConstToVariable(&m_Reg.m_HI.UW[1], "RegHI.UW[1]", Rs < 0 ? 0xFFFFFFFFu : 0x00000000u);
+        }
+        else
+        {
+            const asmjit::x86::Gp Reg = m_RegWorkingSet.IsMapped(m_Opcode.rs) ? m_RegWorkingSet.GetMipsRegMap(m_Opcode.rs).r32() : m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpd(), m_Opcode.rs);
+            m_Assembler.cmp(Reg, 0);
+            asmjit::Label JumpPositive = m_Assembler.newLabel();
+            m_Assembler.JgeLabel(stdstr_f("RsPositive_%08X", m_CompilePC).c_str(), JumpPositive);
+            m_Assembler.MoveConstToVariable(&m_Reg.m_LO.UW[0], "RegLO.UW[0]", 0x00000001u);
+            m_Assembler.MoveConstToVariable(&m_Reg.m_LO.UW[1], "RegLO.UW[1]", 0x00000000u);
+            asmjit::Label JumpLoSet = m_Assembler.newLabel();
+            m_Assembler.JmpLabel(stdstr_f("LoSet_%08X", m_CompilePC).c_str(), JumpLoSet);
+            m_CodeBlock.Log("");
+            m_Assembler.bind(JumpPositive);
+            m_Assembler.MoveConstToVariable(&m_Reg.m_LO.UW[0], "RegLO.UW[0]", 0xFFFFFFFFu);
+            m_Assembler.MoveConstToVariable(&m_Reg.m_LO.UW[1], "RegLO.UW[1]", 0xFFFFFFFFu);
+            m_CodeBlock.Log("");
+            m_Assembler.bind(JumpLoSet);
+            m_Assembler.MovDwordToVariable(&m_Reg.m_HI.UW[0], "RegHI.UW[0]", Reg);
+            const asmjit::x86::Gp HiSignReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpd(), -1);
+            m_Assembler.mov(HiSignReg, Reg);
+            m_Assembler.sar(HiSignReg, 31);
+            m_Assembler.MovDwordToVariable(&m_Reg.m_HI.UW[1], "RegHI.UW[1]", HiSignReg);
+        }
+        return;
     }
     else
     {
@@ -2828,7 +3354,14 @@ void CX64RecompilerOps::SPECIAL_DIV()
         asmjit::Label JumpEnd, JumpEnd2;
         if (m_RegWorkingSet.IsConst(m_Opcode.rt) && m_RegWorkingSet.GetMipsRegLo(m_Opcode.rt) == (uint32_t)-1)
         {
-            g_Notify->BreakPoint(__FILE__, __LINE__);
+            if (m_RegWorkingSet.IsConst(m_Opcode.rs) && m_RegWorkingSet.GetMipsRegLo(m_Opcode.rs) == 0x80000000)
+            {
+                m_Assembler.MoveConstToVariable(&m_Reg.m_LO.UW[0], "RegLO.UW[0]", 0x80000000u);
+                m_Assembler.MoveConstToVariable(&m_Reg.m_LO.UW[1], "RegLO.UW[1]", 0xFFFFFFFFu);
+                m_Assembler.MoveConstToVariable(&m_Reg.m_HI.UW[0], "RegHI.UW[0]", 0x00000000u);
+                m_Assembler.MoveConstToVariable(&m_Reg.m_HI.UW[1], "RegHI.UW[1]", 0x00000000u);
+                return;
+            }
         }
         else if (!m_RegWorkingSet.IsConst(m_Opcode.rs))
         {
@@ -2957,7 +3490,15 @@ void CX64RecompilerOps::SPECIAL_DIVU()
 
 void CX64RecompilerOps::SPECIAL_DMULT()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    m_RegWorkingSet.SetX64Protected(asmjit::x86::edx.id(), true);
+    m_RegWorkingSet.Map_TempReg(asmjit::x86::rax, m_Opcode.rs, asmjit::RegType::kX86_Gpq);
+    m_RegWorkingSet.SetX64Protected(asmjit::x86::edx.id(), false);
+    m_RegWorkingSet.Map_TempReg(asmjit::x86::rdx, m_Opcode.rt, asmjit::RegType::kX86_Gpq);
+
+    m_Assembler.imul(asmjit::x86::rdx);
+
+    m_Assembler.MovQwordToVariable(&m_Reg.m_LO.UDW, "RegLO.UDW", asmjit::x86::rax);
+    m_Assembler.MovQwordToVariable(&m_Reg.m_HI.UDW, "RegHI.UDW", asmjit::x86::rdx);
 }
 
 void CX64RecompilerOps::SPECIAL_DMULTU()
@@ -3030,7 +3571,10 @@ void CX64RecompilerOps::SPECIAL_DDIVU()
     const bool RtIsConstZero = m_RegWorkingSet.IsConst(m_Opcode.rt) && (m_RegWorkingSet.Is64Bit(m_Opcode.rt) ? m_RegWorkingSet.GetMipsReg(m_Opcode.rt) == 0 : m_RegWorkingSet.GetMipsRegLo(m_Opcode.rt) == 0);
     if (RtIsConstZero)
     {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
+        // Dividing by zero sets LO to -1 and HI to the dividend
+        const asmjit::x86::Gp RsReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpq(), m_Opcode.rs, asmjit::RegType::kX86_Gpq);
+        m_Assembler.MoveConst64ToVariable(&m_Reg.m_LO.UDW, "RegLO.UDW", (uint64_t)-1);
+        m_Assembler.MovQwordToVariable(&m_Reg.m_HI.UDW, "RegHI.UDW", RsReg);
     }
     else
     {
@@ -3082,7 +3626,24 @@ void CX64RecompilerOps::SPECIAL_ADD()
 
     if (m_RegWorkingSet.IsConst(source1) && m_RegWorkingSet.IsConst(source2))
     {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
+        const int32_t Val1 = m_RegWorkingSet.GetMipsRegLo_S(source1);
+        const int32_t Val2 = m_RegWorkingSet.GetMipsRegLo_S(source2);
+        const int32_t Sum = (int32_t)((uint32_t)Val1 + (uint32_t)Val2);
+        if ((~(Val1 ^ Val2) & (Val1 ^ Sum)) & 0x80000000)
+        {
+            CompileExit(m_CompilePC, m_CompilePC, m_RegWorkingSet.WithAddedCycles(g_GameSettings.countPerOp), ExitReason_ExceptionOverflow);
+            m_PipelineStage = PIPELINE_STAGE_END_BLOCK;
+        }
+        else if (m_Opcode.rd != 0)
+        {
+            if (m_RegWorkingSet.IsMapped(m_Opcode.rd))
+            {
+                m_RegWorkingSet.UnMap_GPR(m_Opcode.rd, false);
+            }
+            m_RegWorkingSet.SetMipsRegLo(m_Opcode.rd, (uint32_t)Sum);
+            m_RegWorkingSet.SetMipsRegState(m_Opcode.rd, CRegBase::STATE_CONST_32_SIGN);
+        }
+        return;
     }
 
     m_RegWorkingSet.ProtectGPR(m_Opcode.rd);
@@ -3100,17 +3661,19 @@ void CX64RecompilerOps::SPECIAL_ADD()
         m_Assembler.AddDwordFromVariable(Reg, &m_Reg.m_GPR[source2].W[0], CRegName::GPR_Lo[source2]);
     }
 
-    if (g_GameSettings.fastSP && m_Opcode.rd == 29)
-    {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
-    }
-
     CompileExit(m_CompilePC, m_CompilePC, m_RegWorkingSet.WithAddedCycles(g_GameSettings.countPerOp), ExitReason_ExceptionOverflow, &CX64Ops::JoLabel);
 
     if (m_Opcode.rd != 0)
     {
         m_RegWorkingSet.Map_GPR_32bit(m_Opcode.rd, true, -1);
         m_Assembler.mov(m_RegWorkingSet.GetMipsRegMap(m_Opcode.rd).r32(), Reg.r32());
+    }
+
+    // The memory stack can only be updated once the result has been written back to sp
+    if (g_GameSettings.fastSP && m_Opcode.rd == 29)
+    {
+        m_RegWorkingSet.ResetRegisterProtection();
+        ResetMemoryStack();
     }
 }
 
@@ -3152,7 +3715,8 @@ void CX64RecompilerOps::SPECIAL_ADDU()
 
     if (g_GameSettings.fastSP && m_Opcode.rd == 29)
     {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
+        m_RegWorkingSet.ResetRegisterProtection();
+        ResetMemoryStack();
     }
 }
 
@@ -3175,6 +3739,11 @@ void CX64RecompilerOps::SPECIAL_SUB()
                 }
                 m_RegWorkingSet.SetMipsRegLo(m_Opcode.rd, (uint32_t)Result);
                 m_RegWorkingSet.SetMipsRegState(m_Opcode.rd, CRegBase::STATE_CONST_32_SIGN);
+            }
+            if (g_GameSettings.fastSP && m_Opcode.rd == 29)
+            {
+                m_RegWorkingSet.ResetRegisterProtection();
+                ResetMemoryStack();
             }
             return;
         }
@@ -3236,6 +3805,11 @@ void CX64RecompilerOps::SPECIAL_SUBU()
             const asmjit::x86::Gp Reg = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gp(), m_Opcode.rt);
             m_RegWorkingSet.Map_GPR_32bit(m_Opcode.rd, true, m_Opcode.rs);
             m_Assembler.sub(m_RegWorkingSet.GetMipsRegMap(m_Opcode.rd).r32(), Reg.r32());
+            if (g_GameSettings.fastSP && m_Opcode.rd == 29)
+            {
+                m_RegWorkingSet.ResetRegisterProtection();
+                ResetMemoryStack();
+            }
             return;
         }
         m_RegWorkingSet.Map_GPR_32bit(m_Opcode.rd, true, m_Opcode.rs);
@@ -3254,7 +3828,8 @@ void CX64RecompilerOps::SPECIAL_SUBU()
     }
     if (g_GameSettings.fastSP && m_Opcode.rd == 29)
     {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
+        m_RegWorkingSet.ResetRegisterProtection();
+        ResetMemoryStack();
     }
 }
 
@@ -4213,12 +4788,66 @@ void CX64RecompilerOps::SPECIAL_DSLL()
 
 void CX64RecompilerOps::SPECIAL_DSRL()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    if (m_Opcode.rd == 0)
+    {
+        return;
+    }
+
+    if (m_RegWorkingSet.IsConst(m_Opcode.rt))
+    {
+        const uint64_t rtValue = m_RegWorkingSet.Is64Bit(m_Opcode.rt) ? m_RegWorkingSet.GetMipsReg(m_Opcode.rt) : (m_RegWorkingSet.IsSigned(m_Opcode.rt) ? (uint64_t)(int64_t)m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rt) : (uint64_t)m_RegWorkingSet.GetMipsRegLo(m_Opcode.rt));
+        if (m_RegWorkingSet.IsMapped(m_Opcode.rd))
+        {
+            m_RegWorkingSet.UnMap_GPR(m_Opcode.rd, false);
+        }
+        m_RegWorkingSet.SetMipsReg(m_Opcode.rd, rtValue >> m_Opcode.sa);
+        if ((m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rd) < 0 && m_RegWorkingSet.GetMipsRegHi_S(m_Opcode.rd) == -1) ||
+            (m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rd) >= 0 && m_RegWorkingSet.GetMipsRegHi_S(m_Opcode.rd) == 0))
+        {
+            m_RegWorkingSet.SetMipsRegState(m_Opcode.rd, CRegInfo::STATE_CONST_32_SIGN);
+        }
+        else
+        {
+            m_RegWorkingSet.SetMipsRegState(m_Opcode.rd, CRegInfo::STATE_CONST_64);
+        }
+    }
+    else
+    {
+        m_RegWorkingSet.Map_GPR_64bit(m_Opcode.rd, m_Opcode.rt);
+        m_Assembler.shr(m_RegWorkingSet.GetMipsRegMap(m_Opcode.rd).r64(), (uint8_t)m_Opcode.sa);
+    }
 }
 
 void CX64RecompilerOps::SPECIAL_DSRA()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    if (m_Opcode.rd == 0)
+    {
+        return;
+    }
+
+    if (m_RegWorkingSet.IsConst(m_Opcode.rt))
+    {
+        const int64_t rtValue = m_RegWorkingSet.Is64Bit(m_Opcode.rt) ? m_RegWorkingSet.GetMipsReg_S(m_Opcode.rt) : (m_RegWorkingSet.IsSigned(m_Opcode.rt) ? (int64_t)m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rt) : (int64_t)m_RegWorkingSet.GetMipsRegLo(m_Opcode.rt));
+        if (m_RegWorkingSet.IsMapped(m_Opcode.rd))
+        {
+            m_RegWorkingSet.UnMap_GPR(m_Opcode.rd, false);
+        }
+        m_RegWorkingSet.SetMipsReg(m_Opcode.rd, (uint64_t)(rtValue >> m_Opcode.sa));
+        if ((m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rd) < 0 && m_RegWorkingSet.GetMipsRegHi_S(m_Opcode.rd) == -1) ||
+            (m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rd) >= 0 && m_RegWorkingSet.GetMipsRegHi_S(m_Opcode.rd) == 0))
+        {
+            m_RegWorkingSet.SetMipsRegState(m_Opcode.rd, CRegInfo::STATE_CONST_32_SIGN);
+        }
+        else
+        {
+            m_RegWorkingSet.SetMipsRegState(m_Opcode.rd, CRegInfo::STATE_CONST_64);
+        }
+    }
+    else
+    {
+        m_RegWorkingSet.Map_GPR_64bit(m_Opcode.rd, m_Opcode.rt);
+        m_Assembler.sar(m_RegWorkingSet.GetMipsRegMap(m_Opcode.rd).r64(), (uint8_t)m_Opcode.sa);
+    }
 }
 
 void CX64RecompilerOps::SPECIAL_DSLL32()
@@ -4333,7 +4962,30 @@ void CX64RecompilerOps::COP0_MF()
 
 void CX64RecompilerOps::COP0_DMF()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    if (m_Opcode.rd == CRegisters::COP0Reg_Count)
+    {
+        UpdateCounters(m_RegWorkingSet, false, true);
+    }
+
+    if (m_Opcode.rt == 0)
+    {
+        return;
+    }
+
+    if (m_RegWorkingSet.IsMapped(m_Opcode.rt))
+    {
+        m_RegWorkingSet.UnMap_GPR(m_Opcode.rt, false);
+    }
+
+    m_RegWorkingSet.BeforeCallDirect();
+    m_Assembler.mov(asmjit::x86::edx, m_Opcode.rd);
+    m_Assembler.sub(asmjit::x86::rsp, 32);
+    m_Assembler.CallThis(&m_Reg, MemberFuncAddress(&CRegisters::Cop0_MF), "CRegisters::Cop0_MF");
+    m_Assembler.add(asmjit::x86::rsp, 32);
+    m_Assembler.MovQwordToVariable(&m_Reg.m_GPR[m_Opcode.rt].UDW, CRegName::GPR[m_Opcode.rt], asmjit::x86::rax);
+    m_RegWorkingSet.AfterCallDirect();
+    m_RegWorkingSet.Map_GPR_64bit(m_Opcode.rt, -1);
+    m_Assembler.MoveVariable64ToX64reg(m_RegWorkingSet.GetMipsRegMap(m_Opcode.rt), &m_Reg.m_GPR[m_Opcode.rt].UDW, CRegName::GPR[m_Opcode.rt]);
 }
 
 void CX64RecompilerOps::COP0_MT()
@@ -4367,16 +5019,61 @@ void CX64RecompilerOps::COP0_MT()
         m_Assembler.TestVariable(&m_Reg.STATUS_REGISTER, "STATUS_REGISTER", STATUS_FR);
         CompileExit(m_CompilePC, ContinuePC, m_RegWorkingSet.WithAddedCycles(g_GameSettings.countPerOp), ExitReason_Normal, m_Reg.STATUS_REGISTER.FR != 0 ? &CX64Ops::JeLabel : &CX64Ops::JneLabel);
     }
+    CompileTestInterruptPending();
 }
 
 void CX64RecompilerOps::COP0_DMT()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    if (m_Opcode.rd == CRegisters::COP0Reg_Wired)
+    {
+        UpdateCounters(m_RegWorkingSet, false, true);
+    }
+
+    m_RegWorkingSet.BeforeCallDirect();
+    if (m_RegWorkingSet.IsConst(m_Opcode.rt))
+    {
+        const uint64_t Value = m_RegWorkingSet.Is64Bit(m_Opcode.rt) ? m_RegWorkingSet.GetMipsReg(m_Opcode.rt) : (uint64_t)(int64_t)m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rt);
+        m_Assembler.MoveConstToX64reg(asmjit::x86::r8, Value);
+    }
+    else if (m_RegWorkingSet.IsMapped(m_Opcode.rt))
+    {
+        if (m_RegWorkingSet.Is64Bit(m_Opcode.rt))
+        {
+            m_Assembler.mov(asmjit::x86::r8, m_RegWorkingSet.GetMipsRegMap(m_Opcode.rt).r64());
+        }
+        else
+        {
+            m_Assembler.movsxd(asmjit::x86::r8, m_RegWorkingSet.GetMipsRegMap(m_Opcode.rt).r32());
+        }
+    }
+    else
+    {
+        m_Assembler.MoveVariable64ToX64reg(asmjit::x86::r8, &m_Reg.m_GPR[m_Opcode.rt].UDW, CRegName::GPR[m_Opcode.rt]);
+    }
+    m_Assembler.mov(asmjit::x86::edx, m_Opcode.rd);
+    m_Assembler.sub(asmjit::x86::rsp, 32);
+    m_Assembler.CallThis(&m_Reg, MemberFuncAddress(&CRegisters::Cop0_MT), "CRegisters::Cop0_MT");
+    m_Assembler.add(asmjit::x86::rsp, 32);
+    m_RegWorkingSet.AfterCallDirect();
+
+    if (m_Opcode.rd == CRegisters::COP0Reg_Status && m_PipelineStage != PIPELINE_STAGE_DELAY_SLOT)
+    {
+        const uint32_t ContinuePC = m_Section->m_DelaySlot ? m_Section->m_Jump.TargetPC : m_CompilePC + 4;
+        m_Assembler.TestVariable(&m_Reg.STATUS_REGISTER, "STATUS_REGISTER", STATUS_FR);
+        CompileExit(m_CompilePC, ContinuePC, m_RegWorkingSet.WithAddedCycles(g_GameSettings.countPerOp), ExitReason_Normal, m_Reg.STATUS_REGISTER.FR != 0 ? &CX64Ops::JeLabel : &CX64Ops::JneLabel);
+    }
+
+    CompileTestInterruptPending();
+    CompileSystemCheck((uint32_t)-1, m_RegWorkingSet);
 }
 
 void CX64RecompilerOps::COP0_CO_TLBR()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    m_RegWorkingSet.BeforeCallDirect();
+    m_Assembler.sub(asmjit::x86::rsp, 32);
+    m_Assembler.CallThis(&m_TLB, MemberFuncAddress(&CTLB::ReadEntry), "CTLB::ReadEntry");
+    m_Assembler.add(asmjit::x86::rsp, 32);
+    m_RegWorkingSet.AfterCallDirect();
 }
 
 void CX64RecompilerOps::COP0_CO_TLBWI()
@@ -4393,7 +5090,18 @@ void CX64RecompilerOps::COP0_CO_TLBWI()
 
 void CX64RecompilerOps::COP0_CO_TLBWR()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    UpdateCounters(m_RegWorkingSet, false, true);
+    m_RegWorkingSet.BeforeCallDirect();
+    m_Assembler.sub(asmjit::x86::rsp, 32);
+    m_Assembler.CallThis(g_SystemTimer, MemberFuncAddress(&CSystemTimer::UpdateTimers), "CSystemTimer::UpdateTimers");
+    m_Assembler.add(asmjit::x86::rsp, 32);
+    m_Assembler.MoveVariableToX64reg(asmjit::x86::edx, &m_Reg.RANDOM_REGISTER, "RANDOM_REGISTER", false);
+    m_Assembler.and_(asmjit::x86::edx, 0x1F);
+    m_Assembler.mov(asmjit::x86::r8d, 1);
+    m_Assembler.sub(asmjit::x86::rsp, 32);
+    m_Assembler.CallThis(&m_TLB, MemberFuncAddress(&CTLB::WriteEntry), "CTLB::WriteEntry");
+    m_Assembler.add(asmjit::x86::rsp, 32);
+    m_RegWorkingSet.AfterCallDirect();
 }
 
 void CX64RecompilerOps::COP0_CO_TLBP()
@@ -4435,7 +5143,15 @@ void CX64RecompilerOps::COP1_MF()
 
 void CX64RecompilerOps::COP1_DMF()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    CompileCop1Test();
+
+    if (m_Opcode.rt == 0)
+    {
+        return;
+    }
+
+    m_RegWorkingSet.Map_GPR_64bit(m_Opcode.rt, -1);
+    m_Assembler.MoveVariable64ToX64reg(m_RegWorkingSet.GetMipsRegMap(m_Opcode.rt), FprAddress(FprAccess_D, m_Opcode.fs), FprName(FprAccess_D, m_Opcode.fs).c_str());
 }
 
 void CX64RecompilerOps::COP1_CF()
@@ -4479,7 +5195,20 @@ void CX64RecompilerOps::COP1_MT()
 
 void CX64RecompilerOps::COP1_DMT()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    CompileCop1Test();
+
+    void * Fp = FprAddress(FprAccess_D, m_Opcode.fs);
+    const std::string FpName = FprName(FprAccess_D, m_Opcode.fs);
+    if (m_RegWorkingSet.IsConst(m_Opcode.rt))
+    {
+        const uint64_t Value = m_RegWorkingSet.Is64Bit(m_Opcode.rt) ? m_RegWorkingSet.GetMipsReg(m_Opcode.rt) : (uint64_t)(int64_t)m_RegWorkingSet.GetMipsRegLo_S(m_Opcode.rt);
+        m_Assembler.MoveConst64ToVariable(Fp, FpName.c_str(), Value);
+    }
+    else
+    {
+        const asmjit::x86::Gp Value = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpq(), m_Opcode.rt, asmjit::RegType::kX86_Gpq);
+        m_Assembler.MovQwordToVariable(Fp, FpName.c_str(), Value);
+    }
 }
 
 void CX64RecompilerOps::COP1_CT()
@@ -5777,7 +6506,26 @@ void CX64RecompilerOps::COP1_L_CVT_D()
 
 void CX64RecompilerOps::UnknownOpcode()
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    m_CodeBlock.Log("  %X Unhandled opcode: %s", m_CompilePC, R4300iInstruction(m_CompilePC, m_Opcode.Value).NameAndParam().c_str());
+
+    m_RegWorkingSet.WriteBackRegisters();
+    UpdateCounters(m_RegWorkingSet, false, true);
+    m_Assembler.MoveConstToVariable(&m_Reg.m_PROGRAM_COUNTER, "PROGRAM_COUNTER", m_CompilePC);
+    if (g_SyncSystem)
+    {
+        m_Assembler.sub(asmjit::x86::rsp, 32);
+        m_Assembler.CallThis(g_BaseSystem, MemberFuncAddress(&CN64System::SyncSystem), "CN64System::SyncSystem");
+        m_Assembler.add(asmjit::x86::rsp, 32);
+    }
+    m_RegWorkingSet.SetBlockCycleCount(m_RegWorkingSet.GetBlockCycleCount() - g_GameSettings.countPerOp);
+
+    m_Assembler.MoveConstToVariable(&m_System.m_OpCodes.m_Opcode.Value, "R4300iOp::m_Opcode.Value", m_Opcode.Value);
+    m_Assembler.sub(asmjit::x86::rsp, 32);
+    m_Assembler.CallThis(&m_System.m_OpCodes, MemberFuncAddress(&R4300iOp::UnknownOpcode), "R4300iOp::UnknownOpcode");
+    m_Assembler.add(asmjit::x86::rsp, 32);
+
+    ExitCodeBlock();
+    m_PipelineStage = PIPELINE_STAGE_END_BLOCK;
 }
 
 void CX64RecompilerOps::EnterCodeBlock()
@@ -5821,9 +6569,148 @@ void CX64RecompilerOps::CompileInPermLoop(CRegInfo & RegSet, uint32_t ProgramCou
     }
 }
 
-void CX64RecompilerOps::SyncRegState(const CRegInfo & /*SyncTo*/)
+bool CX64RecompilerOps::SetupRegisterForLoop(CCodeBlock & BlockInfo, const CRegInfo & RegSet)
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    CRegInfo OriginalReg = m_RegWorkingSet;
+    if (!LoopAnalysis(BlockInfo, m_Section).SetupRegisterForLoop())
+    {
+        return false;
+    }
+    for (int i = 1; i < 32; i++)
+    {
+        if (OriginalReg.GetMipsRegState(i) != RegSet.GetMipsRegState(i))
+        {
+            m_RegWorkingSet.UnMap_GPR(i, true);
+        }
+    }
+    return true;
+}
+
+void CX64RecompilerOps::SyncRegState(const CRegInfo & SyncTo)
+{
+    m_RegWorkingSet.ResetRegisterProtection();
+
+    if (m_RegWorkingSet.GetRoundingModel() != SyncTo.GetRoundingModel())
+    {
+        m_RegWorkingSet.SetRoundingModel(CRegInfo::RoundUnknown);
+    }
+
+    bool changed = false;
+    for (int32_t i = 1; i < 32 && !changed; i++)
+    {
+        const CRegInfo::REG_STATE CurState = m_RegWorkingSet.GetMipsRegState(i);
+        const CRegInfo::REG_STATE TargetState = SyncTo.GetMipsRegState(i);
+        if (CurState != TargetState)
+        {
+            changed = true;
+            break;
+        }
+        switch (CurState)
+        {
+        case CRegInfo::STATE_UNKNOWN:
+            break;
+        case CRegInfo::STATE_MAPPED_64:
+        case CRegInfo::STATE_MAPPED_32_SIGN:
+        case CRegInfo::STATE_MAPPED_32_ZERO:
+            if (m_RegWorkingSet.GetMipsRegMap(i) != SyncTo.GetMipsRegMap(i))
+            {
+                changed = true;
+            }
+            break;
+        default:
+            if (m_RegWorkingSet.GetMipsReg(i) != SyncTo.GetMipsReg(i))
+            {
+                changed = true;
+            }
+            break;
+        }
+    }
+
+    const asmjit::x86::Gp TargetStackReg = SyncTo.Get_MemoryStack();
+    if (m_RegWorkingSet.Get_MemoryStack() != TargetStackReg)
+    {
+        changed = true;
+    }
+
+    if (!changed)
+    {
+        return;
+    }
+
+    // Spill every general purpose register to the register file so that memory
+    // holds the authoritative value, then rebuild the mapping from the target state.
+    for (int32_t i = 1; i < 32; i++)
+    {
+        m_RegWorkingSet.UnMap_GPR(i, true);
+    }
+
+    const asmjit::x86::Gp CurStackReg = m_RegWorkingSet.Get_MemoryStack();
+    if (CurStackReg != TargetStackReg)
+    {
+        if (!TargetStackReg.isValid())
+        {
+            m_CodeBlock.Log("    regcache: unallocate memory stack");
+            m_RegWorkingSet.UnMap_X64reg(CurStackReg);
+        }
+        else if (!CurStackReg.isValid())
+        {
+            m_CodeBlock.Log("    regcache: allocate memory stack");
+            m_RegWorkingSet.SetX64Mapped(TargetStackReg.id(), CX64RegInfo::Stack_Mapped);
+            m_RegWorkingSet.SetX64Protected(TargetStackReg.id(), false);
+            m_Assembler.MoveVariable64ToX64reg(TargetStackReg, &g_Recompiler->MemoryStackPos(), "MemoryStack");
+        }
+        else
+        {
+            m_CodeBlock.Log("    regcache: change allocation of memory stack");
+            m_RegWorkingSet.UnMap_X64reg(TargetStackReg);
+            m_RegWorkingSet.SetX64Mapped(CurStackReg.id(), CX64RegInfo::NotMapped);
+            m_RegWorkingSet.SetX64Mapped(TargetStackReg.id(), CX64RegInfo::Stack_Mapped);
+            m_RegWorkingSet.SetX64Protected(TargetStackReg.id(), false);
+            m_Assembler.mov(TargetStackReg, CurStackReg);
+        }
+    }
+
+    for (int32_t i = 1; i < 32; i++)
+    {
+        switch (SyncTo.GetMipsRegState(i))
+        {
+        case CRegInfo::STATE_UNKNOWN:
+            break;
+        case CRegInfo::STATE_CONST_32_ZERO:
+        case CRegInfo::STATE_CONST_32_SIGN:
+        case CRegInfo::STATE_CONST_64:
+            m_RegWorkingSet.SetMipsReg(i, SyncTo.GetMipsReg(i));
+            m_RegWorkingSet.SetMipsRegState(i, SyncTo.GetMipsRegState(i));
+            break;
+        case CRegInfo::STATE_MAPPED_64:
+        {
+            const asmjit::x86::Gp Reg = SyncTo.GetMipsRegMap(i).r64();
+            m_Assembler.MoveVariable64ToX64reg(Reg, &m_Reg.m_GPR[i].UDW, CRegName::GPR[i]);
+            m_RegWorkingSet.SetMipsRegMap(i, Reg);
+            m_RegWorkingSet.SetMipsRegState(i, CRegInfo::STATE_MAPPED_64);
+            m_RegWorkingSet.SetX64Mapped(Reg.id(), CX64RegInfo::GPR_Mapped);
+            m_RegWorkingSet.SetX64Protected(Reg.id(), false);
+            m_RegWorkingSet.SetX64MapOrder(Reg.id(), 1);
+            break;
+        }
+        case CRegInfo::STATE_MAPPED_32_SIGN:
+        case CRegInfo::STATE_MAPPED_32_ZERO:
+        {
+            const asmjit::x86::Gp Reg = SyncTo.GetMipsRegMap(i).r32();
+            m_Assembler.MoveVariable32ToX64reg(Reg, &m_Reg.m_GPR[i].UW[0], CRegName::GPR_Lo[i]);
+            m_RegWorkingSet.SetMipsRegMap(i, Reg);
+            m_RegWorkingSet.SetMipsRegState(i, SyncTo.GetMipsRegState(i));
+            m_RegWorkingSet.SetX64Mapped(Reg.id(), CX64RegInfo::GPR_Mapped);
+            m_RegWorkingSet.SetX64Protected(Reg.id(), false);
+            m_RegWorkingSet.SetX64MapOrder(Reg.id(), 1);
+            break;
+        }
+        default:
+            m_CodeBlock.Log("Unhandled register state %d\nin SyncRegState", SyncTo.GetMipsRegState(i));
+            g_Notify->BreakPoint(__FILE__, __LINE__);
+            break;
+        }
+    }
 }
 
 CX64RegInfo & CX64RecompilerOps::GetRegWorkingSet(void)
@@ -5861,8 +6748,229 @@ bool CX64RecompilerOps::InheritParentInfo()
         return true;
     }
 
-    g_Notify->BreakPoint(__FILE__, __LINE__);
-    return false;
+    // Multiple parents
+    BLOCK_PARENT_LIST ParentList;
+    CCodeSection::SECTION_LIST::iterator iter;
+    for (iter = m_Section->m_ParentSection.begin(); iter != m_Section->m_ParentSection.end(); iter++)
+    {
+        CCodeSection * Parent = *iter;
+        BLOCK_PARENT BlockParent;
+
+        if (!Parent->m_EnterLabel.isValid())
+        {
+            continue;
+        }
+        if (Parent->m_JumpSection != Parent->m_ContinueSection)
+        {
+            BlockParent.Parent = Parent;
+            BlockParent.JumpInfo = m_Section == Parent->m_ContinueSection ? &Parent->m_Cont : &Parent->m_Jump;
+            ParentList.push_back(BlockParent);
+        }
+        else
+        {
+            BlockParent.Parent = Parent;
+            BlockParent.JumpInfo = &Parent->m_Cont;
+            ParentList.push_back(BlockParent);
+            BlockParent.Parent = Parent;
+            BlockParent.JumpInfo = &Parent->m_Jump;
+            ParentList.push_back(BlockParent);
+        }
+    }
+    size_t NoOfCompiledParents = ParentList.size();
+    if (NoOfCompiledParents == 0)
+    {
+        g_Notify->BreakPoint(__FILE__, __LINE__);
+        return false;
+    }
+
+    // Add all the uncompiled blocks to the end of the list
+    for (iter = m_Section->m_ParentSection.begin(); iter != m_Section->m_ParentSection.end(); iter++)
+    {
+        CCodeSection * Parent = *iter;
+        BLOCK_PARENT BlockParent;
+
+        if (Parent->m_EnterLabel.isValid())
+        {
+            continue;
+        }
+        if (Parent->m_JumpSection != Parent->m_ContinueSection)
+        {
+            BlockParent.Parent = Parent;
+            BlockParent.JumpInfo = m_Section == Parent->m_ContinueSection ? &Parent->m_Cont : &Parent->m_Jump;
+            ParentList.push_back(BlockParent);
+        }
+        else
+        {
+            BlockParent.Parent = Parent;
+            BlockParent.JumpInfo = &Parent->m_Cont;
+            ParentList.push_back(BlockParent);
+            BlockParent.Parent = Parent;
+            BlockParent.JumpInfo = &Parent->m_Jump;
+            ParentList.push_back(BlockParent);
+        }
+    }
+    int FirstParent = -1;
+    for (size_t i = 0; i < NoOfCompiledParents; i++)
+    {
+        if (!ParentList[i].JumpInfo->FallThrough)
+        {
+            continue;
+        }
+        if (FirstParent != -1)
+        {
+            g_Notify->BreakPoint(__FILE__, __LINE__);
+        }
+        FirstParent = i;
+    }
+    if (FirstParent == -1)
+    {
+        FirstParent = 0;
+    }
+
+    // Link first parent to start
+    CCodeSection * Parent = ParentList[FirstParent].Parent;
+    CJumpInfo * JumpInfo = ParentList[FirstParent].JumpInfo;
+
+    SetRegWorkingSet(JumpInfo->RegSet);
+    m_RegWorkingSet.ResetRegisterProtection();
+    LinkJump(*JumpInfo);
+
+    if (JumpInfo->Reason == ExitReason_NormalNoSysCheck)
+    {
+        if (JumpInfo->RegSet.GetBlockCycleCount() != 0)
+        {
+            g_Notify->BreakPoint(__FILE__, __LINE__);
+        }
+        if (JumpInfo->JumpPC != (uint32_t)-1)
+        {
+            g_Notify->BreakPoint(__FILE__, __LINE__);
+        }
+    }
+    else
+    {
+        UpdateCounters(JumpInfo->RegSet, m_Section->m_EnterPC < JumpInfo->JumpPC, true);
+        if (JumpInfo->JumpPC == (uint32_t)-1)
+        {
+            g_Notify->BreakPoint(__FILE__, __LINE__);
+        }
+        if (m_Section->m_EnterPC <= JumpInfo->JumpPC)
+        {
+            m_CodeBlock.Log("CompileSystemCheck 10");
+            CompileSystemCheck(m_Section->m_EnterPC, GetRegWorkingSet());
+        }
+    }
+    JumpInfo->FallThrough = false;
+
+    // Determine loop registry usage
+    if (m_Section->m_InLoop && ParentList.size() > 1)
+    {
+        if (!SetupRegisterForLoop(m_Section->m_CodeBlock, m_Section->m_RegEnter))
+        {
+            return false;
+        }
+        m_RegWorkingSet.SetRoundingModel(CRegInfo::RoundUnknown);
+    }
+
+    m_Section->m_RegEnter = m_RegWorkingSet;
+
+    // Sync registers for different blocks
+    stdstr_f Label("Section_%d", m_Section->m_SectionID);
+    int CurrentParent = FirstParent;
+    bool NeedSync = false;
+    for (size_t i = 0; i < NoOfCompiledParents; i++)
+    {
+        if (i == (size_t)FirstParent)
+        {
+            continue;
+        }
+        Parent = ParentList[i].Parent;
+        JumpInfo = ParentList[i].JumpInfo;
+        CRegInfo * RegSet = &ParentList[i].JumpInfo->RegSet;
+
+        NeedSync = RegSet->GetBlockCycleCount() != 0;
+
+        if (!NeedSync && m_RegWorkingSet.Get_MemoryStack() != RegSet->Get_MemoryStack())
+        {
+            NeedSync = true;
+        }
+
+        for (int32_t i2 = 0; !NeedSync && i2 < 32; i2++)
+        {
+            if (m_RegWorkingSet.GetMipsRegState(i2) != RegSet->GetMipsRegState(i2))
+            {
+                NeedSync = true;
+                continue;
+            }
+            switch (m_RegWorkingSet.GetMipsRegState(i2))
+            {
+            case CRegInfo::STATE_UNKNOWN:
+                break;
+            case CRegInfo::STATE_MAPPED_64:
+            case CRegInfo::STATE_MAPPED_32_SIGN:
+            case CRegInfo::STATE_MAPPED_32_ZERO:
+                if (m_RegWorkingSet.GetMipsRegMap(i2) != RegSet->GetMipsRegMap(i2))
+                {
+                    NeedSync = true;
+                }
+                break;
+            default:
+                if (m_RegWorkingSet.GetMipsReg(i2) != RegSet->GetMipsReg(i2))
+                {
+                    NeedSync = true;
+                }
+                break;
+            }
+        }
+        if (NeedSync == false)
+        {
+            continue;
+        }
+
+        Parent = ParentList[CurrentParent].Parent;
+        JumpInfo = ParentList[CurrentParent].JumpInfo;
+        JumpInfo->LinkLocation = m_Assembler.newLabel();
+        m_Assembler.JmpLabel(Label.c_str(), JumpInfo->LinkLocation);
+        JumpInfo->LinkLocation2 = asmjit::Label();
+
+        CurrentParent = i;
+        Parent = ParentList[CurrentParent].Parent;
+        JumpInfo = ParentList[CurrentParent].JumpInfo;
+        m_CodeBlock.Log("   Section_%d (from %d):", m_Section->m_SectionID, Parent->m_SectionID);
+        if (JumpInfo->LinkLocation.isValid())
+        {
+            m_Assembler.bind(JumpInfo->LinkLocation);
+            JumpInfo->LinkLocation = asmjit::Label();
+            if (JumpInfo->LinkLocation2.isValid())
+            {
+                m_Assembler.bind(JumpInfo->LinkLocation2);
+                JumpInfo->LinkLocation2 = asmjit::Label();
+            }
+        }
+        m_RegWorkingSet = JumpInfo->RegSet;
+        if (m_Section->m_EnterPC < JumpInfo->JumpPC)
+        {
+            UpdateCounters(m_RegWorkingSet, true, true);
+            m_CodeBlock.Log("CompileSystemCheck 11");
+            CompileSystemCheck(m_Section->m_EnterPC, m_RegWorkingSet);
+        }
+        else
+        {
+            UpdateCounters(m_RegWorkingSet, false, true);
+        }
+        SyncRegState(m_Section->m_RegEnter);
+        m_Section->m_RegEnter = m_RegWorkingSet;
+    }
+
+    for (size_t i = 0; i < NoOfCompiledParents; i++)
+    {
+        Parent = ParentList[i].Parent;
+        JumpInfo = ParentList[i].JumpInfo;
+        LinkJump(*JumpInfo);
+    }
+
+    m_CodeBlock.Log("   Section_%d:", m_Section->m_SectionID);
+    m_Section->m_RegEnter.SetBlockCycleCount(0);
+    return true;
 }
 
 void CX64RecompilerOps::LinkJump(CJumpInfo & JumpInfo, uint32_t /*SectionID*/, uint32_t /*FromSectionID*/)
@@ -5880,14 +6988,15 @@ void CX64RecompilerOps::LinkJump(CJumpInfo & JumpInfo, uint32_t /*SectionID*/, u
     }
 }
 
-void CX64RecompilerOps::JumpToSection(CCodeSection * /*Section*/)
+void CX64RecompilerOps::JumpToSection(CCodeSection * Section)
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    m_Assembler.JmpLabel(stdstr_f("Section_%d", Section->m_SectionID).c_str(), Section->m_EnterLabel);
 }
 
-void CX64RecompilerOps::JumpToUnknown(CJumpInfo * /*JumpInfo*/)
+void CX64RecompilerOps::JumpToUnknown(CJumpInfo * JumpInfo)
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    JumpInfo->LinkLocation = m_Assembler.newLabel();
+    m_Assembler.JmpLabel(JumpInfo->BranchLabel.c_str(), JumpInfo->LinkLocation);
 }
 
 void CX64RecompilerOps::SetCurrentPC(uint32_t ProgramCounter)
@@ -5961,7 +7070,7 @@ void CX64RecompilerOps::CompileExit(uint32_t JumpPC, uint32_t TargetPC, CRegInfo
     if (TargetPC != (uint32_t)-1)
     {
         m_Assembler.MoveConstToVariable(&g_Reg->m_PROGRAM_COUNTER, "PROGRAM_COUNTER", TargetPC);
-        UpdateCounters(ExitRegSet, TargetPC <= JumpPC && JumpPC != (uint32_t)-1, reason == ExitReason_Normal);
+        UpdateCounters(ExitRegSet, reason == ExitReason_TestTimer || (TargetPC <= JumpPC && JumpPC != (uint32_t)-1), reason == ExitReason_Normal || reason == ExitReason_TestTimer);
     }
     else
     {
@@ -6094,6 +7203,26 @@ void CX64RecompilerOps::CompileExit(uint32_t JumpPC, uint32_t TargetPC, CRegInfo
         break;
     }
 
+    case ExitReason_DoSysCall:
+    case ExitReason_Break:
+    case ExitReason_IllegalInstruction:
+    {
+        const bool InDelaySlot = m_PipelineStage == PIPELINE_STAGE_JUMP || m_PipelineStage == PIPELINE_STAGE_DELAY_SLOT;
+        const uint32_t ExceptionCode = reason == ExitReason_DoSysCall ? EXC_SYSCALL : (reason == ExitReason_Break ? EXC_BREAK : EXC_II);
+        m_Assembler.MoveConstToVariable(&g_System->m_PipelineStage, "System->m_PipelineStage", InDelaySlot ? PIPELINE_STAGE_JUMP : PIPELINE_STAGE_NORMAL);
+        m_Assembler.mov(asmjit::x86::rdx, ExceptionCode);
+        m_Assembler.xor_(asmjit::x86::r8d, asmjit::x86::r8d);
+        m_Assembler.sub(asmjit::x86::rsp, 32);
+        m_Assembler.CallThis(g_Reg, MemberFuncAddress(&CRegisters::TriggerException), "CRegisters::TriggerException");
+        m_Assembler.add(asmjit::x86::rsp, 32);
+        m_Assembler.MoveVariable32ToX64reg(asmjit::x86::eax, &g_System->m_JumpToLocation, "System->m_JumpToLocation");
+        m_Assembler.MovDwordToVariable(&g_Reg->m_PROGRAM_COUNTER, "PROGRAM_COUNTER", asmjit::x86::eax);
+        m_Assembler.cdq();
+        m_Assembler.MovDwordToVariable(reinterpret_cast<void *>(reinterpret_cast<uint8_t *>(&g_Reg->m_PROGRAM_COUNTER) + 4), "PROGRAM_COUNTER+4", asmjit::x86::edx);
+        m_Assembler.MoveConstToVariable(&g_System->m_PipelineStage, "g_System->m_PipelineStage", PIPELINE_STAGE_NORMAL);
+        ExitCodeBlock();
+        break;
+    }
     case ExitReason_Eret:
         m_Assembler.MoveVariable64ToX64reg(asmjit::x86::rax, &m_System.m_JumpToLocation, "System->m_JumpToLocation");
         m_Assembler.MovQwordToVariable(&m_Reg.m_PROGRAM_COUNTER, "PROGRAM_COUNTER", asmjit::x86::rax);
@@ -6112,6 +7241,12 @@ void CX64RecompilerOps::CompileExit(uint32_t JumpPC, uint32_t TargetPC, CRegInfo
             ExitRegSet.SetBlockCycleCount(0);
             UpdateCounters(ExitRegSet, false, false, false);
         }
+        ExitCodeBlock();
+        break;
+    case ExitReason_TestTimer:
+        m_Assembler.MoveConstByteToVariable(&g_System->m_TestTimer, "System->m_TestTimer", false);
+        ExitRegSet.SetBlockCycleCount(0);
+        CompileSystemCheck((uint32_t)-1, ExitRegSet);
         ExitCodeBlock();
         break;
     default:
@@ -6144,7 +7279,10 @@ void CX64RecompilerOps::OverflowDelaySlot(bool TestTimer)
         m_Assembler.add(asmjit::x86::rsp, 32);
     }
 
-    m_Assembler.MoveConstByteToVariable(&g_System->m_TestTimer, "R4300iOp::m_TestTimer", TestTimer);
+    if (TestTimer)
+    {
+        m_Assembler.MoveConstByteToVariable(&g_System->m_TestTimer, "R4300iOp::m_TestTimer", TestTimer);
+    }
 
     // The interpreter runs the delay slot instruction and then jumps to m_JumpToLocation
     m_Assembler.mov(asmjit::x86::edx, g_GameSettings.countPerOp);
@@ -6306,14 +7444,69 @@ void CX64RecompilerOps::CompileSystemCheck(uint32_t TargetPC, const CRegInfo & R
     m_Assembler.bind(ContinueFromInterruptTest);
 }
 
+void CX64RecompilerOps::CompileTestInterruptPending()
+{
+    if (m_PipelineStage != PIPELINE_STAGE_NORMAL)
+    {
+        return;
+    }
+    m_RegWorkingSet.BeforeCallDirect();
+    m_Assembler.sub(asmjit::x86::rsp, 32);
+    m_Assembler.CallFunc(reinterpret_cast<uintptr_t>(&CX64RecompilerOps::x64TestInterruptPending), "x64TestInterruptPending");
+    m_Assembler.add(asmjit::x86::rsp, 32);
+    m_RegWorkingSet.AfterCallDirect();
+    m_Assembler.CompConstByteToVariable(&g_System->m_TestTimer, "System->m_TestTimer", 0);
+    m_RegWorkingSet.SetBlockCycleCount(m_RegWorkingSet.GetBlockCycleCount() + g_GameSettings.countPerOp);
+    CompileExit(m_CompilePC, m_CompilePC + 4, m_RegWorkingSet, ExitReason_TestTimer, &CX64Ops::JneLabel);
+    m_RegWorkingSet.SetBlockCycleCount(m_RegWorkingSet.GetBlockCycleCount() - g_GameSettings.countPerOp);
+}
+
 void CX64RecompilerOps::CompileExecuteBP(void)
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    bool bDelay = m_PipelineStage == PIPELINE_STAGE_JUMP || m_PipelineStage == PIPELINE_STAGE_DELAY_SLOT;
+    if (bDelay)
+    {
+        g_Notify->BreakPoint(__FILE__, __LINE__);
+    }
+    m_RegWorkingSet.WriteBackRegisters();
+
+    UpdateCounters(m_RegWorkingSet, true, true);
+    m_Assembler.MoveConstToVariable(&m_Reg.m_PROGRAM_COUNTER, "PROGRAM_COUNTER", m_CompilePC);
+    if (g_SyncSystem)
+    {
+        m_Assembler.sub(asmjit::x86::rsp, 32);
+        m_Assembler.CallThis(g_BaseSystem, MemberFuncAddress(&CN64System::SyncSystem), "CN64System::SyncSystem");
+        m_Assembler.add(asmjit::x86::rsp, 32);
+    }
+    m_Assembler.sub(asmjit::x86::rsp, 32);
+    m_Assembler.CallFunc(reinterpret_cast<uintptr_t>(&CX64RecompilerOps::x64CompilerBreakPoint), "x64CompilerBreakPoint");
+    m_Assembler.add(asmjit::x86::rsp, 32);
+    ExitCodeBlock();
+    m_PipelineStage = PIPELINE_STAGE_END_BLOCK;
 }
 
 void CX64RecompilerOps::CompileExecuteDelaySlotBP(void)
 {
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+    bool bDelay = m_PipelineStage == PIPELINE_STAGE_JUMP || m_PipelineStage == PIPELINE_STAGE_DELAY_SLOT;
+    if (bDelay)
+    {
+        g_Notify->BreakPoint(__FILE__, __LINE__);
+    }
+    m_RegWorkingSet.WriteBackRegisters();
+
+    UpdateCounters(m_RegWorkingSet, true, true);
+    m_Assembler.MoveConstToVariable(&m_Reg.m_PROGRAM_COUNTER, "PROGRAM_COUNTER", m_CompilePC);
+    if (g_SyncSystem)
+    {
+        m_Assembler.sub(asmjit::x86::rsp, 32);
+        m_Assembler.CallThis(g_BaseSystem, MemberFuncAddress(&CN64System::SyncSystem), "CN64System::SyncSystem");
+        m_Assembler.add(asmjit::x86::rsp, 32);
+    }
+    m_Assembler.sub(asmjit::x86::rsp, 32);
+    m_Assembler.CallFunc(reinterpret_cast<uintptr_t>(&CX64RecompilerOps::x64BreakPointDelaySlot), "x64BreakPointDelaySlot");
+    m_Assembler.add(asmjit::x86::rsp, 32);
+    ExitCodeBlock();
+    m_PipelineStage = PIPELINE_STAGE_END_BLOCK;
 }
 
 uint32_t CX64RecompilerOps::ColdEntryOffset(void) const
@@ -6447,7 +7640,9 @@ bool CX64RecompilerOps::LW_KnownAddress(const asmjit::x86::Gp & Reg, uint32_t VA
 {
     if (VAddr < 0x80000000 || VAddr >= 0xC0000000)
     {
-        g_Notify->BreakPoint(__FILE__, __LINE__); // LW_KnownAddress: TLB / CompileLoadMemoryValue path
+        asmjit::x86::Gp AddressReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpq(), -1, asmjit::RegType::kX86_Gpq);
+        m_Assembler.MoveConstToX64reg(AddressReg, VAddr);
+        CompileLoadMemoryValue(AddressReg, Reg, asmjit::x86::Gp(), 32, ResultSigned);
         return false;
     }
 
@@ -6580,6 +7775,82 @@ bool CX64RecompilerOps::LW_KnownAddress(const asmjit::x86::Gp & Reg, uint32_t VA
             break;
         }
         return false;
+    case 0x04100000u:
+        LW_PhysicalAddressCall(Reg, PAddr, ResultSigned);
+        return false;
+    case 0x04700000u:
+        switch (PAddr)
+        {
+        case 0x0470000Cu: m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.RI_SELECT_REG, "RI_SELECT_REG", ResultSigned); break;
+        case 0x04700010u: m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.RI_REFRESH_REG, "RI_REFRESH_REG", ResultSigned); break;
+        default:
+            m_Assembler.xor_(Reg, Reg);
+            if (g_DebugSettings.breakOnUnhandledMemory)
+            {
+                g_Notify->BreakPoint(__FILE__, __LINE__);
+            }
+            break;
+        }
+        return false;
+    case 0x05000000u:
+        // 64DD registers
+        if (g_GameSettings.enableDisk)
+        {
+            switch (PAddr)
+            {
+            case 0x05000500u: m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.ASIC_DATA, "ASIC_DATA", ResultSigned); break;
+            case 0x05000504u: m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.ASIC_MISC_REG, "ASIC_MISC_REG", ResultSigned); break;
+            case 0x05000508u:
+                m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.ASIC_STATUS, "ASIC_STATUS", ResultSigned);
+                m_RegWorkingSet.BeforeCallDirect();
+                m_Assembler.sub(asmjit::x86::rsp, 32);
+                m_Assembler.CallFunc(reinterpret_cast<uintptr_t>(&DiskGapSectorCheck), "DiskGapSectorCheck");
+                m_Assembler.add(asmjit::x86::rsp, 32);
+                m_RegWorkingSet.AfterCallDirect();
+                break;
+            case 0x0500050Cu: m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.ASIC_CUR_TK, "ASIC_CUR_TK", ResultSigned); break;
+            case 0x05000510u: m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.ASIC_BM_STATUS, "ASIC_BM_STATUS", ResultSigned); break;
+            case 0x05000514u: m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.ASIC_ERR_SECTOR, "ASIC_ERR_SECTOR", ResultSigned); break;
+            case 0x05000518u: m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.ASIC_SEQ_STATUS, "ASIC_SEQ_STATUS", ResultSigned); break;
+            case 0x0500051Cu: m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.ASIC_CUR_SECTOR, "ASIC_CUR_SECTOR", ResultSigned); break;
+            case 0x05000520u: m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.ASIC_HARD_RESET, "ASIC_HARD_RESET", ResultSigned); break;
+            case 0x05000524u: m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.ASIC_C1_S0, "ASIC_C1_S0", ResultSigned); break;
+            case 0x05000528u: m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.ASIC_HOST_SECBYTE, "ASIC_HOST_SECBYTE", ResultSigned); break;
+            case 0x0500052Cu: m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.ASIC_C1_S2, "ASIC_C1_S2", ResultSigned); break;
+            case 0x05000530u: m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.ASIC_SEC_BYTE, "ASIC_SEC_BYTE", ResultSigned); break;
+            case 0x05000534u: m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.ASIC_C1_S4, "ASIC_C1_S4", ResultSigned); break;
+            case 0x05000538u: m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.ASIC_C1_S6, "ASIC_C1_S6", ResultSigned); break;
+            case 0x0500053Cu: m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.ASIC_CUR_ADDR, "ASIC_CUR_ADDR", ResultSigned); break;
+            case 0x05000540u: m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.ASIC_ID_REG, "ASIC_ID_REG", ResultSigned); break;
+            case 0x05000544u: m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.ASIC_TEST_REG, "ASIC_TEST_REG", ResultSigned); break;
+            case 0x05000548u: m_Assembler.MoveVariableToX64reg(Reg, &m_Reg.ASIC_TEST_PIN_SEL, "ASIC_TEST_PIN_SEL", ResultSigned); break;
+            default:
+                m_Assembler.xor_(Reg, Reg);
+                if (g_DebugSettings.breakOnUnhandledMemory)
+                {
+                    g_Notify->BreakPoint(__FILE__, __LINE__);
+                }
+                break;
+            }
+        }
+        else
+        {
+            m_Assembler.MoveConstToX64reg(Reg, ((PAddr & 0xFFFFu) << 16) | (PAddr & 0xFFFFu));
+        }
+        return false;
+    case 0x1FC00000u:
+        UpdateCounters(m_RegWorkingSet, false, true, false);
+        m_RegWorkingSet.BeforeCallDirect();
+        m_Assembler.MoveConstToX64reg(asmjit::x86::rcx, reinterpret_cast<uintptr_t>(&m_MMU.PifRam()), "&g_MMU->m_PifRamHandler");
+        m_Assembler.MoveConstToX64reg(asmjit::x86::rdx, PAddr & 0x1FFFFFFFu);
+        m_Assembler.MoveConstToX64reg(asmjit::x86::r8, (uintptr_t)&m_TempValue32, "m_TempValue32");
+        m_Assembler.sub(asmjit::x86::rsp, 32);
+        m_Assembler.mov(asmjit::x86::r11, asmjit::x86::qword_ptr(asmjit::x86::rcx));
+        m_Assembler.call(asmjit::x86::qword_ptr(asmjit::x86::r11));
+        m_Assembler.add(asmjit::x86::rsp, 32);
+        m_RegWorkingSet.AfterCallDirect();
+        m_Assembler.MoveVariableToX64reg(Reg, &m_TempValue32, "m_TempValue32", ResultSigned);
+        return false;
     default:
         if ((PAddr & 0xF0000000u) == 0x10000000u && (PAddr - 0x10000000u) < m_Rom.GetRomSize())
         {
@@ -6602,13 +7873,20 @@ bool CX64RecompilerOps::LW_KnownAddress(const asmjit::x86::Gp & Reg, uint32_t VA
             {
                 m_Assembler.MoveVariable32ToX64reg(Reg, &m_TempValue32, "m_TempValue32");
             }
-            return true;
+        }
+        else if (g_DDRom != nullptr && ((PAddr & 0xFF000000u) == 0x06000000u) && (PAddr - 0x06000000u) < g_DDRom->GetRomSize())
+        {
+            m_Assembler.MoveVariableToX64reg(Reg, g_DDRom->GetRomAddress() + (PAddr - 0x06000000u), stdstr_f("DDRom + %X", PAddr - 0x06000000u).c_str(), ResultSigned);
         }
         else
         {
-            g_Notify->BreakPoint(__FILE__, __LINE__);
+            m_Assembler.MoveConstToX64reg(Reg, ((PAddr & 0xFFFFu) << 16) | (PAddr & 0xFFFFu));
+            if (g_DebugSettings.breakOnUnhandledMemory)
+            {
+                g_Notify->BreakPoint(__FILE__, __LINE__);
+            }
         }
-        break;
+        return false;
     }
     return false;
 }
@@ -7395,7 +8673,14 @@ void CX64RecompilerOps::CompileStoreMemoryValue(asmjit::x86::Gp AddressReg, cons
     }
 
     m_RegWorkingSet.BeforeCallDirect();
-    m_Assembler.mov(asmjit::x86::edx, AddressReg.r32());
+    // The store helpers take the address in rdx and the value in r8. If the address still
+    // lives in r8 it has to be moved to rdx before the value is loaded, otherwise the value
+    // overwrites the address and gets passed as the address (a bogus TLB miss).
+    const bool AddressInValueArg = AddressReg.id() == asmjit::x86::Gp::kIdR8;
+    if (AddressInValueArg)
+    {
+        m_Assembler.mov(asmjit::x86::edx, AddressReg.r32());
+    }
     uintptr_t FunctPtr = 0;
     const char * FunctName = nullptr;
     if (ValueSize == 8)
@@ -7454,6 +8739,14 @@ void CX64RecompilerOps::CompileStoreMemoryValue(asmjit::x86::Gp AddressReg, cons
     {
         g_Notify->BreakPoint(__FILE__, __LINE__);
     }
+    // Set the value argument before the address argument: ValueReg can be edx itself,
+    // in which case writing the address to edx first would clobber the value. When the
+    // address was already moved out of r8 above it must not be read again (r8 now holds
+    // the value), and when it already lives in edx nothing has to be done at all.
+    if (!AddressInValueArg && AddressReg.id() != asmjit::x86::Gp::kIdDx)
+    {
+        m_Assembler.mov(asmjit::x86::edx, AddressReg.r32());
+    }
     m_Assembler.sub(asmjit::x86::rsp, 32);
     m_Assembler.CallThis(&m_MMU, FunctPtr, FunctName);
     m_Assembler.add(asmjit::x86::rsp, 32);
@@ -7488,10 +8781,6 @@ void CX64RecompilerOps::StoreWordPartial(bool Left)
 
     m_RegWorkingSet.ProtectGPR(m_Opcode.base);
     m_RegWorkingSet.ProtectGPR(m_Opcode.rt);
-    if (m_RegWorkingSet.IsMapped(m_Opcode.base) && m_RegWorkingSet.Is32Bit(m_Opcode.base) && !m_RegWorkingSet.IsSigned(m_Opcode.base))
-    {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
-    }
 
     asmjit::x86::Gp AddressReg = BaseOffsetAddress();
     m_Assembler.mov(OffsetReg.r32(), AddressReg.r32());
@@ -7585,10 +8874,6 @@ void CX64RecompilerOps::LoadWordPartial(bool Left)
 
     m_RegWorkingSet.ProtectGPR(m_Opcode.base);
     m_RegWorkingSet.ProtectGPR(m_Opcode.rt);
-    if (m_RegWorkingSet.IsMapped(m_Opcode.base) && m_RegWorkingSet.Is32Bit(m_Opcode.base) && !m_RegWorkingSet.IsSigned(m_Opcode.base))
-    {
-        g_Notify->BreakPoint(__FILE__, __LINE__);
-    }
 
     asmjit::x86::Gp AddressReg = BaseOffsetAddress();
     m_Assembler.mov(OffsetReg.r32(), AddressReg.r32());
