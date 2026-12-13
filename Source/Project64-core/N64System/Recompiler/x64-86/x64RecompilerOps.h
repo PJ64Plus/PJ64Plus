@@ -289,9 +289,26 @@ private:
     std::string FprName(FprAccess Access, uint32_t Reg) const;
     void CompileSetFpuException(const asmjit::x86::Gp & FcsrPtr, const asmjit::x86::Gp & Flags, const asmjit::x86::Gp & Temp, asmjit::Label & Unimplemented, asmjit::Label & Exception);
 
+    void ClearCachedInstructionInfo();
+    void FoundMemoryBreakpoint();
+    void PreReadInstruction();
+    void PreWriteInstruction();
+    void TestBreakpoint(const asmjit::x86::Gp & AddressReg, uintptr_t FunctAddress, const char * FunctName);
+    void TestReadBreakpoint(const asmjit::x86::Gp & AddressReg, uintptr_t FunctAddress, const char * FunctName);
+    void TestWriteBreakpoint(const asmjit::x86::Gp & AddressReg, uintptr_t FunctAddress, const char * FunctName);
+
     static void x64CompilerBreakPoint();
     static void x64BreakPointDelaySlot();
     static void x64TestInterruptPending();
+    static void x64MemoryBreakPoint();
+    static void x64TestReadBreakPoint8();
+    static void x64TestReadBreakPoint16();
+    static void x64TestReadBreakPoint32();
+    static void x64TestReadBreakPoint64();
+    static void x64TestWriteBreakPoint8();
+    static void x64TestWriteBreakPoint16();
+    static void x64TestWriteBreakPoint32();
+    static void x64TestWriteBreakPoint64();
 
     CRecompiler *& m_Recompiler;
     CN64Rom & m_Rom;

@@ -44,6 +44,169 @@ CX64RecompilerOps::~CX64RecompilerOps()
 {
 }
 
+// Memory breakpoint support: the generated code stores the effective address of a load or
+// store here and calls one of the helpers below, which ask the debugger if the address is
+// watched. found is set when the breakpoint was hit so the generated code can exit the block.
+static uint32_t memory_access_address;
+static uint32_t memory_write_in_delayslot;
+static uint32_t memory_breakpoint_found = 0;
+
+void CX64RecompilerOps::x64MemoryBreakPoint()
+{
+    memory_breakpoint_found = 1;
+    if (memory_write_in_delayslot)
+    {
+        g_Reg->m_PROGRAM_COUNTER -= 4;
+        *g_NextTimer += g_GameSettings.countPerOp;
+        g_System->m_OpCodes.ExecuteOps(g_GameSettings.countPerOp);
+    }
+    x64CompilerBreakPoint();
+}
+
+void CX64RecompilerOps::x64TestReadBreakPoint8()
+{
+    if (g_Debugger->ReadBP8(memory_access_address))
+    {
+        x64MemoryBreakPoint();
+    }
+}
+
+void CX64RecompilerOps::x64TestReadBreakPoint16()
+{
+    if (g_Debugger->ReadBP16(memory_access_address))
+    {
+        x64MemoryBreakPoint();
+    }
+}
+
+void CX64RecompilerOps::x64TestReadBreakPoint32()
+{
+    if (g_Debugger->ReadBP32(memory_access_address))
+    {
+        x64MemoryBreakPoint();
+    }
+}
+
+void CX64RecompilerOps::x64TestReadBreakPoint64()
+{
+    if (g_Debugger->ReadBP64(memory_access_address))
+    {
+        x64MemoryBreakPoint();
+    }
+}
+
+void CX64RecompilerOps::x64TestWriteBreakPoint8()
+{
+    if (g_Debugger->WriteBP8(memory_access_address))
+    {
+        x64MemoryBreakPoint();
+    }
+}
+
+void CX64RecompilerOps::x64TestWriteBreakPoint16()
+{
+    if (g_Debugger->WriteBP16(memory_access_address))
+    {
+        x64MemoryBreakPoint();
+    }
+}
+
+void CX64RecompilerOps::x64TestWriteBreakPoint32()
+{
+    if (g_Debugger->WriteBP32(memory_access_address))
+    {
+        x64MemoryBreakPoint();
+    }
+}
+
+void CX64RecompilerOps::x64TestWriteBreakPoint64()
+{
+    if (g_Debugger->WriteBP64(memory_access_address))
+    {
+        x64MemoryBreakPoint();
+    }
+}
+
+void CX64RecompilerOps::ClearCachedInstructionInfo()
+{
+    m_RegWorkingSet.WriteBackRegisters();
+    UpdateCounters(m_RegWorkingSet, false, true);
+    m_Assembler.MoveConstToVariable(&m_Reg.m_PROGRAM_COUNTER, "PROGRAM_COUNTER", m_CompilePC);
+    if (g_SyncSystem)
+    {
+        m_Assembler.sub(asmjit::x86::rsp, 32);
+        m_Assembler.CallThis(g_BaseSystem, MemberFuncAddress(&CN64System::SyncSystem), "CN64System::SyncSystem");
+        m_Assembler.add(asmjit::x86::rsp, 32);
+    }
+}
+
+void CX64RecompilerOps::FoundMemoryBreakpoint()
+{
+    ClearCachedInstructionInfo();
+    m_Assembler.MoveConstToVariable(&memory_write_in_delayslot, "memory_write_in_delayslot", (m_PipelineStage == PIPELINE_STAGE_JUMP || m_PipelineStage == PIPELINE_STAGE_DELAY_SLOT) ? 1 : 0);
+    m_Assembler.sub(asmjit::x86::rsp, 32);
+    m_Assembler.CallFunc(reinterpret_cast<uintptr_t>(&CX64RecompilerOps::x64MemoryBreakPoint), "x64MemoryBreakPoint");
+    m_Assembler.add(asmjit::x86::rsp, 32);
+    m_Assembler.MoveConstToVariable(&memory_breakpoint_found, "memory_breakpoint_found", 0);
+    ExitCodeBlock();
+    m_PipelineStage = PIPELINE_STAGE_END_BLOCK;
+}
+
+void CX64RecompilerOps::TestBreakpoint(const asmjit::x86::Gp & AddressReg, uintptr_t FunctAddress, const char * FunctName)
+{
+    m_RegWorkingSet.BeforeCallDirect();
+    m_Assembler.MovDwordToVariable(&memory_access_address, "memory_access_address", AddressReg.r32());
+    m_Assembler.MoveConstToVariable(&memory_write_in_delayslot, "memory_write_in_delayslot", (m_PipelineStage == PIPELINE_STAGE_JUMP || m_PipelineStage == PIPELINE_STAGE_DELAY_SLOT) ? 1 : 0);
+    m_Assembler.sub(asmjit::x86::rsp, 32);
+    m_Assembler.CallFunc(FunctAddress, FunctName);
+    m_Assembler.add(asmjit::x86::rsp, 32);
+    m_RegWorkingSet.AfterCallDirect();
+
+    asmjit::Label NoBreakPoint = m_Assembler.newLabel();
+    m_Assembler.CmpConstToVariable(&memory_breakpoint_found, "memory_breakpoint_found", 0);
+    m_Assembler.JeLabel("NoBreakPoint", NoBreakPoint);
+    m_Assembler.MoveConstToVariable(&memory_breakpoint_found, "memory_breakpoint_found", 0);
+    ExitCodeBlock();
+    m_CodeBlock.Log("");
+    m_Assembler.bind(NoBreakPoint);
+}
+
+void CX64RecompilerOps::PreReadInstruction()
+{
+    if (!g_DebugSettings.haveReadBP)
+    {
+        return;
+    }
+    ClearCachedInstructionInfo();
+}
+
+void CX64RecompilerOps::PreWriteInstruction()
+{
+    if (!g_DebugSettings.haveWriteBP)
+    {
+        return;
+    }
+    ClearCachedInstructionInfo();
+}
+
+void CX64RecompilerOps::TestReadBreakpoint(const asmjit::x86::Gp & AddressReg, uintptr_t FunctAddress, const char * FunctName)
+{
+    if (!g_DebugSettings.haveReadBP)
+    {
+        return;
+    }
+    TestBreakpoint(AddressReg, FunctAddress, FunctName);
+}
+
+void CX64RecompilerOps::TestWriteBreakpoint(const asmjit::x86::Gp & AddressReg, uintptr_t FunctAddress, const char * FunctName)
+{
+    if (!g_DebugSettings.haveWriteBP)
+    {
+        return;
+    }
+    TestBreakpoint(AddressReg, FunctAddress, FunctName);
+}
+
 void CX64RecompilerOps::x64CompilerBreakPoint()
 {
     g_Settings->SaveBool(Debugger_SteppingOps, true);
@@ -1723,9 +1886,9 @@ void CX64RecompilerOps::LB()
     if (m_RegWorkingSet.IsConst(m_Opcode.base) && m_RegWorkingSet.Is32Bit(m_Opcode.base))
     {
         const uint32_t Address = m_RegWorkingSet.GetMipsRegLo(m_Opcode.base) + (int16_t)m_Opcode.offset;
-        if (g_DebugSettings.haveReadBP && g_Debugger != nullptr)
+        if (g_DebugSettings.haveReadBP && g_Debugger->ReadBP8(Address))
         {
-            g_Notify->BreakPoint(__FILE__, __LINE__);
+            FoundMemoryBreakpoint();
             return;
         }
 
@@ -1740,6 +1903,7 @@ void CX64RecompilerOps::LB()
         }
     }
 
+    PreReadInstruction();
     m_RegWorkingSet.Map_GPR_32bit(m_Opcode.rt, true, m_Opcode.base == m_Opcode.rt ? m_Opcode.rt : -1);
     asmjit::x86::Gp AddressReg;
     CompileLoadMemoryValue(AddressReg, m_RegWorkingSet.GetMipsRegMap(m_Opcode.rt), asmjit::x86::Gp(), 8, true);
@@ -1755,9 +1919,9 @@ void CX64RecompilerOps::LH()
     if (m_RegWorkingSet.IsConst(m_Opcode.base) && m_RegWorkingSet.Is32Bit(m_Opcode.base))
     {
         const uint32_t Address = m_RegWorkingSet.GetMipsRegLo(m_Opcode.base) + (int16_t)m_Opcode.offset;
-        if (g_DebugSettings.haveReadBP && g_Debugger != nullptr)
+        if (g_DebugSettings.haveReadBP && g_Debugger->ReadBP16(Address))
         {
-            g_Notify->BreakPoint(__FILE__, __LINE__);
+            FoundMemoryBreakpoint();
             return;
         }
 
@@ -1772,6 +1936,7 @@ void CX64RecompilerOps::LH()
         }
     }
 
+    PreReadInstruction();
     m_RegWorkingSet.Map_GPR_32bit(m_Opcode.rt, true, m_Opcode.base == m_Opcode.rt ? m_Opcode.rt : -1);
     asmjit::x86::Gp AddressReg;
     CompileLoadMemoryValue(AddressReg, m_RegWorkingSet.GetMipsRegMap(m_Opcode.rt), asmjit::x86::Gp(), 16, true);
@@ -1784,7 +1949,7 @@ void CX64RecompilerOps::LWL()
 
 void CX64RecompilerOps::LW()
 {
-    if (m_Opcode.base == 29 && g_GameSettings.fastSP && m_Opcode.rt != 0)
+    if (!g_DebugSettings.haveReadBP && m_Opcode.base == 29 && g_GameSettings.fastSP && m_Opcode.rt != 0)
     {
         m_RegWorkingSet.Map_GPR_32bit(m_Opcode.rt, true, -1);
         const asmjit::x86::Gp & DestReg = m_RegWorkingSet.GetMipsRegMap(m_Opcode.rt);
@@ -1810,15 +1975,22 @@ void CX64RecompilerOps::LW()
         {
             return;
         }
+        if (g_DebugSettings.haveReadBP && g_Debugger->ReadBP32(Address))
+        {
+            FoundMemoryBreakpoint();
+            return;
+        }
         m_RegWorkingSet.Map_GPR_32bit(m_Opcode.rt, true, -1);
         LW_KnownAddress(m_RegWorkingSet.GetMipsRegMap(m_Opcode.rt), Address, true);
         return;
     }
 
+    PreReadInstruction();
     m_RegWorkingSet.ProtectGPR(m_Opcode.base);
     const asmjit::x86::Gp AddressReg = BaseOffsetAddress();
     CRegInfo ExitRegSet = m_RegWorkingSet.WithAddedCycles(g_GameSettings.countPerOp);
 
+    TestReadBreakpoint(AddressReg, reinterpret_cast<uintptr_t>(&CX64RecompilerOps::x64TestReadBreakPoint32), "x64TestReadBreakPoint32");
     m_Assembler.test(AddressReg.r32(), 3);
     CompileExit(m_CompilePC, m_CompilePC, ExitRegSet, ExitReason_AddressErrorExceptionRead32, &CX64Ops::JneLabel);
 
@@ -1908,9 +2080,9 @@ void CX64RecompilerOps::LBU()
     if (m_RegWorkingSet.IsConst(m_Opcode.base) && m_RegWorkingSet.Is32Bit(m_Opcode.base))
     {
         const uint32_t Address = m_RegWorkingSet.GetMipsRegLo(m_Opcode.base) + (int16_t)m_Opcode.offset;
-        if (g_DebugSettings.haveReadBP && g_Debugger != nullptr)
+        if (g_DebugSettings.haveReadBP && g_Debugger->ReadBP8(Address))
         {
-            g_Notify->BreakPoint(__FILE__, __LINE__);
+            FoundMemoryBreakpoint();
             return;
         }
 
@@ -1925,6 +2097,7 @@ void CX64RecompilerOps::LBU()
         }
     }
 
+    PreReadInstruction();
     m_RegWorkingSet.Map_GPR_32bit(m_Opcode.rt, false, m_Opcode.base == m_Opcode.rt ? m_Opcode.rt : -1);
     asmjit::x86::Gp AddressReg;
     CompileLoadMemoryValue(AddressReg, m_RegWorkingSet.GetMipsRegMap(m_Opcode.rt), asmjit::x86::Gp(), 8, false);
@@ -1940,9 +2113,9 @@ void CX64RecompilerOps::LHU()
     if (m_RegWorkingSet.IsConst(m_Opcode.base) && m_RegWorkingSet.Is32Bit(m_Opcode.base))
     {
         const uint32_t Address = m_RegWorkingSet.GetMipsRegLo(m_Opcode.base) + (int16_t)m_Opcode.offset;
-        if (g_DebugSettings.haveReadBP && g_Debugger != nullptr)
+        if (g_DebugSettings.haveReadBP && g_Debugger->ReadBP16(Address))
         {
-            g_Notify->BreakPoint(__FILE__, __LINE__);
+            FoundMemoryBreakpoint();
             return;
         }
 
@@ -1957,6 +2130,7 @@ void CX64RecompilerOps::LHU()
         }
     }
 
+    PreReadInstruction();
     m_RegWorkingSet.Map_GPR_32bit(m_Opcode.rt, false, m_Opcode.base == m_Opcode.rt ? m_Opcode.rt : -1);
     asmjit::x86::Gp AddressReg;
     CompileLoadMemoryValue(AddressReg, m_RegWorkingSet.GetMipsRegMap(m_Opcode.rt), asmjit::x86::Gp(), 16, false);
@@ -1977,9 +2151,9 @@ void CX64RecompilerOps::LWU()
     if (m_RegWorkingSet.IsConst(m_Opcode.base) && m_RegWorkingSet.Is32Bit(m_Opcode.base))
     {
         const uint32_t Address = m_RegWorkingSet.GetMipsRegLo(m_Opcode.base) + (int16_t)m_Opcode.offset;
-        if (g_DebugSettings.haveReadBP && g_Debugger != nullptr)
+        if (g_DebugSettings.haveReadBP && g_Debugger->ReadBP32(Address))
         {
-            g_Notify->BreakPoint(__FILE__, __LINE__);
+            FoundMemoryBreakpoint();
             return;
         }
 
@@ -1994,6 +2168,7 @@ void CX64RecompilerOps::LWU()
         }
     }
 
+    PreReadInstruction();
     m_RegWorkingSet.Map_GPR_32bit(m_Opcode.rt, false, m_Opcode.base == m_Opcode.rt ? m_Opcode.rt : -1);
     asmjit::x86::Gp AddressReg;
     CompileLoadMemoryValue(AddressReg, m_RegWorkingSet.GetMipsRegMap(m_Opcode.rt), asmjit::x86::Gp(), 32, false);
@@ -2004,9 +2179,9 @@ void CX64RecompilerOps::SB()
     if (m_RegWorkingSet.IsConst(m_Opcode.base) && m_RegWorkingSet.Is32Bit(m_Opcode.base))
     {
         const uint32_t Address = m_RegWorkingSet.GetMipsRegLo(m_Opcode.base) + (int16_t)m_Opcode.offset;
-        if (g_DebugSettings.haveWriteBP)
+        if (g_DebugSettings.haveWriteBP && g_Debugger->WriteBP8(Address))
         {
-            g_Notify->BreakPoint(__FILE__, __LINE__);
+            FoundMemoryBreakpoint();
             return;
         }
 
@@ -2033,6 +2208,7 @@ void CX64RecompilerOps::SB()
         }
     }
 
+    PreWriteInstruction();
     asmjit::x86::Gp ValueReg;
     if (!m_RegWorkingSet.IsConst(m_Opcode.rt))
     {
@@ -2050,9 +2226,9 @@ void CX64RecompilerOps::SH()
     if (m_RegWorkingSet.IsConst(m_Opcode.base) && m_RegWorkingSet.Is32Bit(m_Opcode.base))
     {
         const uint32_t Address = m_RegWorkingSet.GetMipsRegLo(m_Opcode.base) + (int16_t)m_Opcode.offset;
-        if (g_DebugSettings.haveWriteBP)
+        if (g_DebugSettings.haveWriteBP && g_Debugger->WriteBP16(Address))
         {
-            g_Notify->BreakPoint(__FILE__, __LINE__);
+            FoundMemoryBreakpoint();
             return;
         }
 
@@ -2079,6 +2255,7 @@ void CX64RecompilerOps::SH()
         }
     }
 
+    PreWriteInstruction();
     asmjit::x86::Gp ValueReg;
     if (!m_RegWorkingSet.IsConst(m_Opcode.rt))
     {
@@ -2132,9 +2309,9 @@ void CX64RecompilerOps::SW()
             g_Notify->BreakPoint(__FILE__, __LINE__);
             return;
         }
-        if (g_DebugSettings.haveWriteBP)
+        if (g_DebugSettings.haveWriteBP && g_Debugger->WriteBP32(Address))
         {
-            g_Notify->BreakPoint(__FILE__, __LINE__);
+            FoundMemoryBreakpoint();
             return;
         }
 
@@ -2161,6 +2338,7 @@ void CX64RecompilerOps::SW()
         }
     }
 
+    PreWriteInstruction();
     if (m_RegWorkingSet.IsMapped(m_Opcode.rt))
     {
         m_RegWorkingSet.ProtectGPR(m_Opcode.rt);
@@ -2175,6 +2353,7 @@ void CX64RecompilerOps::SW()
 
     const asmjit::x86::Gp AddressReg = BaseOffsetAddress();
     CRegInfo ExitRegSet = m_RegWorkingSet.WithAddedCycles(g_GameSettings.countPerOp);
+    TestWriteBreakpoint(AddressReg, reinterpret_cast<uintptr_t>(&CX64RecompilerOps::x64TestWriteBreakPoint32), "x64TestWriteBreakPoint32");
     m_Assembler.test(AddressReg.r32(), 3);
     CompileExit(m_CompilePC, m_CompilePC, ExitRegSet, ExitReason_AddressErrorExceptionWrite32, &CX64Ops::JneLabel, &AddressReg);
 
@@ -2340,6 +2519,7 @@ void CX64RecompilerOps::CACHE()
 
 void CX64RecompilerOps::LL()
 {
+    PreReadInstruction();
     m_RegWorkingSet.ProtectGPR(m_Opcode.base);
 
     asmjit::x86::Gp ValueReg;
@@ -2376,6 +2556,17 @@ void CX64RecompilerOps::LWC1()
 {
     CompileCop1Test();
 
+    if (m_RegWorkingSet.IsConst(m_Opcode.base))
+    {
+        const uint32_t Address = m_RegWorkingSet.GetMipsRegLo(m_Opcode.base) + (int16_t)m_Opcode.offset;
+        if (g_DebugSettings.haveReadBP && g_Debugger->ReadBP32(Address))
+        {
+            FoundMemoryBreakpoint();
+            return;
+        }
+    }
+
+    PreReadInstruction();
     m_RegWorkingSet.ProtectGPR(m_Opcode.base);
 
     const asmjit::x86::Gp ValueReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpd(), -1);
@@ -2389,6 +2580,17 @@ void CX64RecompilerOps::LDC1()
 {
     CompileCop1Test();
 
+    if (m_RegWorkingSet.IsConst(m_Opcode.base))
+    {
+        const uint32_t Address = m_RegWorkingSet.GetMipsRegLo(m_Opcode.base) + (int16_t)m_Opcode.offset;
+        if (g_DebugSettings.haveReadBP && g_Debugger->ReadBP64(Address))
+        {
+            FoundMemoryBreakpoint();
+            return;
+        }
+    }
+
+    PreReadInstruction();
     m_RegWorkingSet.ProtectGPR(m_Opcode.base);
 
     const asmjit::x86::Gp ValueReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpq(), -1, asmjit::RegType::kX86_Gpq);
@@ -2405,7 +2607,7 @@ void CX64RecompilerOps::LD()
         return;
     }
 
-    if (m_Opcode.base == 29 && g_GameSettings.fastSP)
+    if (!g_DebugSettings.haveReadBP && m_Opcode.base == 29 && g_GameSettings.fastSP)
     {
         m_RegWorkingSet.Map_GPR_64bit(m_Opcode.rt, -1);
         const asmjit::x86::Gp & DestReg = m_RegWorkingSet.GetMipsRegMap(m_Opcode.rt);
@@ -2419,7 +2621,16 @@ void CX64RecompilerOps::LD()
         // anything else (address error, TLB, IO, ROM) goes through the generic load path
         uint32_t PAddr = 0;
         bool KnownRdram = false;
-        if (m_RegWorkingSet.IsConst(m_Opcode.base) && !g_DebugSettings.haveReadBP)
+        if (m_RegWorkingSet.IsConst(m_Opcode.base) && g_DebugSettings.haveReadBP)
+        {
+            const uint32_t Address = m_RegWorkingSet.GetMipsRegLo(m_Opcode.base) + (int16_t)m_Opcode.offset;
+            if (g_Debugger->ReadBP64(Address))
+            {
+                FoundMemoryBreakpoint();
+                return;
+            }
+        }
+        else if (m_RegWorkingSet.IsConst(m_Opcode.base))
         {
             const uint32_t Address = m_RegWorkingSet.GetMipsRegLo(m_Opcode.base) + (int16_t)m_Opcode.offset;
             KnownRdram = (Address & 7) == 0 && Address >= 0x80000000 && Address < 0xC0000000 && m_MMU.VAddrToPAddr(Address, PAddr) && PAddr < m_MMU.RdramSize();
@@ -2434,6 +2645,7 @@ void CX64RecompilerOps::LD()
         }
         else
         {
+            PreReadInstruction();
             m_RegWorkingSet.ProtectGPR(m_Opcode.base);
 
             if (m_RegWorkingSet.IsMapped(m_Opcode.rt))
@@ -2454,6 +2666,7 @@ void CX64RecompilerOps::LD()
 
 void CX64RecompilerOps::SC()
 {
+    PreWriteInstruction();
     m_RegWorkingSet.ProtectGPR(m_Opcode.base);
 
     asmjit::x86::Gp ValueReg;
@@ -2477,6 +2690,8 @@ void CX64RecompilerOps::SC()
     m_Assembler.cmp(LLBitReg.r32(), 1);
     asmjit::Label SkipStore = m_Assembler.newLabel();
     m_Assembler.JneLabel(stdstr_f("SC_%X_SkipStore", m_CompilePC).c_str(), SkipStore);
+
+    TestWriteBreakpoint(AddressReg, reinterpret_cast<uintptr_t>(&CX64RecompilerOps::x64TestWriteBreakPoint32), "x64TestWriteBreakPoint32");
 
     m_Assembler.MoveConstToVariable(&g_Reg->m_PROGRAM_COUNTER, "PROGRAM_COUNTER", m_CompilePC);
     if (m_PipelineStage != PIPELINE_STAGE_NORMAL)
@@ -2534,6 +2749,17 @@ void CX64RecompilerOps::SWC1()
 {
     CompileCop1Test();
 
+    if (m_RegWorkingSet.IsConst(m_Opcode.base))
+    {
+        const uint32_t Address = m_RegWorkingSet.GetMipsRegLo(m_Opcode.base) + (int16_t)m_Opcode.offset;
+        if (g_DebugSettings.haveWriteBP && g_Debugger->WriteBP32(Address))
+        {
+            FoundMemoryBreakpoint();
+            return;
+        }
+    }
+
+    PreWriteInstruction();
     m_RegWorkingSet.ProtectGPR(m_Opcode.base);
 
     const asmjit::x86::Gp ValueReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpq(), -1, asmjit::RegType::kX86_Gpq);
@@ -2545,6 +2771,17 @@ void CX64RecompilerOps::SDC1()
 {
     CompileCop1Test();
 
+    if (m_RegWorkingSet.IsConst(m_Opcode.base))
+    {
+        const uint32_t Address = m_RegWorkingSet.GetMipsRegLo(m_Opcode.base) + (int16_t)m_Opcode.offset;
+        if (g_DebugSettings.haveWriteBP && g_Debugger->WriteBP64(Address))
+        {
+            FoundMemoryBreakpoint();
+            return;
+        }
+    }
+
+    PreWriteInstruction();
     m_RegWorkingSet.ProtectGPR(m_Opcode.base);
 
     const asmjit::x86::Gp ValueReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpq(), -1, asmjit::RegType::kX86_Gpq);
@@ -2554,6 +2791,16 @@ void CX64RecompilerOps::SDC1()
 
 void CX64RecompilerOps::SD()
 {
+    if (m_RegWorkingSet.IsConst(m_Opcode.base) && g_DebugSettings.haveWriteBP)
+    {
+        const uint32_t Address = m_RegWorkingSet.GetMipsRegLo(m_Opcode.base) + (int16_t)m_Opcode.offset;
+        if (g_Debugger->WriteBP64(Address))
+        {
+            FoundMemoryBreakpoint();
+            return;
+        }
+    }
+
     uint32_t PAddr = 0;
     bool KnownRdram = false;
     if (m_RegWorkingSet.IsConst(m_Opcode.base) && !g_DebugSettings.haveWriteBP && !g_GameSettings.smmStoreInstruc)
@@ -2587,6 +2834,7 @@ void CX64RecompilerOps::SD()
         return;
     }
 
+    PreWriteInstruction();
     asmjit::x86::Gp ValueReg;
     if (!m_RegWorkingSet.IsConst(m_Opcode.rt))
     {
@@ -8356,6 +8604,27 @@ void CX64RecompilerOps::CompileLoadMemoryValue(asmjit::x86::Gp & AddressReg, con
         ExitRegSet.UnMap_GPR(m_Opcode.rt, false);
     }
 
+    if (ValueSize == 8)
+    {
+        TestReadBreakpoint(AddressReg, reinterpret_cast<uintptr_t>(&CX64RecompilerOps::x64TestReadBreakPoint8), "x64TestReadBreakPoint8");
+    }
+    else if (ValueSize == 16)
+    {
+        TestReadBreakpoint(AddressReg, reinterpret_cast<uintptr_t>(&CX64RecompilerOps::x64TestReadBreakPoint16), "x64TestReadBreakPoint16");
+    }
+    else if (ValueSize == 32)
+    {
+        TestReadBreakpoint(AddressReg, reinterpret_cast<uintptr_t>(&CX64RecompilerOps::x64TestReadBreakPoint32), "x64TestReadBreakPoint32");
+    }
+    else if (ValueSize == 64)
+    {
+        TestReadBreakpoint(AddressReg, reinterpret_cast<uintptr_t>(&CX64RecompilerOps::x64TestReadBreakPoint64), "x64TestReadBreakPoint64");
+    }
+    else
+    {
+        g_Notify->BreakPoint(__FILE__, __LINE__);
+    }
+
     if (ValueSize == 16)
     {
         m_Assembler.test(AddressReg.r32(), 1);
@@ -8556,7 +8825,8 @@ void CX64RecompilerOps::CompileStoreMemoryValue(asmjit::x86::Gp AddressReg, cons
         m_RegWorkingSet.SetX64Protected(ValueReg.id(), true);
     }
 
-    if (!AddressReg.isValid())
+    const bool CreatedAddressReg = !AddressReg.isValid();
+    if (CreatedAddressReg)
     {
         AddressReg = BaseOffsetAddress();
     }
@@ -8566,6 +8836,31 @@ void CX64RecompilerOps::CompileStoreMemoryValue(asmjit::x86::Gp AddressReg, cons
     }
 
     CRegInfo ExitRegSet = m_RegWorkingSet.WithAddedCycles(g_GameSettings.countPerOp);
+    // A caller that passes in an address (the unaligned word of SWL/SWR) already tested it
+    if (CreatedAddressReg)
+    {
+        if (ValueSize == 8)
+        {
+            TestWriteBreakpoint(AddressReg, reinterpret_cast<uintptr_t>(&CX64RecompilerOps::x64TestWriteBreakPoint8), "x64TestWriteBreakPoint8");
+        }
+        else if (ValueSize == 16)
+        {
+            TestWriteBreakpoint(AddressReg, reinterpret_cast<uintptr_t>(&CX64RecompilerOps::x64TestWriteBreakPoint16), "x64TestWriteBreakPoint16");
+        }
+        else if (ValueSize == 32)
+        {
+            TestWriteBreakpoint(AddressReg, reinterpret_cast<uintptr_t>(&CX64RecompilerOps::x64TestWriteBreakPoint32), "x64TestWriteBreakPoint32");
+        }
+        else if (ValueSize == 64)
+        {
+            TestWriteBreakpoint(AddressReg, reinterpret_cast<uintptr_t>(&CX64RecompilerOps::x64TestWriteBreakPoint64), "x64TestWriteBreakPoint64");
+        }
+        else
+        {
+            g_Notify->BreakPoint(__FILE__, __LINE__);
+        }
+    }
+
     if (ValueSize == 16)
     {
         m_Assembler.test(AddressReg.r32(), 1);
@@ -8775,6 +9070,7 @@ void CX64RecompilerOps::CompileStoreMemoryValue(asmjit::x86::Gp AddressReg, cons
 
 void CX64RecompilerOps::StoreWordPartial(bool Left)
 {
+    PreWriteInstruction();
     // The variable shift count has to be in cl, so ecx is reserved before anything else is mapped
     m_RegWorkingSet.UnMap_X64reg(asmjit::x86::rcx);
     const asmjit::x86::Gp OffsetReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::ecx, -1);
@@ -8783,6 +9079,7 @@ void CX64RecompilerOps::StoreWordPartial(bool Left)
     m_RegWorkingSet.ProtectGPR(m_Opcode.rt);
 
     asmjit::x86::Gp AddressReg = BaseOffsetAddress();
+    TestWriteBreakpoint(AddressReg, reinterpret_cast<uintptr_t>(&CX64RecompilerOps::x64TestWriteBreakPoint32), "x64TestWriteBreakPoint32");
     m_Assembler.mov(OffsetReg.r32(), AddressReg.r32());
     m_Assembler.and_(OffsetReg.r32(), 3);
     m_Assembler.and_(AddressReg.r32(), ~3u);
@@ -8868,6 +9165,7 @@ void CX64RecompilerOps::StoreWordPartial(bool Left)
 
 void CX64RecompilerOps::LoadWordPartial(bool Left)
 {
+    PreReadInstruction();
     // The variable shift count has to be in cl, so ecx is reserved before anything else is mapped
     m_RegWorkingSet.UnMap_X64reg(asmjit::x86::rcx);
     const asmjit::x86::Gp OffsetReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::ecx, -1);
