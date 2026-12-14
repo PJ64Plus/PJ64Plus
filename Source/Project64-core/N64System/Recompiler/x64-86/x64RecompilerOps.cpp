@@ -1991,6 +1991,7 @@ void CX64RecompilerOps::LW()
     CRegInfo ExitRegSet = m_RegWorkingSet.WithAddedCycles(g_GameSettings.countPerOp);
 
     TestReadBreakpoint(AddressReg, reinterpret_cast<uintptr_t>(&CX64RecompilerOps::x64TestReadBreakPoint32), "x64TestReadBreakPoint32");
+    m_Assembler.MovDwordToVariable(&m_TempValue32, "m_TempValue32", AddressReg.r32());
     m_Assembler.test(AddressReg.r32(), 3);
     CompileExit(m_CompilePC, m_CompilePC, ExitRegSet, ExitReason_AddressErrorExceptionRead32, &CX64Ops::JneLabel);
 
@@ -2354,8 +2355,9 @@ void CX64RecompilerOps::SW()
     const asmjit::x86::Gp AddressReg = BaseOffsetAddress();
     CRegInfo ExitRegSet = m_RegWorkingSet.WithAddedCycles(g_GameSettings.countPerOp);
     TestWriteBreakpoint(AddressReg, reinterpret_cast<uintptr_t>(&CX64RecompilerOps::x64TestWriteBreakPoint32), "x64TestWriteBreakPoint32");
+    m_Assembler.MovDwordToVariable(&m_TempValue32, "m_TempValue32", AddressReg.r32());
     m_Assembler.test(AddressReg.r32(), 3);
-    CompileExit(m_CompilePC, m_CompilePC, ExitRegSet, ExitReason_AddressErrorExceptionWrite32, &CX64Ops::JneLabel, &AddressReg);
+    CompileExit(m_CompilePC, m_CompilePC, ExitRegSet, ExitReason_AddressErrorExceptionWrite32, &CX64Ops::JneLabel);
 
     const asmjit::x86::Gp PageIndexReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpd(), -1);
     m_Assembler.mov(PageIndexReg.r32(), AddressReg.r32());
@@ -2388,17 +2390,30 @@ void CX64RecompilerOps::SW()
     }
 
     m_RegWorkingSet.BeforeCallDirect();
-    // Set the value argument before the address argument: ValueReg can be edx itself,
-    // in which case writing the address to edx first would clobber the value.
-    if (m_RegWorkingSet.IsConst(m_Opcode.rt))
+    // The store helper takes the address in rdx and the value in r8. AddressReg can
+    // itself be r8 and ValueReg can be rdx, so stage the arguments such that neither
+    // write clobbers the source of the other (same pattern as SC below).
+    if (!m_RegWorkingSet.IsConst(m_Opcode.rt) && ValueReg.id() == asmjit::x86::Gp::kIdDx && AddressReg.id() == asmjit::x86::Gp::kIdR8)
     {
-        m_Assembler.mov(asmjit::x86::r8d, m_RegWorkingSet.GetMipsRegLo(m_Opcode.rt));
+        m_Assembler.xchg(asmjit::x86::rdx, asmjit::x86::r8);
+    }
+    else if (!m_RegWorkingSet.IsConst(m_Opcode.rt) && ValueReg.id() == asmjit::x86::Gp::kIdDx)
+    {
+        m_Assembler.mov(asmjit::x86::r8d, ValueReg.r32());
+        m_Assembler.mov(asmjit::x86::edx, AddressReg.r32());
     }
     else
     {
-        m_Assembler.mov(asmjit::x86::r8d, ValueReg.r32());
+        m_Assembler.mov(asmjit::x86::edx, AddressReg.r32());
+        if (m_RegWorkingSet.IsConst(m_Opcode.rt))
+        {
+            m_Assembler.mov(asmjit::x86::r8d, m_RegWorkingSet.GetMipsRegLo(m_Opcode.rt));
+        }
+        else
+        {
+            m_Assembler.mov(asmjit::x86::r8d, ValueReg.r32());
+        }
     }
-    m_Assembler.mov(asmjit::x86::edx, AddressReg.r32());
     m_Assembler.sub(asmjit::x86::rsp, 32);
     m_Assembler.CallThis(&m_MMU, MemberFuncAddress(&CMipsMemoryVM::SW_VAddr32), "CMipsMemoryVM::SW_VAddr32");
     m_Assembler.add(asmjit::x86::rsp, 32);
@@ -7308,7 +7323,7 @@ void CX64RecompilerOps::PostCompileOpcode(void)
     }
 }
 
-void CX64RecompilerOps::CompileExit(uint32_t JumpPC, uint32_t TargetPC, CRegInfo ExitRegSet, ExitReason reason, void (CX64Ops::*x64Jmp)(const char * LabelName, asmjit::Label & JumpLabel), const asmjit::x86::Gp * BadVAddrReg)
+void CX64RecompilerOps::CompileExit(uint32_t JumpPC, uint32_t TargetPC, CRegInfo ExitRegSet, ExitReason reason, void (CX64Ops::*x64Jmp)(const char * LabelName, asmjit::Label & JumpLabel))
 {
     if (x64Jmp != nullptr)
     {
@@ -7317,7 +7332,7 @@ void CX64RecompilerOps::CompileExit(uint32_t JumpPC, uint32_t TargetPC, CRegInfo
         (m_Assembler.*x64Jmp)(ExitName.c_str(), ExitLabel);
         m_Assembler.EnterSecondarySection();
         m_Assembler.bind(ExitLabel);
-        CompileExit((uint32_t)-1, TargetPC, ExitRegSet, reason, nullptr, BadVAddrReg);
+        CompileExit((uint32_t)-1, TargetPC, ExitRegSet, reason, nullptr);
         m_Assembler.EnterPrimarySection();
         return;
     }
@@ -7438,14 +7453,7 @@ void CX64RecompilerOps::CompileExit(uint32_t JumpPC, uint32_t TargetPC, CRegInfo
     {
         const bool InDelaySlot = m_PipelineStage == PIPELINE_STAGE_JUMP || m_PipelineStage == PIPELINE_STAGE_DELAY_SLOT;
         m_Assembler.MoveConstToVariable(&g_System->m_PipelineStage, "System->m_PipelineStage", InDelaySlot ? PIPELINE_STAGE_JUMP : PIPELINE_STAGE_NORMAL);
-        if (BadVAddrReg != nullptr && BadVAddrReg->isValid())
-        {
-            m_Assembler.mov(asmjit::x86::rdx, asmjit::x86::r11);
-        }
-        else
-        {
-            m_Assembler.MoveVariableToX64reg(asmjit::x86::rdx, &m_TempValue32, "m_TempValue32", true);
-        }
+        m_Assembler.movsxd(asmjit::x86::rdx, asmjit::x86::dword_ptr((uintptr_t)(&m_TempValue32)));
         m_Assembler.xor_(asmjit::x86::r8d, asmjit::x86::r8d);
         m_Assembler.sub(asmjit::x86::rsp, 32);
         m_Assembler.CallThis(g_Reg, MemberFuncAddress(&CRegisters::DoAddressError), "CRegisters::DoAddressError");
@@ -8635,18 +8643,21 @@ void CX64RecompilerOps::CompileLoadMemoryValue(asmjit::x86::Gp & AddressReg, con
 
     if (ValueSize == 16)
     {
+        m_Assembler.MovDwordToVariable(&m_TempValue32, "m_TempValue32", AddressReg.r32());
         m_Assembler.test(AddressReg.r32(), 1);
-        CompileExit(m_CompilePC, m_CompilePC, ExitRegSet, ExitReason_AddressErrorExceptionRead32, &CX64Ops::JneLabel, &AddressReg);
+        CompileExit(m_CompilePC, m_CompilePC, ExitRegSet, ExitReason_AddressErrorExceptionRead32, &CX64Ops::JneLabel);
     }
     else if (ValueSize == 32)
     {
+        m_Assembler.MovDwordToVariable(&m_TempValue32, "m_TempValue32", AddressReg.r32());
         m_Assembler.test(AddressReg.r32(), 3);
-        CompileExit(m_CompilePC, m_CompilePC, ExitRegSet, ExitReason_AddressErrorExceptionRead32, &CX64Ops::JneLabel, &AddressReg);
+        CompileExit(m_CompilePC, m_CompilePC, ExitRegSet, ExitReason_AddressErrorExceptionRead32, &CX64Ops::JneLabel);
     }
     else if (ValueSize == 64)
     {
+        m_Assembler.MovDwordToVariable(&m_TempValue32, "m_TempValue32", AddressReg.r32());
         m_Assembler.test(AddressReg.r32(), 7);
-        CompileExit(m_CompilePC, m_CompilePC, ExitRegSet, ExitReason_AddressErrorExceptionRead32, &CX64Ops::JneLabel, &AddressReg);
+        CompileExit(m_CompilePC, m_CompilePC, ExitRegSet, ExitReason_AddressErrorExceptionRead32, &CX64Ops::JneLabel);
     }
 
     const asmjit::x86::Gp PageIndexReg = m_RegWorkingSet.Map_TempReg(asmjit::x86::Gpd(), -1);
@@ -8871,18 +8882,21 @@ void CX64RecompilerOps::CompileStoreMemoryValue(asmjit::x86::Gp AddressReg, cons
 
     if (ValueSize == 16)
     {
+        m_Assembler.MovDwordToVariable(&m_TempValue32, "m_TempValue32", AddressReg.r32());
         m_Assembler.test(AddressReg.r32(), 1);
-        CompileExit(m_CompilePC, m_CompilePC, ExitRegSet, ExitReason_AddressErrorExceptionWrite32, &CX64Ops::JneLabel, &AddressReg);
+        CompileExit(m_CompilePC, m_CompilePC, ExitRegSet, ExitReason_AddressErrorExceptionWrite32, &CX64Ops::JneLabel);
     }
     else if (ValueSize == 32)
     {
+        m_Assembler.MovDwordToVariable(&m_TempValue32, "m_TempValue32", AddressReg.r32());
         m_Assembler.test(AddressReg.r32(), 3);
-        CompileExit(m_CompilePC, m_CompilePC, ExitRegSet, ExitReason_AddressErrorExceptionWrite32, &CX64Ops::JneLabel, &AddressReg);
+        CompileExit(m_CompilePC, m_CompilePC, ExitRegSet, ExitReason_AddressErrorExceptionWrite32, &CX64Ops::JneLabel);
     }
     else if (ValueSize == 64)
     {
+        m_Assembler.MovDwordToVariable(&m_TempValue32, "m_TempValue32", AddressReg.r32());
         m_Assembler.test(AddressReg.r32(), 7);
-        CompileExit(m_CompilePC, m_CompilePC, ExitRegSet, ExitReason_AddressErrorExceptionWrite32, &CX64Ops::JneLabel, &AddressReg);
+        CompileExit(m_CompilePC, m_CompilePC, ExitRegSet, ExitReason_AddressErrorExceptionWrite32, &CX64Ops::JneLabel);
     }
     else if (ValueSize != 8)
     {
@@ -8976,14 +8990,10 @@ void CX64RecompilerOps::CompileStoreMemoryValue(asmjit::x86::Gp AddressReg, cons
     }
 
     m_RegWorkingSet.BeforeCallDirect();
-    // The store helpers take the address in rdx and the value in r8. If the address still
-    // lives in r8 it has to be moved to rdx before the value is loaded, otherwise the value
-    // overwrites the address and gets passed as the address (a bogus TLB miss).
-    const bool AddressInValueArg = AddressReg.id() == asmjit::x86::Gp::kIdR8;
-    if (AddressInValueArg)
-    {
-        m_Assembler.mov(asmjit::x86::edx, AddressReg.r32());
-    }
+    // The store helpers take the address in rdx and the value in r8. Stage the address
+    // through the scratch register first so loading the value into r8 and the address into
+    // rdx can never clobber each other's source (AddressReg can be r8, ValueReg can be rdx).
+    m_Assembler.mov(asmjit::x86::r11d, AddressReg.r32());
     uintptr_t FunctPtr = 0;
     const char * FunctName = nullptr;
     if (ValueSize == 8)
@@ -9042,14 +9052,7 @@ void CX64RecompilerOps::CompileStoreMemoryValue(asmjit::x86::Gp AddressReg, cons
     {
         g_Notify->BreakPoint(__FILE__, __LINE__);
     }
-    // Set the value argument before the address argument: ValueReg can be edx itself,
-    // in which case writing the address to edx first would clobber the value. When the
-    // address was already moved out of r8 above it must not be read again (r8 now holds
-    // the value), and when it already lives in edx nothing has to be done at all.
-    if (!AddressInValueArg && AddressReg.id() != asmjit::x86::Gp::kIdDx)
-    {
-        m_Assembler.mov(asmjit::x86::edx, AddressReg.r32());
-    }
+    m_Assembler.mov(asmjit::x86::edx, asmjit::x86::r11d);
     m_Assembler.sub(asmjit::x86::rsp, 32);
     m_Assembler.CallThis(&m_MMU, FunctPtr, FunctName);
     m_Assembler.add(asmjit::x86::rsp, 32);
