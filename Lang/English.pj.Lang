@@ -57,9 +57,10 @@
 
 // Help menu
 #180#  "&Help"
-#182#  "&About Project64"
+#182#  "&About PJ64+"
 #184#  "&Website"
-#186#  "&Discord"
+#186#  "&GitHub"
+#187#  "Re&build Cover Cache"
 
 // Current save slot menu
 #190#  "Default"
@@ -229,7 +230,6 @@
 #473#  "Enable enhancements"
 #474#  "Show status bar"
 #475#  "Exit fullscreen on lose focus"
-#476#  "Enable Discord Rich Presence"
 
 // ROM browser tab
 #480#  "Max # of ROMs remembered (0-10):"
@@ -540,7 +540,6 @@
 #3018#  "Revision"
 #3019#  "Project64 for Android\u2122 is a port of the windows version of Project64.The Android\u2122 version can play most N64 games."
 #3020#  "Project64 Authors."
-#3021#  "Discord"
 
 // In-game menu
 #3100#  "Settings"

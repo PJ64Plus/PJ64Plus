@@ -74,10 +74,10 @@
 
 //Help Menu
 #180#  "帮助(&H)"
-#182#  "关于 Project64(&A)"
+#182#  "关于 PJ64+(&A)"
 #183#  "支持论坛(&F)"
 #184#  "网站(&H)"
-#186#  "Discord(&D)"
+#186#  "GitHub(&G)"
 
 //Current Save Slot menu
 #190#  "默认"
@@ -248,7 +248,6 @@
 #473#  "开启增强"
 #474#  "显示状态栏"
 #475#  "失去焦点时退出全屏模式"
-#476#  "启用 Discord Rich Presence"
 
 //ROM Browser Tab
 #480#  "最大 ROM 记录数 (0-10): "
@@ -554,7 +553,6 @@
 #3018#  "修订版"
 #3019#  "Project64 for Android\u2122 是 Project64 Windows 版的移植版本。Android\u2122 版本可以运行大多数 N64 游戏。"
 #3020#  "Project64 作者"
-#3021#  "Discord"
 
 //In game menu
 #3100#  "设置"

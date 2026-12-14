@@ -1,5 +1,6 @@
 #include "stdafx.h"
 
+#include "ThemeColors.h"
 #include <Project64-core/N64System/Enhancement/Enhancements.h>
 
 CCheatsUI::CCheatsUI(void) :
@@ -39,6 +40,9 @@ void CCheatsUI::Display(HWND hParent, bool BlockExecution)
 
 LRESULT CCheatsUI::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL & /*bHandled*/)
 {
+    PJ64PlusTheme::SetDarkCaption(m_hWnd);
+    PJ64PlusTheme::ThemeDialog(m_hWnd);
+
     bool inBasicMode = g_Settings->LoadBool(UserInterface_BasicMode);
     m_StateBtn.Attach(GetDlgItem(IDC_STATE));
 
@@ -81,7 +85,7 @@ LRESULT CCheatsUI::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lPara
         CRect rc;
         GetClientRect(&rc);
         m_StateBtn.SetWindowPos(HWND_TOP, rc.Width() - 16, 0, 16, rc.Height(), 0);
-        m_StateBtn.SetIcon(AtlLoadIconImage(MAKEINTRESOURCE(IDI_RIGHT), LR_DEFAULTCOLOR));
+        m_StateBtn.SetIcon(AtlLoadIconImage(MAKEINTRESOURCE(IDI_CheatsExpand), LR_DEFAULTCOLOR));
     }
     CRect rcDlg, rcParent;
     GetWindowRect(&rcDlg);
@@ -139,7 +143,7 @@ LRESULT CCheatsUI::OnStateChange(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWnd
 
         RECT clientrect;
         GetClientRect(&clientrect);
-        m_StateBtn.SetIcon(AtlLoadIconImage(MAKEINTRESOURCE(IDI_LEFT), LR_DEFAULTCOLOR));
+        m_StateBtn.SetIcon(AtlLoadIconImage(MAKEINTRESOURCE(IDI_CheatsCollapse), LR_DEFAULTCOLOR));
         m_StateBtn.SetWindowPos(HWND_TOP, (clientrect.right - clientrect.left) - 16, 0, 16, clientrect.bottom - clientrect.top, 0);
         m_EditCheat.ShowWindow(SW_SHOW);
     }
@@ -151,7 +155,7 @@ LRESULT CCheatsUI::OnStateChange(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWnd
 
         RECT clientrect;
         GetClientRect(&clientrect);
-        m_StateBtn.SetIcon(AtlLoadIconImage(MAKEINTRESOURCE(IDI_RIGHT), LR_DEFAULTCOLOR));
+        m_StateBtn.SetIcon(AtlLoadIconImage(MAKEINTRESOURCE(IDI_CheatsExpand), LR_DEFAULTCOLOR));
         m_StateBtn.SetWindowPos(HWND_TOP, (clientrect.right - clientrect.left) - 16, 0, 16, clientrect.bottom - clientrect.top, 0);
         m_EditCheat.ShowWindow(SW_HIDE);
     }
@@ -172,6 +176,8 @@ CCheatList::~CCheatList()
 
 LRESULT CCheatList::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL & /*bHandled*/)
 {
+    PJ64PlusTheme::ThemeDialog(m_hWnd);
+
     GetDlgItem(IDC_NOTESFRAME).SetWindowText(wGS(CHEAT_NOTES_FRAME).c_str());
     GetDlgItem(IDC_UNMARK).SetWindowText(wGS(CHEAT_MARK_NONE).c_str());
 
@@ -184,9 +190,12 @@ LRESULT CCheatList::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lPar
                         WS_CHILD | WS_VISIBLE | WS_VSCROLL | TVS_HASLINES | TVS_HASBUTTONS | TVS_LINESATROOT | TVS_DISABLEDRAGDROP | WS_TABSTOP | TVS_FULLROWSELECT,
                         WS_EX_CLIENTEDGE, (HMENU)IDC_MYTREE);
     m_hCheatTree.SetWindowLong(GWL_STYLE, TVS_CHECKBOXES | TVS_SHOWSELALWAYS | m_hCheatTree.GetWindowLong(GWL_STYLE));
+    // The tree is created after ThemeDialog() enumerated the dialog, so theme
+    // it explicitly or it keeps the white system background.
+    PJ64PlusTheme::ThemeControl(m_hCheatTree);
 
     CImageList hImageList;
-    hImageList.Create(16, 16, ILC_COLOR | ILC_MASK, 40, 40);
+    hImageList.Create(16, 16, ILC_COLOR24 | ILC_MASK, 40, 40);
     CBitmap bmp;
     bmp.LoadBitmap(MAKEINTRESOURCE(IDB_TRI_STATE));
     hImageList.Add(bmp, RGB(255, 0, 255));
@@ -648,6 +657,9 @@ CEditCheat::~CEditCheat()
 
 LRESULT CEditCheat::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL & /*bHandled*/)
 {
+    PJ64PlusTheme::SetDarkCaption(m_hWnd);
+    PJ64PlusTheme::ThemeDialog(m_hWnd);
+
     GetDlgItem(IDC_NAME).SetWindowText(wGS(CHEAT_ADDCHEAT_NAME).c_str());
     GetDlgItem(IDC_CODE).SetWindowText(wGS(CHEAT_ADDCHEAT_CODE).c_str());
     GetDlgItem(IDC_LABEL_OPTIONS).SetWindowText(wGS(CHEAT_ADDCHEAT_OPT).c_str());
@@ -929,6 +941,9 @@ CEnhancementCodeEx::CEnhancementCodeEx(CEnhancement * Enhancement) :
 
 LRESULT CEnhancementCodeEx::OnInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL & /*bHandled*/)
 {
+    PJ64PlusTheme::SetDarkCaption(m_hWnd);
+    PJ64PlusTheme::ThemeDialog(m_hWnd);
+
     SetWindowText(wGS(CHEAT_CODE_EXT_TITLE).c_str());
     GetDlgItem(IDC_NOTE).SetWindowText(wGS(CHEAT_CODE_EXT_TXT).c_str());
     GetDlgItem(IDOK).SetWindowText(wGS(CHEAT_OK).c_str());

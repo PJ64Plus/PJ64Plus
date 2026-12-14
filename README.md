@@ -65,7 +65,7 @@ AppVeyor (Windows x86/x64): [![Build status](https://ci.appveyor.com/api/project
 
 For support, we ask all users read our [support document](./Docs/SUPPORT.md). Read this ***before*** opening issues.
 
-Please join our [Discord server](https://discord.gg/Cg3zquF) for support, questions, etc.
+Questions and support requests can be posted in the [issue tracker](https://github.com/project64/project64/issues).
 
 ## Changelog
 
@@ -77,7 +77,6 @@ If you would like to see a changelog that is available [here](./Docs/CHANGELOG.m
 - [7-Zip](https://7-zip.org/): LGPL+unRAR license
 - [zlib](https://zlib.net/): zlib license
 - [libpng](http://libpng.org/pub/png/libpng.html): libpng license
-- [discord-rpc](https://github.com/discord/discord-rpc): MIT license
 - DirectX: Copyright (C) Microsoft
 - [Windows Template Library](https://wtl.sourceforge.io/): Common Public License
 
@@ -100,7 +99,6 @@ Also see the list of [community contributors](https://github.com/project64/proje
 
 ## Links
 - [Website](https://pj64-emu.com)
-- [Discord](https://discord.gg/Cg3zquF)
 
 ## License
 

@@ -3,6 +3,10 @@
 #include "resource.h"
 #include "../../Project64-core/Version.h"
 
+// Application manifest, embedded by the resource compiler so the post-link
+// manifest tool (mt.exe) does not have to rewrite the freshly linked exe.
+1 24 "..\\Project64.exe.manifest"
+
 #define APSTUDIO_READONLY_SYMBOLS
 /////////////////////////////////////////////////////////////////////////////
 //
@@ -63,11 +67,8 @@ END
 
 // Icon with lowest ID value placed first to ensure application icon
 // remains consistent on all systems.
-IDI_PJ64_Icon           ICON                    "Icons\\PJ64.ICO"
+IDI_PJ64_Icon           ICON                    "Icons\\pj64plus.ico"
 
-IDI_RIGHT               ICON                    "Icons\\right.ico"
-
-IDI_LEFT                ICON                    "Icons\\left.ico"
 IDI_SearchAccent        ICON                    "Icons\\search-accent.ico"
 
 IDI_SearchMuted         ICON                    "Icons\\search-muted.ico"
@@ -75,10 +76,6 @@ IDI_SearchMuted         ICON                    "Icons\\search-muted.ico"
 IDI_ListAccent          ICON                    "Icons\\list-accent.ico"
 
 IDI_ListMuted           ICON                    "Icons\\list-muted.ico"
-
-IDI_GridAccent          ICON                    "Icons\\layout-grid-accent.ico"
-
-IDI_GridMuted           ICON                    "Icons\\layout-grid-muted.ico"
 
 IDI_LibraryAccent       ICON                    "Icons\\library-accent.ico"
 
@@ -101,11 +98,115 @@ IDI_MenuDebugger        ICON                    "Icons\\menu-debugger.ico"
 
 IDI_MenuHelp            ICON                    "Icons\\menu-help.ico"
 
+IDI_MenuFolderOpen      ICON                    "Icons\\menu-folder-open.ico"
+
+IDI_MenuPackage         ICON                    "Icons\\menu-package.ico"
+
+IDI_MenuInfo            ICON                    "Icons\\menu-info.ico"
+
+IDI_MenuPlay            ICON                    "Icons\\menu-play.ico"
+
+IDI_MenuStop            ICON                    "Icons\\menu-stop.ico"
+
+IDI_MenuLanguages       ICON                    "Icons\\menu-languages.ico"
+
+IDI_MenuFolder          ICON                    "Icons\\menu-folder.ico"
+
+IDI_MenuRefresh         ICON                    "Icons\\menu-refresh.ico"
+
+IDI_MenuHistory         ICON                    "Icons\\menu-history.ico"
+
+IDI_MenuFolderClock     ICON                    "Icons\\menu-folder-clock.ico"
+
+IDI_MenuLogOut          ICON                    "Icons\\menu-log-out.ico"
+
+IDI_MenuRotate          ICON                    "Icons\\menu-rotate.ico"
+
+IDI_MenuPower           ICON                    "Icons\\menu-power.ico"
+
+IDI_MenuPause           ICON                    "Icons\\menu-pause.ico"
+
+IDI_MenuCamera          ICON                    "Icons\\menu-camera.ico"
+
+IDI_MenuGauge           ICON                    "Icons\\menu-gauge.ico"
+
+IDI_MenuDisc            ICON                    "Icons\\menu-disc.ico"
+
+IDI_MenuSave            ICON                    "Icons\\menu-save.ico"
+
+IDI_MenuUndo            ICON                    "Icons\\menu-undo.ico"
+
+IDI_MenuBookmark        ICON                    "Icons\\menu-bookmark.ico"
+
+IDI_MenuSparkles        ICON                    "Icons\\menu-sparkles.ico"
+
+IDI_MenuWand            ICON                    "Icons\\menu-wand.ico"
+
+IDI_MenuGamepad         ICON                    "Icons\\menu-gamepad.ico"
+
+IDI_MenuMaximize        ICON                    "Icons\\menu-maximize.ico"
+
+IDI_MenuPin             ICON                    "Icons\\menu-pin.ico"
+
+IDI_MenuMonitor         ICON                    "Icons\\menu-system.ico"
+
+IDI_MenuVolume          ICON                    "Icons\\menu-volume.ico"
+
+IDI_MenuCpu             ICON                    "Icons\\menu-cpu.ico"
+
+IDI_MenuActivity        ICON                    "Icons\\menu-activity.ico"
+
+IDI_MenuSettings        ICON                    "Icons\\menu-options.ico"
+
+IDI_MenuGithub          ICON                    "Icons\\menu-github.ico"
+
+IDI_MenuGlobe           ICON                    "Icons\\menu-globe.ico"
+
+IDI_MenuHelpCircle      ICON                    "Icons\\menu-help.ico"
+
 IDI_SubmenuBorder       ICON                    "Icons\\submenu-border.ico"
 
 IDI_SubmenuAccent       ICON                    "Icons\\submenu-accent.ico"
 
-IDR_SHELL64_LOGO        RCDATA                  "Icons\\P64Plus_Logo_side.png"
+IDI_CheatsExpand        ICON                    "Icons\\cheats-expand.ico"
+
+IDI_CheatsCollapse      ICON                    "Icons\\cheats-collapse.ico"
+
+IDI_RegionAll           ICON                    "Icons\\globe.ico"
+
+IDI_RegionEU            ICON                    "Icons\\eu.ico"
+
+IDI_RegionUSA           ICON                    "Icons\\usa.ico"
+
+IDI_RegionJapan         ICON                    "Icons\\japan.ico"
+IDI_CoverTitleMuted     ICON                    "Icons\\cover-title-muted.ico"
+
+IDI_CoverTitleAccent    ICON                    "Icons\\cover-title-accent.ico"
+
+IDI_CoverBoxMuted       ICON                    "Icons\\cover-box-muted.ico"
+
+IDI_CoverBoxAccent      ICON                    "Icons\\cover-box-accent.ico"
+IDI_CompatOk            ICON                    "Icons\\compat-ok.ico"
+
+IDI_CompatIssue         ICON                    "Icons\\compat-issue.ico"
+
+IDI_CompatUnsupported   ICON                    "Icons\\compat-unsupported.ico"
+
+IDI_CompatUnknown       ICON                    "Icons\\compat-unknown.ico"
+
+IDI_StarMuted           ICON                    "Icons\\star-muted.ico"
+
+IDI_StarAccent          ICON                    "Icons\\star-accent.ico"
+
+IDI_PlayTimeMuted       ICON                    "Icons\\playtime-muted.ico"
+
+IDI_FileMuted           ICON                    "Icons\\file-muted.ico"
+
+IDR_PJ64PLUS_LOGO        RCDATA                  "Icons\\pj64plus_header.png"
+
+IDR_FONT_PLAY_REGULAR   RCDATA                  "Fonts\\Play-Regular.ttf"
+
+IDR_FONT_PLAY_BOLD      RCDATA                  "Fonts\\Play-Bold.ttf"
 
 
 
@@ -178,15 +279,14 @@ BEGIN
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,6,24,206,10
     CONTROL         "Disable Screen Saver when running rom",IDC_SCREEN_SAVER,
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,6,39,206,10
-    CONTROL         "Enable Discord Rich Presence",IDC_DISCORD_RPC,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,6,54,206,10
-    CONTROL         "Hide Advanced Settings",IDC_BASIC_MODE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,6,69,206,10
-    CONTROL         "",IDC_STATIC,"Static",SS_BLACKFRAME | SS_SUNKEN,4,84,208,1
-    LTEXT           "Max # of Roms Remembered (Max 10):",IDC_MAXROMS_TXT,6,92,142,10,SS_ENDELLIPSIS
-    EDITTEXT        IDC_REMEMBER,148,90,26,12,ES_AUTOHSCROLL | ES_NUMBER
-    LTEXT           "roms",IDC_ROMSEL_TEXT2,178,92,31,10
-    LTEXT           "Max # of Rom Dirs Remembered (Max 10):",IDC_MAXROMDIR_TXT,6,107,142,10,SS_ENDELLIPSIS
-    EDITTEXT        IDC_REMEMBERDIR,148,105,26,12,ES_AUTOHSCROLL | ES_NUMBER
-    LTEXT           "dirs",IDC_ROMSEL_TEXT4,178,107,34,10
+    CONTROL         "Hide Advanced Settings",IDC_BASIC_MODE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,6,54,206,10
+    CONTROL         "",IDC_STATIC,"Static",SS_BLACKFRAME | SS_SUNKEN,4,69,208,1
+    LTEXT           "Max # of Roms Remembered (Max 10):",IDC_MAXROMS_TXT,6,77,145,10
+    EDITTEXT        IDC_REMEMBER,148,75,26,12,ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "roms",IDC_ROMSEL_TEXT2,178,78,31,10
+    LTEXT           "Max # of Rom Dirs Remembered (Max 10):",IDC_MAXROMDIR_TXT,6,92,145,10
+    EDITTEXT        IDC_REMEMBERDIR,148,90,26,12,ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "dirs",IDC_ROMSEL_TEXT4,178,94,34,10
 END
 
 IDD_Rom_Information DIALOGEX 0, 0, 239, 207
@@ -218,6 +318,17 @@ BEGIN
     EDITTEXT        IDC_INFO_LOCATION,77,44,153,13,ES_AUTOHSCROLL | ES_READONLY | WS_GROUP
     LTEXT           "MD5:",IDC_ROM_MD5,11,61,64,10
     EDITTEXT        IDC_INFO_MD5,77,59,153,13,ES_AUTOHSCROLL | ES_READONLY | WS_GROUP
+END
+
+IDD_Play_Stats DIALOGEX 0, 0, 360, 218
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Play Statistics"
+FONT 8, "MS Shell Dlg", 0, 0, 0x1
+BEGIN
+    LTEXT           "",IDC_STATS_GAME,10,82,340,12,SS_CENTER
+    CONTROL         "",IDC_STATS_TABS,"SysTabControl32",WS_TABSTOP,10,96,340,14
+    CONTROL         "",IDC_STATS_LIST,"SysListView32",LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOSORTHEADER | WS_BORDER | WS_TABSTOP,10,112,340,80
+    DEFPUSHBUTTON   "&Close",IDC_CLOSE_BUTTON,286,200,64,14
 END
 
 IDD_Settings_GameGeneral DIALOGEX 0, 0, 218, 182
@@ -390,17 +501,18 @@ BEGIN
     CONTROL         ".usa",IDC_USA,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,97,134,37,10
 END
 
-IDD_About DIALOGEX 0, 0, 247, 265
+IDD_About DIALOGEX 0, 0, 281, 292
+CAPTION "About PJ64+"
 STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 FONT 8, "MS Shell Dlg", 0, 0, 0x1
 BEGIN
-    CONTROL         "",IDC_BMP_LOGO,"Static",SS_BLACKFRAME,7,0,232,74
-    LTEXT           "Special Thanks to previous core members:",IDC_THANKS_CORE,10,169,231,8
-    LTEXT           "Jabo, Smiff, Gent",IDC_CORE_THANK_LIST,10,186,231,8
-    LTEXT           "Version: 1.7.0.x",IDC_VERSION,10,79,231,11,SS_NOTIFY
-    LTEXT           "About Project64",IDC_ABOUT_PROJECT,10,92,231,17
-    LTEXT           "Thanks also goes to:",IDC_THANKYOU,10,217,231,8
-    LTEXT           "List of people to thank",IDC_THANKYOU_LIST,10,234,231,27
+    CONTROL         "",IDC_BMP_LOGO,"Static",SS_BLACKFRAME,8,0,265,91
+    LTEXT           "Honorable Mentions:",IDC_THANKS_CORE,8,190,265,8
+    LTEXT           "Jabo, Smiff, Gent, Jahra!n, Witten, RadeonUser, Azimer, Shygoo, Frank, LuigiBlood, theboy181, Gonetz, BlueToonYoshi, Kimbjo, Melchior, retroben, AIO and krom.",IDC_CORE_THANK_LIST,8,207,265,8
+    LTEXT           "Version: 1.7.0.x",IDC_VERSION,8,98,265,11,SS_NOTIFY
+    LTEXT           "About Project64",IDC_ABOUT_PROJECT,8,111,265,17
+    LTEXT           "PJ64+ is an independent fork and is not affiliated with or endorsed by the Project64 team.",IDC_THANKYOU,8,236,265,8
+    DEFPUSHBUTTON "Close", IDOK, 223, 274, 50, 14
 END
 
 IDD_Logging_General DIALOGEX 0, 0, 200, 154
@@ -506,8 +618,8 @@ BEGIN
     RTEXT           "Game Directory:",IDC_GAME_DIR_STATIC,6,99,60,12
     EDITTEXT        IDC_GAME_DIR,76,97,130,12,ES_AUTOHSCROLL
     PUSHBUTTON      "...",IDC_SELECT_GAME_DIR,209,97,17,12
-    CONTROL         "– GLideN64 –\nFor modern PC",IDC_RADIO_GLIDEN64,"Button",BS_AUTORADIOBUTTON | BS_CENTER | BS_PUSHLIKE | BS_MULTILINE,75,115,70,24
-    CONTROL         "– Project64 Video –\nFor older PC",IDC_RADIO_PJ64_VIDEO,
+    CONTROL         "ï¿½ GLideN64 ï¿½\nFor modern PC",IDC_RADIO_GLIDEN64,"Button",BS_AUTORADIOBUTTON | BS_CENTER | BS_PUSHLIKE | BS_MULTILINE,75,115,70,24
+    CONTROL         "ï¿½ Project64 Video ï¿½\nFor older PC",IDC_RADIO_PJ64_VIDEO,
                     "Button",BS_AUTORADIOBUTTON | BS_CENTER | BS_PUSHLIKE | BS_MULTILINE,153,115,73,24
     RTEXT           "Video Plugin:",IDC_VIDEO_PLUGIN_STATIC,6,117,60,14
 END
@@ -640,8 +752,8 @@ CAPTION "Commands"
 FONT 8, "MS Shell Dlg", 400, 0, 0x0
 BEGIN
     EDITTEXT        IDC_ADDR_EDIT,323,2,45,14,ES_UPPERCASE | ES_AUTOHSCROLL
-    PUSHBUTTON      "‹",IDC_BACK_BTN,298,1,11,15,WS_DISABLED
-    PUSHBUTTON      "›",IDC_FORWARD_BTN,310,1,11,15,WS_DISABLED
+    PUSHBUTTON      "ï¿½",IDC_BACK_BTN,298,1,11,15,WS_DISABLED
+    PUSHBUTTON      "ï¿½",IDC_FORWARD_BTN,310,1,11,15,WS_DISABLED
     PUSHBUTTON      "...",IDC_SYMBOLS_BTN,370,1,21,15
     PUSHBUTTON      "Skip",IDC_SKIP_BTN,392,1,34,15,WS_DISABLED
     PUSHBUTTON      "Step",IDC_STEP_BTN,427,1,34,15,WS_DISABLED

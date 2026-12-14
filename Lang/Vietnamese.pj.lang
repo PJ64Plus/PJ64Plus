@@ -57,9 +57,9 @@
 
 // Help menu
 # 180 # "& Trợ giúp"
-# 182 # "& Giới thiệu về Project64"
+# 182 # "& Giới thiệu về PJ64+"
 # 184 # "& Trang web"
-# 186 # "& Bất hòa"
+# 186 # "&GitHub"
 
 // Current save slot menu
 # 190 # "Mặc định"
@@ -229,7 +229,6 @@
 # 473 # "Bật các tính năng nâng cao"
 # 474 # "Hiển thị thanh trạng thái"
 # 475 # "Thoát chế độ toàn màn hình khi mất tiêu điểm"
-# 476 # "Bật tính năng hiện diện phong phú Discord"
 
 // ROM browser tab
 # 480 # "Số ROM tối đa được nhớ (0-10):"
@@ -533,7 +532,6 @@
 # 3018 # "Bản sửa đổi"
 # 3019 # "Project64 dành cho Android \ u2122 là một cổng của phiên bản Windows của Project64. Phiên bản Android \ u2122 có thể chơi hầu hết các trò chơi N64."
 # 3020 # "Tác giả Project64."
-# 3021 # "Bất hòa"
 
 // In-game menu
 # 3100 # "Cài đặt"

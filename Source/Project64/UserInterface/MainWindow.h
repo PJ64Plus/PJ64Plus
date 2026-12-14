@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string>
 #include <vector>
 
 #include "../Settings/GuiSettings.h"
@@ -15,7 +16,12 @@ class CControl_Plugin; // Controller needs hwnd to see if it is the focused wind
 class CBaseMenu;       // Menu for the GUI
 class CN64System;
 class CriticalSection;
-class CShell64;
+class CPJ64Plus;
+
+// Returns the recent ROM list with entries whose file no longer exists removed.
+// The stored list is rewritten when stale entries are found, so File > Recent Rom
+// and the shell always show the same ROMs.
+std::vector<std::string> RecentRomFiles(void);
 
 enum
 {
@@ -88,6 +94,7 @@ public:
 
     void SetStatusText(int Panel, const wchar_t * Text);
     void ShowStatusBar(bool ShowBar);
+    void RebuildCoverCache(void);
 
     bool ResetPluginsInUiThread(CPlugins * plugins, CN64System * System);
 
@@ -122,7 +129,7 @@ private:
 
     void ApplyWindowTheme(void);
     void ThemeMenu(HMENU hMenu);
-    void ThemeMenuItems(HMENU hMenu, bool TopLevel = false);
+    void ThemeMenuItems(HMENU hMenu, int Depth = 0);
     bool DrawMenuItem(const DRAWITEMSTRUCT * DrawItem);
     void MeasureMenuItem(MEASUREITEMSTRUCT * MeasureItem);
     void PaintCustomMenuBar(HWND hWnd, HDC hdc);
@@ -133,7 +140,6 @@ private:
     static LRESULT CALLBACK MenuBar_Proc(HWND, DWORD, WPARAM, LPARAM);
 
     friend void RomBrowserListChanged(CMainGui * Gui);
-    friend void DiscordRPCChanged(CMainGui * Gui);
     static void LoadingInProgressChanged(CMainGui * Gui);
     static void GameLoaded(CMainGui * Gui);
     static void GamePaused(CMainGui * Gui);
@@ -146,7 +152,7 @@ private:
 
     HWND m_hMainWindow, m_hStatusWnd, m_hMenuBarWnd;
     DWORD m_ThreadId;
-    CShell64 * m_Shell64;
+    CPJ64Plus * m_PJ64Plus;
     HBRUSH m_MenuBrush;
     std::vector<wchar_t *> m_MenuLabels;
     int m_HotMenuItem;

@@ -29,6 +29,10 @@ public:
     {
         return m_MD5;
     }
+    const std::string & GetCrcIdent() const
+    {
+        return m_CrcIdent;
+    }
     const std::string & GetRomName() const
     {
         return m_RomName;
@@ -77,5 +81,5 @@ private:
     Country m_Country;
     CICChip m_CicChip;
     LanguageStringID m_ErrorMsg;
-    std::string m_RomName, m_FileName, m_MD5, m_RomIdent;
+    std::string m_RomName, m_FileName, m_MD5, m_RomIdent, m_CrcIdent;
 };

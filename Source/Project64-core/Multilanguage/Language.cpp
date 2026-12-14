@@ -71,18 +71,19 @@ void CLanguage::LoadDefaultStrings(void)
     DEF_STR(MENU_CONFG_RSP, "&RSP Settings");
     DEF_STR(MENU_SHOW_CPU, "Show CPU &Stats");
     DEF_STR(MENU_SETTINGS, "Configura&tion");
+    DEF_STR(MENU_REBUILD_COVERS, "Re&build Cover Cache");
 
     // Debugger menu
-    DEF_STR(MENU_DEBUGGER, "&Debugger");
+    DEF_STR(MENU_DEBUGGER, "&Debug");
 
     // Language menu
     DEF_STR(MENU_LANGUAGE, "&Language");
 
     // Help menu
     DEF_STR(MENU_HELP, "&Help");
-    DEF_STR(MENU_ABOUT_PJ64, "&About Project64");
+    DEF_STR(MENU_ABOUT_PJ64, "&About PJ64+");
     DEF_STR(MENU_WEBSITE, "&Website");
-    DEF_STR(MENU_DISCORD, "&Discord");
+    DEF_STR(MENU_GITHUB, "&GitHub");
 
     // Current save slot menu
     DEF_STR(MENU_SLOT_DEFAULT, "Default");
@@ -213,7 +214,6 @@ void CLanguage::LoadDefaultStrings(void)
     DEF_STR(OPTION_ENABLE_ENHANCEMENTS, "Enable enhancements");
     DEF_STR(OPTION_SHOW_STATUS_BAR, "Show status bar");
     DEF_STR(OPTION_EXIT_FULLSCREEN_ON_LOSE_FOCUS, "Exit fullscreen on lose focus");
-    DEF_STR(OPTION_DISCORD_RPC, "Enable Discord Rich Presence");
 
     // ROM browser tab
     DEF_STR(RB_MAX_ROMS, "Max # of ROMs remembered (0-10):");
@@ -504,6 +504,10 @@ void CLanguage::LoadDefaultStrings(void)
     DEF_STR(MSG_ROM_INVALID_IMAGE_FILE, "Invalid image file");
     DEF_STR(MSG_ROM_FAILED_ROM_ALLOCATE, "Failed to allocate for rom");
     DEF_STR(MSG_ROM_FAILED_TO_OPEN, "Failed to open rom");
+    DEF_STR(MSG_REBUILD_COVERS_SURE, "Are you sure you want to rebuild the cover cache?\n\nEvery cached thumbnail will be regenerated from the cover images. This can take a moment.");
+    DEF_STR(MSG_REBUILD_COVERS_PROGRESS, "Rebuilding cover cache");
+    DEF_STR(MSG_REBUILD_COVERS_SCAN, "Scanning %d of %d...");
+    DEF_STR(MSG_REBUILD_COVERS_DONE, "%d covers out of %d ROMs found");
 
     /*** Android ***/
 
@@ -528,7 +532,6 @@ void CLanguage::LoadDefaultStrings(void)
     DEF_STR(ANDROID_ABOUT_REVISION, "Revision");
     DEF_STR(ANDROID_ABOUT_TEXT, "Project64 for Android\u2122 is a port of the Windows version of Project64.The Android\u2122 version can play most N64 games.");
     DEF_STR(ANDROID_ABOUT_PJ64_AUTHORS, "Project64 Authors.");
-    DEF_STR(ANDROID_DISCORD, "Discord");
     DEF_STR(ANDROID_REVIEW_PJ64, "Review Project64");
 
     // In-game menu

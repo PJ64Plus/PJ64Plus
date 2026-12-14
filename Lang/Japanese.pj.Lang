@@ -57,9 +57,9 @@
 
 //Help Menu
 #180#  "ヘルプ(&H)"
-#182#  "Project 64について(&A)"
+#182#  "PJ64+について(&A)"
 #184#  "ホームページ(&H)"
-#186#  "Discord(&D)"
+#186#  "GitHub(&G)"
 
 // Current Save Slot menu
 #190#  "デフォルト"
@@ -229,7 +229,6 @@
 #473#  "拡張を有効にする"
 #474#  "ステータスバーを表示"
 #475#  "フォーカスを失ったときにフルスクリーンを終了する"
-#476#  "Discord Rich Presenceを有効にする"
 
 // ROM Browser Tab
 #480#  "最近開いたロムファイルの表示する数(0～10):"
@@ -533,7 +532,6 @@
 #3018#  "リビジョン"
 #3019#  "Project64 for Android\u2122はWindows版Project64のAndroid移植版です。Android\u2122バージョンは、ほとんどのN64ゲームをプレイできます。"
 #3020#  "Project64 Authors."
-#3021#  "Discord"
 
 //In game menu
 #3100#  "設定"

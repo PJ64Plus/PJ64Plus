@@ -21,6 +21,7 @@
   <PropertyGroup Label="Globals">
     <ProjectGuid>{7E534C8E-1ACE-4A88-8807-39A11ED4DA18}</ProjectGuid>
     <RootNamespace>Project64</RootNamespace>
+    <TargetName Condition="'$(Platform)'=='Win32'">PJ64Plus</TargetName>
   </PropertyGroup>
   <PropertyGroup Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
@@ -33,6 +34,7 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <PropertyGroup>
     <GenerateManifest>false</GenerateManifest>
+    <EmbedManifest>false</EmbedManifest>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <Link>
@@ -118,7 +120,6 @@
     <ClCompile Include="UserInterface\Debugger\ScriptSystem.cpp" />
     <ClCompile Include="UserInterface\Debugger\ScriptWorker.cpp" />
     <ClCompile Include="UserInterface\Debugger\Symbols.cpp" />
-    <ClCompile Include="UserInterface\DiscordRPC.cpp" />
     <ClCompile Include="UserInterface\EnhancementUI.cpp" />
     <ClCompile Include="UserInterface\MainWindow.cpp" />
     <ClCompile Include="UserInterface\LoggingUI.cpp" />
@@ -127,7 +128,7 @@
     <ClCompile Include="UserInterface\MenuShortCuts.cpp" />
     <ClCompile Include="UserInterface\Notification.cpp" />
     <ClCompile Include="UserInterface\RomBrowser.cpp" />
-    <ClCompile Include="UserInterface\Shell64.cpp" />
+    <ClCompile Include="UserInterface\PJ64Plus.cpp" />
     <ClCompile Include="UserInterface\RomInformation.cpp" />
     <ClCompile Include="UserInterface\SettingsConfig.cpp" />
     <ClCompile Include="UserInterface\Settings\SettingsPage-AdvancedOptions.cpp" />
@@ -208,7 +209,7 @@
     <ClInclude Include="UserInterface\Notification.h" />
     <ClInclude Include="UserInterface\resource.h" />
     <ClInclude Include="UserInterface\RomBrowser.h" />
-    <ClInclude Include="UserInterface\Shell64.h" />
+    <ClInclude Include="UserInterface\PJ64Plus.h" />
     <ClInclude Include="UserInterface\ThemeColors.h" />
     <ClInclude Include="UserInterface\RomInformation.h" />
     <ClInclude Include="UserInterface\SettingsConfig.h" />
@@ -243,9 +244,6 @@
     <ProjectReference Include="..\3rdParty\7zip\7zip.vcxproj">
       <Project>{3326e128-33af-422c-bb7c-67cc6b915610}</Project>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
-    </ProjectReference>
-    <ProjectReference Include="..\3rdParty\discord-rpc\discord-rpc.vcxproj">
-      <Project>{dcc841b2-298a-40f0-84d1-acbabd3b86e8}</Project>
     </ProjectReference>
     <ProjectReference Include="..\3rdParty\duktape\duktape.vcxproj">
       <Project>{e8d9a652-a354-4374-b6c5-a51ee62749fd}</Project>
@@ -284,40 +282,32 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
-    <None Include="res\divider.cur" />
-    <None Include="res\hand.cur" />
     <None Include="UserInterface\icons\bin00001.bin" />
     <None Include="UserInterface\Icons\divider.cur" />
     <None Include="UserInterface\Icons\hand.cur" />
-    <None Include="UserInterface\icons\javascri.bin" />
+    <None Include="UserInterface\Fonts\OFL.txt" />
+    <None Include="UserInterface\Fonts\Play-Bold.ttf" />
+    <None Include="UserInterface\Fonts\Play-Regular.ttf" />
+    <None Include="UserInterface\Fonts\README.md" />
   </ItemGroup>
   <ItemGroup>
-    <Image Include="res\ListItems.bmp" />
     <Image Include="UserInterface\Bitmaps\AboutScreenLogo.bmp" />
-    <Image Include="UserInterface\Bitmaps\AboutScreenLogoHDPI.bmp" />
     <Image Include="UserInterface\Bitmaps\ListItems.bmp" />
     <Image Include="UserInterface\Bitmaps\tri-state.bmp" />
-    <Image Include="UserInterface\Icons\left.ico" />
     <Image Include="UserInterface\Icons\search-accent.ico" />
     <Image Include="UserInterface\Icons\search-muted.ico" />
     <Image Include="UserInterface\Icons\list-accent.ico" />
     <Image Include="UserInterface\Icons\list-muted.ico" />
-    <Image Include="UserInterface\Icons\layout-grid-accent.ico" />
-    <Image Include="UserInterface\Icons\layout-grid-muted.ico" />
     <Image Include="UserInterface\Icons\library-accent.ico" />
     <Image Include="UserInterface\Icons\library-muted.ico" />
     <Image Include="UserInterface\Icons\history-accent.ico" />
     <Image Include="UserInterface\Icons\history-muted.ico" />
     <Image Include="UserInterface\Icons\x-accent.ico" />
     <Image Include="UserInterface\Icons\x-muted.ico" />
-    <Image Include="UserInterface\Icons\P64Plus_Logo_side.png" />
     <Image Include="UserInterface\Icons\PJ64.ICO" />
-    <Image Include="UserInterface\Icons\right.ico" />
+    <Image Include="UserInterface\Icons\pj64plus.ico" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="UserInterface\UIResources.rc" />
-  </ItemGroup>
-  <ItemGroup>
-    <Manifest Include="Project64.exe.manifest" />
   </ItemGroup>
 </Project>

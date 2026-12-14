@@ -74,8 +74,8 @@
 //Help Menu
 #180#  "Help"
 #181#  "Over INI Bestanden"
-#182#  "Over Project 64"
-#186#  "&Discord"
+#182#  "Over PJ64+"
+#186#  "&GitHub"
 
 //Current Save Slot menu
 #190#  "Standaard"
@@ -247,7 +247,6 @@
 #473#  "Schakel enhancements aan"
 #474#  "Toon status balk"
 #475#  "Ga uit volledig scherm wanneer de applicatie niet actief is"
-#476#  "Schakel Discord Rich Presence aan"
 
 //ROM Browser Tab
 #480#  "Maximale # onthouden ROMs (Max 10):"

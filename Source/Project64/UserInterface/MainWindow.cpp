@@ -1,8 +1,8 @@
 #include "stdafx.h"
 
-#include "DiscordRPC.h"
+#include "MainMenu.h"
+#include "PJ64Plus.h"
 #include "RomInformation.h"
-#include "Shell64.h"
 #include "ThemeColors.h"
 #include <Project64-core/N64System/Enhancement/Enhancements.h>
 #include <Project64-core/N64System/N64Disk.h>
@@ -28,13 +28,101 @@ const COLORREF ThemeMuted = RGB(0x8C, 0x99, 0x9E);
 const wchar_t MenuSeparatorMarker = (wchar_t)0xE000;
 const wchar_t MenuIconMarker = (wchar_t)0xE001;
 const wchar_t MenuSubmenuMarker = (wchar_t)0xE002;
+const wchar_t MenuIconValueBase = (wchar_t)0xE100;
 
 const UINT_PTR MenuBarHoverTimer = 0x5348;
 int g_PendingMenuBarIndex = -1;
 int g_OpenMenuBarIndex = -1;
 
-const UINT MenuIconIds[] = {IDI_MenuFile, IDI_MenuSystem, IDI_MenuOptions, IDI_MenuDebugger, IDI_MenuHelp};
-const int MenuIconCount = (int)(sizeof(MenuIconIds) / sizeof(MenuIconIds[0]));
+void FillRectCoords(HDC hdc, int left, int top, int right, int bottom, HBRUSH brush)
+{
+    RECT Rect = {left, top, right, bottom};
+    ::FillRect(hdc, &Rect, brush);
+}
+
+enum MenuIconIndex
+{
+    MenuIconFile = 0,
+    MenuIconSystem,
+    MenuIconOptions,
+    MenuIconDebugger,
+    MenuIconHelp,
+    MenuIconFolderOpen,
+    MenuIconPackage,
+    MenuIconInfo,
+    MenuIconPlay,
+    MenuIconStop,
+    MenuIconLanguages,
+    MenuIconFolder,
+    MenuIconRefresh,
+    MenuIconHistory,
+    MenuIconFolderClock,
+    MenuIconLogOut,
+    MenuIconRotate,
+    MenuIconPower,
+    MenuIconPause,
+    MenuIconCamera,
+    MenuIconGauge,
+    MenuIconDisc,
+    MenuIconSave,
+    MenuIconUndo,
+    MenuIconBookmark,
+    MenuIconSparkles,
+    MenuIconWand,
+    MenuIconGamepad,
+    MenuIconMaximize,
+    MenuIconPin,
+    MenuIconMonitor,
+    MenuIconVolume,
+    MenuIconCpu,
+    MenuIconActivity,
+    MenuIconSettings,
+    MenuIconGithub,
+    MenuIconGlobe,
+    MenuIconHelpCircle,
+    MenuIconCount
+};
+
+const UINT MenuIconIds[MenuIconCount] = {
+    IDI_MenuFile,
+    IDI_MenuSystem,
+    IDI_MenuOptions,
+    IDI_MenuDebugger,
+    IDI_MenuHelp,
+    IDI_MenuFolderOpen,
+    IDI_MenuPackage,
+    IDI_MenuInfo,
+    IDI_MenuPlay,
+    IDI_MenuStop,
+    IDI_MenuLanguages,
+    IDI_MenuFolder,
+    IDI_MenuRefresh,
+    IDI_MenuHistory,
+    IDI_MenuFolderClock,
+    IDI_MenuLogOut,
+    IDI_MenuRotate,
+    IDI_MenuPower,
+    IDI_MenuPause,
+    IDI_MenuCamera,
+    IDI_MenuGauge,
+    IDI_MenuDisc,
+    IDI_MenuSave,
+    IDI_MenuUndo,
+    IDI_MenuBookmark,
+    IDI_MenuSparkles,
+    IDI_MenuWand,
+    IDI_MenuGamepad,
+    IDI_MenuMaximize,
+    IDI_MenuPin,
+    IDI_MenuMonitor,
+    IDI_MenuVolume,
+    IDI_MenuCpu,
+    IDI_MenuActivity,
+    IDI_MenuSettings,
+    IDI_MenuGithub,
+    IDI_MenuGlobe,
+    IDI_MenuHelpCircle,
+};
 
 // Logical client size for the shell; the GFX plugin owns the game window size.
 const long ShellDefaultClientWidth = 1170;
@@ -53,16 +141,111 @@ std::wstring NormalizeMenuLabel(const std::wstring & Text)
     return Result;
 }
 
+// Split "Open\tCtrl+O" into the display label and the shortcut text.
+void SplitMenuLabel(const std::wstring & Text, std::wstring & Label, std::wstring & Shortcut)
+{
+    size_t Tab = Text.find(L'\t');
+    if (Tab == std::wstring::npos)
+    {
+        Label = Text;
+        Shortcut.clear();
+    }
+    else
+    {
+        Label = Text.substr(0, Tab);
+        Shortcut = Text.substr(Tab + 1);
+    }
+    Label = NormalizeMenuLabel(Label);
+    Shortcut = NormalizeMenuLabel(Shortcut);
+}
+
+struct MENU_LABEL_ICON
+{
+    LanguageStringID Label;
+    MenuIconIndex Icon;
+};
+
 int MenuIconForLabel(const std::wstring & Text)
 {
     const std::wstring Key = NormalizeMenuLabel(Text);
-    const LanguageStringID Labels[MenuIconCount] = {MENU_FILE, MENU_SYSTEM, MENU_OPTIONS, MENU_DEBUGGER, MENU_HELP};
-    for (int i = 0; i < MenuIconCount; i++)
+    static const MENU_LABEL_ICON Labels[] = {
+        {MENU_FILE, MenuIconFile},
+        {MENU_SYSTEM, MenuIconSystem},
+        {MENU_OPTIONS, MenuIconOptions},
+        {MENU_DEBUGGER, MenuIconDebugger},
+        {MENU_HELP, MenuIconHelp},
+        {MENU_LANGUAGE, MenuIconLanguages},
+        {MENU_RECENT_ROM, MenuIconHistory},
+        {MENU_RECENT_DIR, MenuIconFolderClock},
+        {MENU_RESET, MenuIconRotate},
+        {MENU_CURRENT_SAVE, MenuIconBookmark},
+    };
+    for (size_t i = 0; i < sizeof(Labels) / sizeof(Labels[0]); i++)
     {
-        if (_wcsicmp(Key.c_str(), NormalizeMenuLabel(wGS(Labels[i])).c_str()) == 0)
+        if (_wcsicmp(Key.c_str(), NormalizeMenuLabel(wGS(Labels[i].Label)).c_str()) == 0)
         {
-            return i;
+            return Labels[i].Icon;
         }
+    }
+    return -1;
+}
+
+int MenuIconForCommand(UINT Command)
+{
+    switch (Command)
+    {
+    case ID_FILE_OPEN_ROM: return MenuIconFolderOpen;
+    case ID_FILE_OPEN_COMBO: return MenuIconPackage;
+    case ID_FILE_ROM_INFO: return MenuIconInfo;
+    case ID_FILE_STARTEMULATION: return MenuIconPlay;
+    case ID_FILE_ENDEMULATION: return MenuIconStop;
+    case ID_FILE_ROMDIRECTORY: return MenuIconFolder;
+    case ID_FILE_REFRESHROMLIST: return MenuIconRefresh;
+    case ID_FILE_EXIT: return MenuIconLogOut;
+    case ID_SYSTEM_RESET_SOFT: return MenuIconRotate;
+    case ID_SYSTEM_RESET_HARD: return MenuIconPower;
+    case ID_SYSTEM_PAUSE: return MenuIconPause;
+    case ID_SYSTEM_BITMAP: return MenuIconCamera;
+    case ID_SYSTEM_LIMITFPS: return MenuIconGauge;
+    case ID_SYSTEM_SWAPDISK: return MenuIconDisc;
+    case ID_SYSTEM_SAVE: return MenuIconSave;
+    case ID_SYSTEM_SAVEAS: return MenuIconSave;
+    case ID_SYSTEM_RESTORE: return MenuIconUndo;
+    case ID_SYSTEM_LOAD: return MenuIconFolderOpen;
+    case ID_SYSTEM_ENHANCEMENT: return MenuIconSparkles;
+    case ID_SYSTEM_CHEAT: return MenuIconWand;
+    case ID_SYSTEM_GSBUTTON: return MenuIconGamepad;
+    case ID_OPTIONS_FULLSCREEN:
+    case ID_OPTIONS_FULLSCREEN2: return MenuIconMaximize;
+    case ID_OPTIONS_ALWAYSONTOP: return MenuIconPin;
+    case ID_OPTIONS_CONFIG_GFX: return MenuIconMonitor;
+    case ID_OPTIONS_CONFIG_AUDIO: return MenuIconVolume;
+    case ID_OPTIONS_CONFIG_RSP: return MenuIconCpu;
+    case ID_OPTIONS_CONFIG_CONT: return MenuIconGamepad;
+    case ID_OPTIONS_CPU_USAGE: return MenuIconActivity;
+    case ID_OPTIONS_SETTINGS: return MenuIconSettings;
+    case ID_HELP_GITHUB: return MenuIconGithub;
+    case ID_HELP_WEBSITE: return MenuIconGlobe;
+    case ID_HELP_ABOUT: return MenuIconHelpCircle;
+    case ID_OPTIONS_REBUILDCOVERS: return MenuIconRefresh;
+    default: break;
+    }
+
+    if (Command >= ID_LANG_START && Command < ID_LANG_END)
+    {
+        return MenuIconLanguages;
+    }
+    if (Command >= ID_RECENT_ROM_START && Command < ID_RECENT_ROM_END)
+    {
+        return MenuIconHistory;
+    }
+    if (Command >= ID_RECENT_DIR_START && Command < ID_RECENT_DIR_END)
+    {
+        return MenuIconFolderClock;
+    }
+    if (Command >= ID_CURRENT_SAVE_1 && Command <= ID_CURRENT_SAVE_DEFAULT)
+    {
+        return MenuIconBookmark;
     }
     return -1;
 }
@@ -330,10 +513,10 @@ void PaintWindowFrame(HWND hWnd)
     int CaptionHeight = GetSystemMetrics(SM_CYCAPTION);
 
     HBRUSH Background = CreateSolidBrush(ThemeSurface);
-    FillRect(hdc, &RECT{0, 0, Width, FrameY}, Background);
-    FillRect(hdc, &RECT{0, 0, FrameX, Height}, Background);
-    FillRect(hdc, &RECT{Width - FrameX, 0, Width, Height}, Background);
-    FillRect(hdc, &RECT{0, Height - FrameY, Width, Height}, Background);
+    FillRectCoords(hdc, 0, 0, Width, FrameY, Background);
+    FillRectCoords(hdc, 0, 0, FrameX, Height, Background);
+    FillRectCoords(hdc, Width - FrameX, 0, Width, Height, Background);
+    FillRectCoords(hdc, 0, Height - FrameY, Width, Height, Background);
 
     // Do not paint over the menu bar; its items are owner drawn. The caption
     // button area is included: DefWindowProc draws light system buttons there,
@@ -341,10 +524,10 @@ void PaintWindowFrame(HWND hWnd)
     int ButtonWidth = GetSystemMetrics(SM_CXSIZE);
     int CaptionRight = Width - FrameX - ButtonWidth * 3 - 4;
     int CaptionEnd = Width - FrameX;
-    FillRect(hdc, &RECT{FrameX, FrameY, CaptionEnd, FrameY + CaptionHeight}, Background);
+    FillRectCoords(hdc, FrameX, FrameY, CaptionEnd, FrameY + CaptionHeight, Background);
 
     HBRUSH Accent = CreateSolidBrush(ThemeAccent);
-    FillRect(hdc, &RECT{FrameX, FrameY + CaptionHeight - 2, CaptionEnd, FrameY + CaptionHeight}, Accent);
+    FillRectCoords(hdc, FrameX, FrameY + CaptionHeight - 2, CaptionEnd, FrameY + CaptionHeight, Accent);
 
     HFONT ButtonFont = CreateThemeFont(11, FW_NORMAL);
     HFONT OldButtonFont = (HFONT)SelectObject(hdc, ButtonFont);
@@ -385,6 +568,79 @@ std::wstring MenuItemText(HMENU hMenu, UINT Position)
     memset(Text, 0, sizeof(Text));
     GetMenuStringW(hMenu, Position, Text, sizeof(Text) / sizeof(Text[0]), MF_BYPOSITION);
     return Text;
+}
+
+// The menu icons are single-colour glyphs. Disabled entries need the same
+// glyph in the muted grey, so rebuild the icon from its 32bpp colour bitmap
+// with the alpha channel untouched. Drawing a HICON-derived GDI+ bitmap would
+// threshold that alpha and make the thin strokes look bold again.
+void DrawTintedIcon(HDC hdc, HICON Icon, int X, int Y, int Size, COLORREF Color)
+{
+    ICONINFO Info = {};
+    if (!GetIconInfo(Icon, &Info) || Info.hbmColor == nullptr)
+    {
+        DrawIconEx(hdc, X, Y, Icon, Size, Size, 0, nullptr, DI_NORMAL);
+        return;
+    }
+
+    BITMAP Bitmap = {};
+    if (GetObject(Info.hbmColor, sizeof(Bitmap), &Bitmap) == 0 || Bitmap.bmBitsPixel != 32)
+    {
+        DeleteObject(Info.hbmColor);
+        DeleteObject(Info.hbmMask);
+        DrawIconEx(hdc, X, Y, Icon, Size, Size, 0, nullptr, DI_NORMAL);
+        return;
+    }
+
+    BITMAPINFO Header = {};
+    Header.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    Header.bmiHeader.biWidth = Bitmap.bmWidth;
+    Header.bmiHeader.biHeight = -Bitmap.bmHeight;
+    Header.bmiHeader.biPlanes = 1;
+    Header.bmiHeader.biBitCount = 32;
+    Header.bmiHeader.biCompression = BI_RGB;
+
+    const int PixelCount = Bitmap.bmWidth * Bitmap.bmHeight;
+    std::vector<DWORD> Pixels(PixelCount);
+    HDC Screen = GetDC(nullptr);
+    const int Lines = GetDIBits(Screen, Info.hbmColor, 0, Bitmap.bmHeight, Pixels.data(), &Header, DIB_RGB_COLORS);
+    ReleaseDC(nullptr, Screen);
+
+    const DWORD R = GetRValue(Color) << 16;
+    const DWORD G = GetGValue(Color) << 8;
+    const DWORD B = GetBValue(Color);
+    for (int i = 0; i < PixelCount; i++)
+    {
+        Pixels[i] = (Pixels[i] & 0xFF000000) | R | G | B;
+    }
+
+    void * Bits = nullptr;
+    HBITMAP Tinted = CreateDIBSection(hdc, &Header, DIB_RGB_COLORS, &Bits, nullptr, 0);
+    HICON TintedIcon = nullptr;
+    if (Tinted != nullptr && Bits != nullptr && Lines == Bitmap.bmHeight)
+    {
+        memcpy(Bits, Pixels.data(), PixelCount * sizeof(DWORD));
+        ICONINFO TintedInfo = Info;
+        TintedInfo.hbmColor = Tinted;
+        TintedIcon = CreateIconIndirect(&TintedInfo);
+    }
+
+    if (TintedIcon != nullptr)
+    {
+        DrawIconEx(hdc, X, Y, TintedIcon, Size, Size, 0, nullptr, DI_NORMAL);
+        DestroyIcon(TintedIcon);
+    }
+    else
+    {
+        DrawIconEx(hdc, X, Y, Icon, Size, Size, 0, nullptr, DI_NORMAL);
+    }
+
+    if (Tinted != nullptr)
+    {
+        DeleteObject(Tinted);
+    }
+    DeleteObject(Info.hbmColor);
+    DeleteObject(Info.hbmMask);
 }
 
 int CustomMenuHeight(HWND hWnd)
@@ -445,7 +701,7 @@ std::vector<CUSTOM_MENU_ITEM> BuildCustomMenuItems(HWND hWnd, HMENU hMenu)
         int Icon = -1;
         if (Stored[0] == MenuIconMarker)
         {
-            int Index = Stored[1] - L'0';
+            int Index = (int)(Stored[1] - MenuIconValueBase);
             if (Index >= 0 && Index < MenuIconCount)
             {
                 Icon = Index;
@@ -489,7 +745,7 @@ CMainGui::CMainGui(bool bMainWindow, const char * WindowTitle) :
     m_MakingVisible(false),
     m_ResetPlugins(false),
     m_ResetInfo(nullptr),
-    m_Shell64(nullptr),
+    m_PJ64Plus(nullptr),
     m_MenuBrush(CreateSolidBrush(ThemeMenuSurface)),
     m_HotMenuItem(-1)
 {
@@ -510,7 +766,6 @@ CMainGui::CMainGui(bool bMainWindow, const char * WindowTitle) :
 
     if (m_bMainWindow)
     {
-        g_Settings->RegisterChangeCB((SettingID)Setting_EnableDiscordRPC, this, (CSettings::SettingChangedFunc)DiscordRPCChanged);
         g_Settings->RegisterChangeCB(RomList_GameDirRecursive, this, (CSettings::SettingChangedFunc)RomBrowserListChanged);
         g_Settings->RegisterChangeCB(RomList_ShowFileExtensions, this, (CSettings::SettingChangedFunc)RomBrowserListChanged);
         g_Settings->RegisterChangeCB(GameRunning_LoadingInProgress, this, (CSettings::SettingChangedFunc)LoadingInProgressChanged);
@@ -519,12 +774,6 @@ CMainGui::CMainGui(bool bMainWindow, const char * WindowTitle) :
         g_Settings->RegisterChangeCB(Game_File, this, (CSettings::SettingChangedFunc)GameLoaded);
         g_Settings->RegisterChangeCB((SettingID)UserInterface_ShowStatusBar, this, (CSettings::SettingChangedFunc)ShowStatusBarChanged);
         g_Settings->RegisterChangeCB((SettingID)UserInterface_InFullScreen, this, (CSettings::SettingChangedFunc)FullScreenChanged);
-
-        if (UISettingsLoadBool(Setting_EnableDiscordRPC))
-        {
-            CDiscord::Init();
-            CDiscord::Update(false);
-        }
     }
 
     // If this fails then it has already been created
@@ -537,7 +786,6 @@ CMainGui::~CMainGui(void)
     WriteTrace(TraceUserInterface, TraceDebug, "Start");
     if (m_bMainWindow)
     {
-        g_Settings->UnregisterChangeCB((SettingID)Setting_EnableDiscordRPC, this, (CSettings::SettingChangedFunc)DiscordRPCChanged);
         g_Settings->UnregisterChangeCB(RomList_GameDirRecursive, this, (CSettings::SettingChangedFunc)RomBrowserListChanged);
         g_Settings->UnregisterChangeCB(RomList_ShowFileExtensions, this, (CSettings::SettingChangedFunc)RomBrowserListChanged);
         g_Settings->UnregisterChangeCB(GameRunning_LoadingInProgress, this, (CSettings::SettingChangedFunc)LoadingInProgressChanged);
@@ -546,16 +794,11 @@ CMainGui::~CMainGui(void)
         g_Settings->UnregisterChangeCB(Game_File, this, (CSettings::SettingChangedFunc)GameLoaded);
         g_Settings->UnregisterChangeCB((SettingID)UserInterface_ShowStatusBar, this, (CSettings::SettingChangedFunc)ShowStatusBarChanged);
         g_Settings->UnregisterChangeCB((SettingID)UserInterface_InFullScreen, this, (CSettings::SettingChangedFunc)FullScreenChanged);
-
-        if (UISettingsLoadBool(Setting_EnableDiscordRPC))
-        {
-            CDiscord::Shutdown();
-        }
     }
-    if (m_Shell64 != nullptr)
+    if (m_PJ64Plus != nullptr)
     {
-        delete m_Shell64;
-        m_Shell64 = nullptr;
+        delete m_PJ64Plus;
+        m_PJ64Plus = nullptr;
     }
     for (size_t i = 0; i < m_MenuLabels.size(); i++)
     {
@@ -576,7 +819,7 @@ CMainGui::~CMainGui(void)
 
 bool CMainGui::RegisterWinClass(void)
 {
-    std::wstring VersionDisplay = stdstr_f("Project64 %s", VER_FILE_VERSION_STR).ToUTF16();
+    std::wstring VersionDisplay = stdstr_f("PJ64+ %s", VER_FILE_VERSION_STR).ToUTF16();
 
     WNDCLASS wcl;
 
@@ -600,9 +843,48 @@ bool CMainGui::RegisterWinClass(void)
     MenuClass.hInstance = GetModuleHandle(nullptr);
     MenuClass.hCursor = LoadCursor(nullptr, IDC_ARROW);
     MenuClass.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
-    MenuClass.lpszClassName = L"Shell64MenuBar";
+    MenuClass.lpszClassName = L"PJ64PlusMenuBar";
     RegisterClass(&MenuClass);
     return true;
+}
+
+std::vector<std::string> RecentRomFiles(void)
+{
+    std::vector<std::string> Files;
+    size_t StoredCount = 0;
+
+    size_t MaxFiles = UISettingsLoadDword(File_RecentGameFileCount);
+    for (size_t i = 0; i < MaxFiles; i++)
+    {
+        stdstr RecentFile = UISettingsLoadStringIndex(File_RecentGameFileIndex, (int32_t)i);
+        if (RecentFile.empty())
+        {
+            break;
+        }
+        StoredCount++;
+        if (CPath(RecentFile.c_str()).Exists())
+        {
+            Files.push_back(RecentFile);
+        }
+    }
+
+    // Deleted or moved ROMs used to linger in File > Recent Rom because only the
+    // shell matched entries against the ROM list. Rewrite the stored list so both
+    // views see the same entries and the menu numbering stays contiguous.
+    if (Files.size() != StoredCount)
+    {
+        size_t Index = 0;
+        for (; Index < Files.size(); Index++)
+        {
+            UISettingsSaveStringIndex(File_RecentGameFileIndex, (int32_t)Index, Files[Index]);
+        }
+        for (; Index < StoredCount; Index++)
+        {
+            UISettingsDeleteSettingIndex(File_RecentGameFileIndex, (int32_t)Index);
+        }
+    }
+
+    return Files;
 }
 
 void CMainGui::AddRecentRom(const char * ImagePath)
@@ -616,14 +898,10 @@ void CMainGui::AddRecentRom(const char * ImagePath)
     size_t MaxRememberedFiles = UISettingsLoadDword(File_RecentGameFileCount);
     strlist RecentGames;
     size_t i;
-    for (i = 0; i < MaxRememberedFiles; i++)
+    std::vector<std::string> ExistingFiles = RecentRomFiles();
+    for (i = 0; i < ExistingFiles.size(); i++)
     {
-        stdstr RecentGame = UISettingsLoadStringIndex(File_RecentGameFileIndex, (int32_t)((UINT_PTR)i));
-        if (RecentGame.empty())
-        {
-            break;
-        }
-        RecentGames.push_back(RecentGame);
+        RecentGames.push_back(ExistingFiles[i]);
     }
 
     // See if the directory is already in the list, if so then move it to the top of the list
@@ -654,14 +932,23 @@ void CMainGui::SetWindowCaption(const wchar_t * title)
     static const size_t TITLE_SIZE = 256;
     wchar_t WinTitle[TITLE_SIZE];
 
-    _snwprintf(WinTitle, TITLE_SIZE, L"%s - %s", title, stdstr(g_Settings->LoadStringVal(Setting_ApplicationName)).ToUTF16().c_str());
+    // The app name always comes first; a loaded game is appended after it.
+    std::wstring AppName = stdstr(g_Settings->LoadStringVal(Setting_ApplicationName)).ToUTF16();
+    if (title != nullptr && title[0] != 0)
+    {
+        _snwprintf(WinTitle, TITLE_SIZE, L"%s  |  Rom: %s", AppName.c_str(), title);
+    }
+    else
+    {
+        _snwprintf(WinTitle, TITLE_SIZE, L"%s", AppName.c_str());
+    }
     WinTitle[TITLE_SIZE - 1] = 0;
     Caption(WinTitle);
 }
 
 void CMainGui::UpdateShellVisibility(void)
 {
-    if (m_Shell64 == nullptr)
+    if (m_PJ64Plus == nullptr)
     {
         return;
     }
@@ -669,7 +956,7 @@ void CMainGui::UpdateShellVisibility(void)
     // The shell is the only ROM browser. It stays visible whenever no game is
     // running; there is no classic list and no user toggle anymore.
     const bool ShowShell = !g_Settings->LoadBool(GameRunning_CPU_Running);
-    m_Shell64->Show(ShowShell);
+    m_PJ64Plus->Show(ShowShell);
 
     // The custom menu bar is a separate child window. Keep it available while a
     // game runs in a window so Options/System/Debugger/Help stay reachable; the
@@ -717,11 +1004,6 @@ void CMainGui::GameLoaded(CMainGui * Gui)
         // LoadingInProgressChanged already froze the shell state before any
         // plugin touched the window; keep the restore armed.
         Gui->m_ShellRestorePending = true;
-
-        if (UISettingsLoadBool(Setting_EnableDiscordRPC))
-        {
-            CDiscord::Update();
-        }
     }
 }
 
@@ -789,22 +1071,9 @@ void CMainGui::ShowStatusBarChanged(CMainGui * Gui)
 void RomBrowserListChanged(CMainGui * Gui)
 {
     Gui->RefreshRomList();
-    if (Gui->m_Shell64 != nullptr)
+    if (Gui->m_PJ64Plus != nullptr)
     {
-        Gui->m_Shell64->Refresh();
-    }
-}
-
-void DiscordRPCChanged(CMainGui *)
-{
-    if (UISettingsLoadBool(Setting_EnableDiscordRPC))
-    {
-        CDiscord::Init();
-        CDiscord::Update();
-    }
-    else
-    {
-        CDiscord::Shutdown();
+        Gui->m_PJ64Plus->Refresh();
     }
 }
 
@@ -1002,7 +1271,7 @@ void CMainGui::Caption(LPCWSTR Caption)
 
 void CMainGui::Create(const char * WindowTitle)
 {
-    stdstr_f VersionDisplay("Project64 %s", VER_FILE_VERSION_STR);
+    stdstr_f VersionDisplay("PJ64+ %s", VER_FILE_VERSION_STR);
     m_hMainWindow = CreateWindowEx(WS_EX_ACCEPTFILES, VersionDisplay.ToUTF16().c_str(), stdstr(WindowTitle).ToUTF16().c_str(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 5, 5, 640, 480,
                                    nullptr, nullptr, GetModuleHandle(nullptr), this);
     m_Created = m_hMainWindow != nullptr;
@@ -1011,7 +1280,7 @@ void CMainGui::Create(const char * WindowTitle)
 void CMainGui::CreateStatusBar(void)
 {
     m_hStatusWnd = (HWND)CreateStatusWindow(WS_CHILD | WS_VISIBLE, L"", m_hMainWindow, StatusBarID);
-    Shell64Theme::DisableControlTheme(m_hStatusWnd);
+    PJ64PlusTheme::DisableControlTheme(m_hStatusWnd);
     SetWindowSubclass(m_hStatusWnd, StatusBarProc, 1, 0);
     SendMessage((HWND)m_hStatusWnd, SB_SETBKCOLOR, 0, (LPARAM)ThemeMenuSurface);
     SendMessage((HWND)m_hStatusWnd, SB_SETTEXT, 0, (LPARAM) "");
@@ -1035,7 +1304,7 @@ WPARAM CMainGui::ProcessAllMessages(void)
         {
             continue;
         }
-        if ((m_Shell64 == nullptr || !m_Shell64->IsTextInputActive()) &&
+        if ((m_PJ64Plus == nullptr || !m_PJ64Plus->IsTextInputActive()) &&
             m_Menu->ProcessAccelerator(m_hMainWindow, &msg))
         {
             continue;
@@ -1061,7 +1330,7 @@ bool CMainGui::ProcessGuiMessages(void)
             return true;
         }
         PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE);
-        if ((m_Shell64 == nullptr || !m_Shell64->IsTextInputActive()) &&
+        if ((m_PJ64Plus == nullptr || !m_PJ64Plus->IsTextInputActive()) &&
             m_Menu->ProcessAccelerator(m_hMainWindow, &msg))
         {
             continue;
@@ -1091,9 +1360,9 @@ void CMainGui::Resize(WPARAM /*fwSizeType*/, WORD nWidth, WORD nHeight)
         SetWindowPos(m_hMenuBarWnd, HWND_TOP, 0, 0, nWidth, MenuHeight, SWP_NOACTIVATE);
     }
 
-    if (m_Shell64 != nullptr)
+    if (m_PJ64Plus != nullptr)
     {
-        m_Shell64->Resize(nWidth, clrect.bottom - swrect.bottom - MenuHeight, MenuHeight);
+        m_PJ64Plus->Resize(nWidth, clrect.bottom - swrect.bottom - MenuHeight, MenuHeight);
     }
 }
 
@@ -1203,10 +1472,10 @@ void CMainGui::ThemeMenu(HMENU hMenu)
     MenuInfo.hbrBack = m_MenuBrush;
     SetMenuInfo(hMenu, &MenuInfo);
 
-    ThemeMenuItems(hMenu, true);
+    ThemeMenuItems(hMenu, 0);
 }
 
-void CMainGui::ThemeMenuItems(HMENU hMenu, bool TopLevel)
+void CMainGui::ThemeMenuItems(HMENU hMenu, int Depth)
 {
     int Count = GetMenuItemCount(hMenu);
     for (int Position = 0; Position < Count; Position++)
@@ -1214,7 +1483,7 @@ void CMainGui::ThemeMenuItems(HMENU hMenu, bool TopLevel)
         MENUITEMINFOW Info;
         memset(&Info, 0, sizeof(Info));
         Info.cbSize = sizeof(Info);
-        Info.fMask = MIIM_FTYPE | MIIM_SUBMENU;
+        Info.fMask = MIIM_FTYPE | MIIM_SUBMENU | MIIM_ID;
         if (!GetMenuItemInfoW(hMenu, Position, TRUE, &Info))
         {
             continue;
@@ -1237,20 +1506,28 @@ void CMainGui::ThemeMenuItems(HMENU hMenu, bool TopLevel)
 
         if (Info.hSubMenu != nullptr)
         {
-            ThemeMenuItems(Info.hSubMenu, false);
+            ThemeMenuItems(Info.hSubMenu, Depth + 1);
         }
 
         std::wstring Text = MenuItemText(hMenu, Position);
         std::wstring Stored;
-        if (!TopLevel && Info.hSubMenu != nullptr)
+        if (Depth > 0 && Info.hSubMenu != nullptr)
         {
             Stored += MenuSubmenuMarker;
         }
-        int Icon = TopLevel && Info.hSubMenu != nullptr ? MenuIconForLabel(Text) : -1;
+        int Icon = -1;
+        if (Depth <= 1)
+        {
+            Icon = MenuIconForLabel(Text);
+            if (Icon < 0 && Depth == 1)
+            {
+                Icon = MenuIconForCommand(Info.wID);
+            }
+        }
         if (Icon >= 0)
         {
             Stored += MenuIconMarker;
-            Stored += (wchar_t)(L'0' + Icon);
+            Stored += (wchar_t)(MenuIconValueBase + Icon);
         }
         Stored += Text;
 
@@ -1280,7 +1557,7 @@ void CMainGui::MeasureMenuItem(MEASUREITEMSTRUCT * MeasureItem)
     UINT IconId = 0;
     if (Label[0] == MenuIconMarker)
     {
-        int Index = Label[1] - L'0';
+        int Index = (int)(Label[1] - MenuIconValueBase);
         if (Index >= 0 && Index < MenuIconCount)
         {
             IconId = MenuIconIds[Index];
@@ -1294,7 +1571,9 @@ void CMainGui::MeasureMenuItem(MEASUREITEMSTRUCT * MeasureItem)
         return;
     }
 
-    std::wstring Text = NormalizeMenuLabel(Label);
+    std::wstring Text;
+    std::wstring Shortcut;
+    SplitMenuLabel(Label, Text, Shortcut);
     HDC hdc = GetDC(m_hMainWindow);
     if (hdc != nullptr)
     {
@@ -1302,10 +1581,21 @@ void CMainGui::MeasureMenuItem(MEASUREITEMSTRUCT * MeasureItem)
         HFONT OldFont = (HFONT)SelectObject(hdc, Font);
         RECT TextRect = {0, 0, 0, 0};
         DrawTextW(hdc, Text.c_str(), -1, &TextRect, DT_CALCRECT | DT_SINGLELINE);
+        int ShortcutWidth = 0;
+        if (!Shortcut.empty())
+        {
+            SIZE ShortcutSize = {0, 0};
+            GetTextExtentPoint32W(hdc, Shortcut.c_str(), (int)Shortcut.length(), &ShortcutSize);
+            ShortcutWidth = ShortcutSize.cx;
+        }
         SelectObject(hdc, OldFont);
         DeleteObject(Font);
         ReleaseDC(m_hMainWindow, hdc);
-        int Extra = (int)((IconId != 0 ? 72 : 32) * DPIScale(m_hMainWindow) + 0.5f);
+        int Extra = (int)((IconId != 0 ? 68 : 32) * DPIScale(m_hMainWindow) + 0.5f);
+        if (ShortcutWidth > 0)
+        {
+            Extra += ShortcutWidth + (int)(24 * DPIScale(m_hMainWindow) + 0.5f);
+        }
         MeasureItem->itemWidth = (UINT)(TextRect.right - TextRect.left + Extra);
     }
     MeasureItem->itemHeight = (UINT)(30 * DPIScale(m_hMainWindow));
@@ -1328,7 +1618,7 @@ bool CMainGui::DrawMenuItem(const DRAWITEMSTRUCT * DrawItem)
     UINT IconId = 0;
     if (Label[0] == MenuIconMarker)
     {
-        int Index = Label[1] - L'0';
+        int Index = (int)(Label[1] - MenuIconValueBase);
         if (Index >= 0 && Index < MenuIconCount)
         {
             IconId = MenuIconIds[Index];
@@ -1340,6 +1630,13 @@ bool CMainGui::DrawMenuItem(const DRAWITEMSTRUCT * DrawItem)
 
     if (Label[0] == MenuSeparatorMarker)
     {
+        // Ownerdraw items are not erased by the menu window here; without this
+        // fill the separator row keeps the (black) background behind the popup
+        // while the normal items paint the menu surface themselves.
+        HBRUSH Background = CreateSolidBrush(ThemeMenuSurface);
+        FillRect(hdc, &Rect, Background);
+        DeleteObject(Background);
+
         int LineY = (Rect.top + Rect.bottom) / 2;
         HPEN Pen = CreatePen(PS_SOLID, 1, ThemeBorder);
         HPEN OldPen = (HPEN)SelectObject(hdc, Pen);
@@ -1366,39 +1663,72 @@ bool CMainGui::DrawMenuItem(const DRAWITEMSTRUCT * DrawItem)
     }
 
     float Scale = DPIScale(m_hMainWindow);
-    if (IconId != 0)
-    {
-        int IconSize = (int)(24 * Scale + 0.5f);
-        int IconLeft = Rect.left + (int)(12 * Scale + 0.5f);
-        int IconTop = Rect.top + (Rect.bottom - Rect.top - IconSize) / 2;
-        HICON Icon = (HICON)LoadImage(GetModuleHandle(nullptr), MAKEINTRESOURCE(IconId), IMAGE_ICON, IconSize, IconSize, LR_DEFAULTCOLOR);
-        if (Icon != nullptr)
-        {
-            DrawIconEx(hdc, IconLeft, IconTop, Icon, IconSize, IconSize, 0, nullptr, DI_NORMAL);
-            DestroyIcon(Icon);
-        }
-    }
-
     HFONT Font = CreateThemeFont(13, FW_NORMAL);
     HFONT OldFont = (HFONT)SelectObject(hdc, Font);
     SetBkMode(hdc, TRANSPARENT);
     SetTextColor(hdc, Disabled ? ThemeMuted : (Selected ? ThemeAccent : ThemeText));
 
-    int TextLeft = Rect.left + (IconId != 0 ? (int)(44 * Scale + 0.5f) : 10);
-    if ((DrawItem->itemState & ODS_CHECKED) != 0)
+    const bool Checked = (DrawItem->itemState & ODS_CHECKED) != 0;
+    if (IconId != 0)
+    {
+        int IconSize = (int)(20 * Scale + 0.5f);
+        int IconLeft = Rect.left + (int)(12 * Scale + 0.5f);
+        int IconTop = Rect.top + (Rect.bottom - Rect.top - IconSize) / 2;
+        if (Checked)
+        {
+            // A checked item draws the tick in the icon slot. Reserving a
+            // separate check column would push every item away from the edge.
+            RECT CheckRect = {IconLeft, Rect.top, IconLeft + IconSize, Rect.bottom};
+            DrawTextW(hdc, L"\x2713", -1, &CheckRect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        }
+        else
+        {
+            HICON Icon = (HICON)LoadImage(GetModuleHandle(nullptr), MAKEINTRESOURCE(IconId), IMAGE_ICON, IconSize, IconSize, LR_DEFAULTCOLOR);
+            if (Icon != nullptr)
+            {
+                if (Disabled)
+                {
+                    DrawTintedIcon(hdc, Icon, IconLeft, IconTop, IconSize, ThemeMuted);
+                }
+                else
+                {
+                    DrawIconEx(hdc, IconLeft, IconTop, Icon, IconSize, IconSize, 0, nullptr, DI_NORMAL);
+                }
+                DestroyIcon(Icon);
+            }
+        }
+    }
+
+    int TextLeft = Rect.left + (IconId != 0 ? (int)(40 * Scale + 0.5f) : 10);
+    if (Checked && IconId == 0)
     {
         RECT CheckRect = {Rect.left + 2, Rect.top, Rect.left + 18, Rect.bottom};
         DrawTextW(hdc, L"\x2713", -1, &CheckRect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         TextLeft += 12;
     }
 
-    std::wstring Text = NormalizeMenuLabel(Label);
+    std::wstring Text;
+    std::wstring Shortcut;
+    SplitMenuLabel(Label, Text, Shortcut);
     int ArrowWidth = GetSystemMetrics(SM_CXMENUCHECK);
     if (ArrowWidth <= 0)
     {
         ArrowWidth = (int)(16 * Scale + 0.5f);
     }
-    RECT TextRect = {TextLeft, Rect.top, Rect.right - (Submenu ? ArrowWidth : 4), Rect.bottom};
+
+    int TextRight = Rect.right - ArrowWidth;
+    if (!Shortcut.empty())
+    {
+        SIZE ShortcutSize = {0, 0};
+        GetTextExtentPoint32W(hdc, Shortcut.c_str(), (int)Shortcut.length(), &ShortcutSize);
+        RECT ShortcutRect = {TextRight - ShortcutSize.cx - (int)(8 * Scale + 0.5f), Rect.top,
+                             TextRight - (int)(8 * Scale + 0.5f), Rect.bottom};
+        DrawTextW(hdc, Shortcut.c_str(), -1, &ShortcutRect,
+                  DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        TextRight = ShortcutRect.left - (int)(12 * Scale + 0.5f);
+    }
+
+    RECT TextRect = {TextLeft, Rect.top, TextRight, Rect.bottom};
     DrawTextW(hdc, Text.c_str(), -1, &TextRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 
     if (Submenu)
@@ -1437,11 +1767,11 @@ void CMainGui::PaintCustomMenuBar(HWND hWnd, HDC hdc)
     int Height = CustomMenuHeight(hWnd);
 
     HBRUSH Background = CreateSolidBrush(ThemeMenuSurface);
-    FillRect(hdc, &RECT{0, 0, Client.right, Height}, Background);
+    FillRectCoords(hdc, 0, 0, Client.right, Height, Background);
     DeleteObject(Background);
 
     HBRUSH Border = CreateSolidBrush(ThemeBorder);
-    FillRect(hdc, &RECT{0, Height - 1, Client.right, Height}, Border);
+    FillRectCoords(hdc, 0, Height - 1, Client.right, Height, Border);
     DeleteObject(Border);
 
     float Scale = DPIScale(hWnd);
@@ -1473,7 +1803,14 @@ void CMainGui::PaintCustomMenuBar(HWND hWnd, HDC hdc)
                                           IconSize, IconSize, LR_DEFAULTCOLOR);
             if (Icon != nullptr)
             {
-                DrawIconEx(hdc, IconLeft, IconTop, Icon, IconSize, IconSize, 0, nullptr, DI_NORMAL);
+                if (Item.Enabled)
+                {
+                    DrawIconEx(hdc, IconLeft, IconTop, Icon, IconSize, IconSize, 0, nullptr, DI_NORMAL);
+                }
+                else
+                {
+                    DrawTintedIcon(hdc, Icon, IconLeft, IconTop, IconSize, ThemeMuted);
+                }
                 DestroyIcon(Icon);
             }
         }
@@ -1619,6 +1956,14 @@ void CMainGui::ShowStatusBar(bool ShowBar)
     ShowWindow(m_hStatusWnd, ShowBar ? SW_SHOW : SW_HIDE);
 }
 
+void CMainGui::RebuildCoverCache(void)
+{
+    if (m_PJ64Plus != nullptr)
+    {
+        m_PJ64Plus->RebuildCoverCache();
+    }
+}
+
 void CMainGui::SaveWindowLoc(void)
 {
     bool flush = false;
@@ -1648,13 +1993,13 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
         SetProp(hWnd, L"Class", _this);
 
         _this->m_hMainWindow = hWnd;
-        _this->m_hMenuBarWnd = CreateWindowExW(0, L"Shell64MenuBar", L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS,
+        _this->m_hMenuBarWnd = CreateWindowExW(0, L"PJ64PlusMenuBar", L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS,
                                                0, 0, 0, 0, hWnd, nullptr, GetModuleHandle(nullptr), _this);
         _this->CreateStatusBar();
         _this->ApplyWindowTheme();
 
-        _this->m_Shell64 = new CShell64(*_this, hWnd);
-        _this->m_Shell64->Create();
+        _this->m_PJ64Plus = new CPJ64Plus(*_this, hWnd);
+        _this->m_PJ64Plus->Create();
         _this->UpdateShellVisibility();
 
         // Move the main window to the location last executed from or center the window
@@ -1933,9 +2278,9 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
     case WM_SHELL_REFRESH:
     {
         CMainGui * _this = (CMainGui *)GetProp(hWnd, L"Class");
-        if (_this != nullptr && _this->m_Shell64 != nullptr)
+        if (_this != nullptr && _this->m_PJ64Plus != nullptr)
         {
-            _this->m_Shell64->Refresh();
+            _this->m_PJ64Plus->Refresh();
         }
     }
     break;
@@ -1952,6 +2297,7 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
             SetTimer(hWnd, Timer_RestoreShellSize, 750, nullptr);
             _this->UpdateShellVisibility();
             _this->RefreshMenu();
+            _this->SetWindowCaption(nullptr);
             _this->MakeWindowOnTop(false);
             _this->SetStatusText(0, L"");
             _this->SetStatusText(1, L"");
@@ -1981,11 +2327,6 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
             if (g_BaseSystem)
             {
                 g_BaseSystem->ExternalEvent(SysEvent_CloseCPU);
-            }
-
-            if (UISettingsLoadBool(Setting_EnableDiscordRPC))
-            {
-                CDiscord::Update(false);
             }
             break;
         case JSAPI_ACT_RESET:
@@ -2056,7 +2397,7 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
         {
         case ID_POPUPMENU_PLAYGAME:
         {
-            const std::string Rom = _this->m_Shell64 != nullptr ? _this->m_Shell64->SelectedRomPath() : std::string();
+            const std::string Rom = _this->m_PJ64Plus != nullptr ? _this->m_PJ64Plus->SelectedRomPath() : std::string();
             if (Rom.empty() || g_BaseSystem == nullptr)
             {
                 break;
@@ -2073,7 +2414,7 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
         break;
         case ID_POPUPMENU_PLAYGAMEWITHDISK:
         {
-            const std::string Rom = _this->m_Shell64 != nullptr ? _this->m_Shell64->SelectedRomPath() : std::string();
+            const std::string Rom = _this->m_PJ64Plus != nullptr ? _this->m_PJ64Plus->SelectedRomPath() : std::string();
             if (Rom.empty() || g_BaseSystem == nullptr)
             {
                 break;
@@ -2090,7 +2431,7 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
         case ID_POPUPMENU_REFRESHROMLIST: _this->RefreshRomList(); break;
         case ID_POPUPMENU_ROMINFORMATION:
         {
-            const std::string Rom = _this->m_Shell64 != nullptr ? _this->m_Shell64->SelectedRomPath() : std::string();
+            const std::string Rom = _this->m_PJ64Plus != nullptr ? _this->m_PJ64Plus->SelectedRomPath() : std::string();
             if (!Rom.empty())
             {
                 RomInformation Info(Rom.c_str());
@@ -2102,7 +2443,7 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
         case ID_POPUPMENU_EDITCHEATS:
         case ID_POPUPMENU_CHOOSEENHANCEMENT:
         {
-            const std::string Rom = _this->m_Shell64 != nullptr ? _this->m_Shell64->SelectedRomPath() : std::string();
+            const std::string Rom = _this->m_PJ64Plus != nullptr ? _this->m_PJ64Plus->SelectedRomPath() : std::string();
             if (Rom.empty())
             {
                 break;
@@ -2184,7 +2525,7 @@ LRESULT CALLBACK CMainGui::MainGui_Proc(HWND hWnd, DWORD uMsg, WPARAM wParam, LP
                 {
                     if (g_Plugins->Gfx() && g_Plugins->Gfx()->OnRomBrowserMenuItem != nullptr)
                     {
-                        const std::string Rom = _this->m_Shell64 != nullptr ? _this->m_Shell64->SelectedRomPath() : std::string();
+                        const std::string Rom = _this->m_PJ64Plus != nullptr ? _this->m_PJ64Plus->SelectedRomPath() : std::string();
                         CN64Rom N64Rom;
                         if (Rom.empty() || !N64Rom.LoadN64Image(Rom.c_str(), true))
                         {

@@ -23,6 +23,7 @@ public:
     void SetChangeCallback(ChangeCallback callback, size_t callbackdata);
     void DetectKey(void);
     void DisplayButton(void);
+    void SetScanHighlight(bool Highlight);
 
 private:
     CScanButton(void);

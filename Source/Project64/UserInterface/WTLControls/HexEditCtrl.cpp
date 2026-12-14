@@ -734,6 +734,7 @@ void CHexEditCtrl::OnTimer(UINT_PTR nIDEvent)
 
 void CHexEditCtrl::OnPaint(CDCHandle dc)
 {
+    (void)dc;
     PAINTSTRUCT ps;
     HDC hdc = BeginPaint(&ps);
     CRect rc = ps.rcPaint;

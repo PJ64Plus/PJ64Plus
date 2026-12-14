@@ -9,6 +9,7 @@
 #include <Project64-core/N64System/Mips/MemoryVirtualMem.h>
 #include <Project64-core/N64System/N64Disk.h>
 #include <Project64-core/N64System/N64Rom.h>
+#include <Project64-core/N64System/PlayTime.h>
 #include <Project64-core/N64System/SystemGlobals.h>
 #include <Project64-core/Plugins/Plugin.h>
 #include <Project64-core/Settings/DebugSettings.h>
@@ -165,9 +166,17 @@ void TraceDone(void)
     }
 }
 
+const char * AppVersion(void)
+{
+    static stdstr_f VersionInfo("v" VERSION_PREFIX "%d.%d.%d  |  Head: %d  |  Git: " GIT_REVISION_SHORT "  |  Build: %s",
+                                VERSION_MAJOR, VERSION_MINOR, VERSION_REVISION, VERSION_BUILD,
+                                GIT_DIRTY[0] != 0 ? GIT_DIRTY : "Clean");
+    return VersionInfo.c_str();
+}
+
 const char * AppName(void)
 {
-    static stdstr_f ApplicationName("Project64 %s", VER_FILE_VERSION_STR);
+    static stdstr_f ApplicationName("PJ64+  |  %s", AppVersion());
     return ApplicationName.c_str();
 }
 
@@ -255,6 +264,10 @@ bool AppInit(CNotification * Notify, const char * BaseDirectory, int argc, char 
 
         SetupTrace();
         FixDirectories();
+
+        g_PlayTime = new CPlayTime();
+        g_PlayTime->Initialize();
+
 #ifdef _WIN32
         IncreaseThreadPriority();
 #endif
@@ -287,6 +300,12 @@ void AppCleanup(void)
     {
         delete g_Enhancements;
         g_Enhancements = nullptr;
+    }
+    if (g_PlayTime)
+    {
+        g_PlayTime->CleanUp();
+        delete g_PlayTime;
+        g_PlayTime = nullptr;
     }
     if (g_Rom)
     {

@@ -18,6 +18,18 @@
 # assembled linker objects (GCC)
 *.o
 
+# MSBuild/compiler leftovers that can appear outside build\ and bin\
+*.obj
+*.pch
+*.pdb
+*.ilk
+*.idb
+*.exp
+*.tlog
+*.iobj
+*.ipdb
+*.lastbuildstate
+
 Thumbs.db
 /.vs
 /Bin/Package
@@ -33,6 +45,10 @@ Thumbs.db
 /Config/Covers.*.cache
 /Config/Covers.*.cache.tmp
 /Config/Enhancements-User
+/Config/PlayTime.ini
+/Config/PlayTime.ini.tmp
+/Config/PlayTime.session
+/Config/PlayTime.session.tmp
 /Config/Project64.cache3
 /Config/Project64.cfg
 /Config/Project64.rdn
@@ -41,8 +57,6 @@ Thumbs.db
 /git.properties
 /ipch
 /Package
-/Plugin/Win32/Audio/AndroidAudio_d.dll
-/Plugin/Win32/Audio/AndroidAudio.dll
 /Plugin/Win32/Audio/Project64-Audio_d.dll
 /Plugin/Win32/Audio/Project64-Audio.dll
 /Plugin/Win32/GFX/lib
@@ -50,8 +64,6 @@ Thumbs.db
 /Plugin/Win32/GFX/pdb
 /Plugin/Win32/GFX/Project64-Video_d.dll
 /Plugin/Win32/GFX/Project64-Video.dll
-/Plugin/Win32/Input/AndroidInput_d.dll
-/Plugin/Win32/Input/AndroidInput.dll
 /Plugin/Win32/Input/lib
 /Plugin/Win32/Input/map
 /Plugin/Win32/Input/pdb
@@ -70,8 +82,6 @@ Thumbs.db
 /Plugin/Win32/RSP/RSP-HLE.dll
 /Plugin/Win32/RSP/Project64-RSP-Basic_d.dll
 /Plugin/Win32/RSP/Project64-RSP-Basic.dll
-/Plugin/x64/Audio/AndroidAudio_d.dll
-/Plugin/x64/Audio/AndroidAudio.dll
 /Plugin/x64/Audio/Project64-Audio_d.dll
 /Plugin/x64/Audio/Project64-Audio.dll
 /Plugin/x64/GFX/lib
@@ -79,8 +89,6 @@ Thumbs.db
 /Plugin/x64/GFX/pdb
 /Plugin/x64/GFX/Project64-Video_d.dll
 /Plugin/x64/GFX/Project64-Video.dll
-/Plugin/x64/Input/AndroidInput_d.dll
-/Plugin/x64/Input/AndroidInput.dll
 /Plugin/x64/Input/lib
 /Plugin/x64/Input/map
 /Plugin/x64/Input/pdb
@@ -99,9 +107,6 @@ Thumbs.db
 /Plugin/x64/RSP/RSP-HLE.dll
 /Plugin/x64/RSP/Project64-RSP-Basic_d.dll
 /Plugin/x64/RSP/Project64-RSP-Basic.dll
-/Plugin64/AndroidAudio
-/Plugin64/Audio/AndroidAudio_d.dll
-/Plugin64/Audio/AndroidAudio.dll
 /Plugin64/Audio/Project64-Audio_d.dll
 /Plugin64/Audio/Project64-Audio.dll
 /Plugin64/GFX/lib
@@ -111,8 +116,6 @@ Thumbs.db
 /Plugin64/GFX/PJ64Glide64.dll
 /Plugin64/GFX/Project64-Video_d.dll
 /Plugin64/GFX/Project64-Video.dll
-/Plugin64/Input/AndroidInput_d.dll
-/Plugin64/Input/AndroidInput.dll
 /Plugin64/Input/lib
 /Plugin64/Input/map
 /Plugin64/Input/pdb
@@ -128,6 +131,10 @@ Thumbs.db
 /Plugin64/RSP/RSP-HLE_d.dll
 /Plugin64/RSP/RSP-HLE.dll
 /Save
+# runtime folders created by the emulator when it runs from the repo root
+/Logs
+/Screenshots
+/Textures
 /Source/nragev20/Version.h
 /Source/Project64-audio/Version.h
 /Source/Project64-core/Version.h

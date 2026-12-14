@@ -207,9 +207,6 @@
     <ClCompile Include="UserInterface\Settings\SettingsPage-DiskDrive.cpp">
       <Filter>Source Files\User Interface Source\Settings Source</Filter>
     </ClCompile>
-    <ClCompile Include="UserInterface\DiscordRPC.cpp">
-      <Filter>Source Files\User Interface Source</Filter>
-    </ClCompile>
     <ClCompile Include="UserInterface\WTLControls\HexEditCtrl.cpp">
       <Filter>Source Files\User Interface Source\WTL Controls Source</Filter>
     </ClCompile>
@@ -246,7 +243,7 @@
     <ClCompile Include="UserInterface\RomBrowser.cpp">
       <Filter>Source Files\User Interface Source</Filter>
     </ClCompile>
-    <ClCompile Include="UserInterface\Shell64.cpp">
+    <ClCompile Include="UserInterface\PJ64Plus.cpp">
       <Filter>Source Files\User Interface Source</Filter>
     </ClCompile>
     <ClCompile Include="UserInterface\Debugger\ScriptAPI\N64Image.cpp">
@@ -347,7 +344,7 @@
     <ClInclude Include="UserInterface\RomBrowser.h">
       <Filter>Header Files\User Interface Headers</Filter>
     </ClInclude>
-    <ClInclude Include="UserInterface\Shell64.h">
+    <ClInclude Include="UserInterface\PJ64Plus.h">
       <Filter>Header Files\User Interface Headers</Filter>
     </ClInclude>
     <ClInclude Include="UserInterface\ThemeColors.h">
@@ -589,12 +586,6 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <None Include="res\divider.cur">
-      <Filter>Resource Files</Filter>
-    </None>
-    <None Include="res\hand.cur">
-      <Filter>Resource Files</Filter>
-    </None>
     <None Include="UserInterface\Icons\divider.cur">
       <Filter>Resource Files</Filter>
     </None>
@@ -609,19 +600,10 @@
     </None>
   </ItemGroup>
   <ItemGroup>
-    <Image Include="res\ListItems.bmp">
-      <Filter>Resource Files</Filter>
-    </Image>
-    <Image Include="UserInterface\Icons\P64Plus_Logo_side.png">
-      <Filter>Resource Files</Filter>
-    </Image>
     <Image Include="UserInterface\Icons\PJ64.ICO">
       <Filter>Resource Files</Filter>
     </Image>
-    <Image Include="UserInterface\Icons\right.ico">
-      <Filter>Resource Files</Filter>
-    </Image>
-    <Image Include="UserInterface\Icons\left.ico">
+    <Image Include="UserInterface\Icons\pj64plus.ico">
       <Filter>Resource Files</Filter>
     </Image>
     <Image Include="UserInterface\Icons\search-accent.ico">
@@ -634,12 +616,6 @@
       <Filter>Resource Files</Filter>
     </Image>
     <Image Include="UserInterface\Icons\list-muted.ico">
-      <Filter>Resource Files</Filter>
-    </Image>
-    <Image Include="UserInterface\Icons\layout-grid-accent.ico">
-      <Filter>Resource Files</Filter>
-    </Image>
-    <Image Include="UserInterface\Icons\layout-grid-muted.ico">
       <Filter>Resource Files</Filter>
     </Image>
     <Image Include="UserInterface\Icons\library-accent.ico">
@@ -667,9 +643,6 @@
       <Filter>Resource Files</Filter>
     </Image>
     <Image Include="UserInterface\Bitmaps\AboutScreenLogo.bmp">
-      <Filter>Resource Files</Filter>
-    </Image>
-    <Image Include="UserInterface\Bitmaps\AboutScreenLogoHDPI.bmp">
       <Filter>Resource Files</Filter>
     </Image>
   </ItemGroup>

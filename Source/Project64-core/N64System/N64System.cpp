@@ -12,8 +12,10 @@
 #include <Project64-core/N64System/Mips/Transferpak.h>
 #include <Project64-core/N64System/N64Disk.h>
 #include <Project64-core/N64System/N64Rom.h>
+#include <Project64-core/N64System/PlayTime.h>
 #include <Project64-core/N64System/SystemGlobals.h>
 #include <float.h>
+
 #include <time.h>
 #if defined(ANDROID)
 #include <utime.h>
@@ -828,8 +830,16 @@ void CN64System::Pause()
     {
         g_Notify->DisplayMessage(5, MSG_CPU_PAUSED);
     }
+    if (g_PlayTime != nullptr)
+    {
+        g_PlayTime->PauseSession();
+    }
     m_hPauseEvent.IsTriggered(SyncEvent::INFINITE_TIMEOUT);
     m_hPauseEvent.Reset();
+    if (g_PlayTime != nullptr)
+    {
+        g_PlayTime->ResumeSession();
+    }
     g_Settings->SaveBool(GameRunning_CPU_Paused, (uint32_t) false);
     if (pause_type == PauseType_FromMenu)
     {
@@ -1001,6 +1011,23 @@ void CN64System::ExecuteCPU()
     g_Settings->SaveBool(GameRunning_CPU_Paused, false);
     g_Settings->SaveBool(GameRunning_CPU_Running, true);
     g_Notify->DisplayMessage(2, MSG_EMULATION_STARTED);
+    if (g_PlayTime != nullptr)
+    {
+        std::string PlayIdent;
+        if (g_Disk != nullptr)
+        {
+            PlayIdent = g_Disk->GetDiskIdent();
+        }
+        else if (g_Rom != nullptr)
+        {
+            PlayIdent = g_Rom->GetCrcIdent();
+        }
+        if (PlayIdent.empty())
+        {
+            PlayIdent = g_Settings->LoadStringVal(Game_IniKey);
+        }
+        g_PlayTime->StartSession(PlayIdent.c_str());
+    }
 
     m_EndEmulation = false;
 
@@ -1072,6 +1099,10 @@ void CN64System::ExecuteSyncCPU()
 void CN64System::CpuStopped()
 {
     WriteTrace(TraceN64System, TraceDebug, "Start");
+    if (g_PlayTime != nullptr)
+    {
+        g_PlayTime->EndSession();
+    }
     if (!m_InReset)
     {
         g_Settings->SaveBool(GameRunning_CPU_Running, (uint32_t) false);
@@ -1874,7 +1905,6 @@ bool CN64System::LoadState(const char * FileName)
     old_status = m_Reg.VI_STATUS_REG;
     old_width = m_Reg.VI_WIDTH_REG;
     old_dacrate = m_Reg.AI_DACRATE_REG;
-    const uint32_t old_fr = m_Reg.STATUS_REGISTER.FR;
 
     CPath SaveFile(FileName);
 
@@ -2215,10 +2245,6 @@ bool CN64System::LoadState(const char * FileName)
     m_TLB.Reset(false);
     if (m_Recomp)
     {
-        if (old_fr != m_Reg.STATUS_REGISTER.FR)
-        {
-            m_Recomp->ResetRecompCode(true);
-        }
         m_Recomp->ResetFunctionTimes();
     }
     m_CPU_Usage.ResetTimers();
@@ -2326,6 +2352,11 @@ void CN64System::DelayedRelativeJump(uint64_t RelativeLocation)
 void CN64System::RefreshScreen()
 {
     m_Plugins->RSP()->WaitForThread();
+    if (g_PlayTime != nullptr)
+    {
+        g_PlayTime->Tick();
+    }
+
     PROFILE_TIMERS CPU_UsageAddr = Timer_None /*, ProfilingAddr = Timer_None*/;
     uint32_t VI_INTR_TIME = 500000;
 

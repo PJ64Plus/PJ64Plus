@@ -2,13 +2,19 @@
 
 #include "Debugger/Breakpoints.h"
 #include "Debugger/ScriptSystem.h"
-#include "DiscordRPC.h"
 #include "MainWindow.h"
 #include "RomInformation.h"
+#include "ThemeColors.h"
 #include <Project64-core/N64System/N64Disk.h>
 #include <Project64\UserInterface\About.h>
 #include <commdlg.h>
 #include <windows.h>
+
+static void ShowPluginConfig(HWND hWnd, PLUGIN_TYPE Type)
+{
+    PJ64PlusTheme::ScopedPluginDialogTheme DialogTheme;
+    g_Plugins->ConfigPlugin(hWnd, Type);
+}
 
 CMainMenu::CMainMenu(CMainGui * hMainWindow) :
     CBaseMenu(),
@@ -210,11 +216,6 @@ void CMainMenu::OnEndEmulation(void)
     // the shell size again now that everything is finished (menu and F12).
     m_Gui->RestoreShellWindowSize();
     m_Gui->SaveWindowLoc();
-
-    if (UISettingsLoadBool(Setting_EnableDiscordRPC))
-    {
-        CDiscord::Update(false);
-    }
 }
 
 void CMainMenu::OnScreenShot(void)
@@ -472,19 +473,19 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
         break;
     case ID_OPTIONS_CONFIG_RSP:
         WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_CONFIG_RSP");
-        g_Plugins->ConfigPlugin(hWnd, PLUGIN_TYPE_RSP);
+        ShowPluginConfig(hWnd, PLUGIN_TYPE_RSP);
         break;
     case ID_OPTIONS_CONFIG_GFX:
         WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_CONFIG_GFX");
-        g_Plugins->ConfigPlugin(hWnd, PLUGIN_TYPE_VIDEO);
+        ShowPluginConfig(hWnd, PLUGIN_TYPE_VIDEO);
         break;
     case ID_OPTIONS_CONFIG_AUDIO:
         WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_CONFIG_AUDIO");
-        g_Plugins->ConfigPlugin(hWnd, PLUGIN_TYPE_AUDIO);
+        ShowPluginConfig(hWnd, PLUGIN_TYPE_AUDIO);
         break;
     case ID_OPTIONS_CONFIG_CONT:
         WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_CONFIG_CONT");
-        g_Plugins->ConfigPlugin(hWnd, PLUGIN_TYPE_CONTROLLER);
+        ShowPluginConfig(hWnd, PLUGIN_TYPE_CONTROLLER);
         break;
     case ID_OPTIONS_CPU_USAGE:
         WriteTrace(TraceUserInterface, TraceDebug, "ID_OPTIONS_CPU_USAGE");
@@ -601,9 +602,15 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
         g_Notify->DisplayMessage(3, stdstr_f(GS(MENU_SLOT_SAVE), GetSaveSlotString((MenuID - ID_CURRENT_SAVE_1) + 1).c_str()).c_str());
         g_Settings->SaveDword(Game_CurrentSaveState, (DWORD)((MenuID - ID_CURRENT_SAVE_1) + 1));
         break;
-    case ID_HELP_DISCORD: ShellExecute(nullptr, L"open", L"https://discord.gg/Cg3zquF", nullptr, nullptr, SW_SHOWMAXIMIZED); break;
-    case ID_HELP_WEBSITE: ShellExecute(nullptr, L"open", L"http://www.pj64-emu.com", nullptr, nullptr, SW_SHOWMAXIMIZED); break;
+    case ID_HELP_GITHUB: ShellExecute(nullptr, L"open", L"https://github.com/PJ64Plus/PJ64Plus", nullptr, nullptr, SW_SHOWMAXIMIZED); break;
+    case ID_HELP_WEBSITE: ShellExecute(nullptr, L"open", L"https://pj64plus.github.io", nullptr, nullptr, SW_SHOWMAXIMIZED); break;
     case ID_HELP_ABOUT: CAboutDlg().DoModal(); break;
+    case ID_OPTIONS_REBUILDCOVERS:
+        if (g_Notify->AskYesNoQuestion(GS(MSG_REBUILD_COVERS_SURE)))
+        {
+            m_Gui->RebuildCoverCache();
+        }
+        break;
     default:
         if (MenuID >= ID_RECENT_ROM_START && MenuID < ID_RECENT_ROM_END)
         {
@@ -633,17 +640,20 @@ bool CMainMenu::ProcessMessage(HWND hWnd, DWORD /*FromAccelerator*/, DWORD MenuI
         }
         if (MenuID >= ID_LANG_START && MenuID < ID_LANG_END)
         {
-            MENUITEMINFO menuinfo;
-            wchar_t String[300];
-
-            menuinfo.cbSize = sizeof(MENUITEMINFO);
-            menuinfo.fMask = MIIM_TYPE;
-            menuinfo.fType = MFT_STRING;
-            menuinfo.dwTypeData = String;
-            menuinfo.cch = sizeof(String);
-            GetMenuItemInfo((HMENU)m_MenuHandle, MenuID, FALSE, &menuinfo);
-
-            g_Lang->SetLanguage(stdstr().FromUTF16(String).c_str());
+            // The language entries live in the File submenu, so asking the menu
+            // bar for the item by command ID cannot find them and leaves the
+            // name unread. The IDs are assigned in the same order as the
+            // language list that builds that submenu, so use the list directly.
+            LanguageList & LangList = g_Lang->GetLangList();
+            int Offset = MenuID - ID_LANG_START;
+            for (LanguageList::iterator Language = LangList.begin(); Language != LangList.end(); Language++)
+            {
+                if (Offset-- == 0)
+                {
+                    g_Lang->SetLanguage(Language->LanguageName.c_str());
+                    break;
+                }
+            }
             break;
         }
         return false;
@@ -790,16 +800,12 @@ void CMainMenu::FillOutMenu(HMENU hMenu)
 
     // Go through the settings to create a list of recent ROMS
     MenuItemList RecentRomMenu;
-    DWORD count, RomsToRemember = UISettingsLoadDword(File_RecentGameFileCount);
+    std::vector<std::string> RecentRoms = RecentRomFiles();
+    DWORD count;
 
-    for (count = 0; count < RomsToRemember; count++)
+    for (count = 0; count < (DWORD)RecentRoms.size(); count++)
     {
-        stdstr LastRom = UISettingsLoadStringIndex(File_RecentGameFileIndex, count);
-        if (LastRom.empty())
-        {
-            break;
-        }
-        stdstr_f MenuString("&%d %s", (count + 1) % 10, LastRom.c_str());
+        stdstr_f MenuString("&%d %s", (int)(count + 1), RecentRoms[count].c_str());
 
         RecentRomMenu.push_back(MENU_ITEM(ID_RECENT_ROM_START + count, EMPTY_STRING, EMPTY_STDSTR, nullptr, MenuString.ToUTF16(CP_ACP).c_str()));
     }
@@ -816,7 +822,7 @@ void CMainMenu::FillOutMenu(HMENU hMenu)
             break;
         }
 
-        stdstr_f MenuString("&%d %s", (count + 1) % 10, LastDir.c_str());
+        stdstr_f MenuString("&%d %s", (int)(count + 1), LastDir.c_str());
 
         RecentDirMenu.push_back(MENU_ITEM(ID_RECENT_DIR_START + count, EMPTY_STRING, EMPTY_STDSTR, nullptr, MenuString.ToUTF16(CP_ACP).c_str()));
     }
@@ -1072,6 +1078,8 @@ void CMainMenu::FillOutMenu(HMENU hMenu)
         OptionMenu.push_back(Item);
     }
     OptionMenu.push_back(MENU_ITEM(ID_OPTIONS_SETTINGS, MENU_SETTINGS, m_ShortCuts.ShortCutString(ID_OPTIONS_SETTINGS, RunningState)));
+    OptionMenu.push_back(MENU_ITEM(SPLITER));
+    OptionMenu.push_back(MENU_ITEM(ID_OPTIONS_REBUILDCOVERS, MENU_REBUILD_COVERS));
 
     // Profile menu
     MenuItemList DebugProfileMenu;
@@ -1357,7 +1365,7 @@ void CMainMenu::FillOutMenu(HMENU hMenu)
 
     // Help menu
     MenuItemList HelpMenu;
-    HelpMenu.push_back(MENU_ITEM(ID_HELP_DISCORD, MENU_DISCORD));
+    HelpMenu.push_back(MENU_ITEM(ID_HELP_GITHUB, MENU_GITHUB));
     HelpMenu.push_back(MENU_ITEM(ID_HELP_WEBSITE, MENU_WEBSITE));
     HelpMenu.push_back(MENU_ITEM(SPLITER));
     HelpMenu.push_back(MENU_ITEM(ID_HELP_ABOUT, MENU_ABOUT_PJ64));

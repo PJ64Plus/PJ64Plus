@@ -57,9 +57,9 @@
 
 // Help menu
 #180# "&Bantuan"
-#182# "&Tentang Project64"
+#182# "&Tentang PJ64+"
 #184# "&Situs Web"
-#186# "&Perselisihan"
+#186# "&GitHub"
 
 // Current save slot menu
 #190# "Bawaan"
@@ -229,7 +229,6 @@
 #473# "Aktifkan peningkatan"
 #474# "Tampilkan bilah status"
 #475# "Keluar dari layar penuh saat kehilangan fokus"
-#476# "Aktifkan Kehadiran Kaya Discord"
 
 // ROM browser tab
 #480# "Maks # ROM yang diingat (0-10):"
@@ -533,7 +532,6 @@
 #3018# "Revisi"
 #3019# "Project64 untuk Android\u2122 adalah port Project64 versi windows. Versi Android\u2122 dapat memainkan sebagian besar game N64."
 #3020# "Penulis Project64."
-#3021# "Perselisihan"
 
 // In-game menu
 #3100# "Pengaturan"

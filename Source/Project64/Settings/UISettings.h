@@ -16,7 +16,6 @@ enum UISettingID
     // Settings location
     Setting_PluginPageFirst,
     Setting_DisableScrSaver,
-    Setting_EnableDiscordRPC,
     Setting_AutoSleep,
     Setting_AutoFullscreen,
 
@@ -56,11 +55,14 @@ enum UISettingID
     DebuggerUI_TLBPos,
     DebuggerUI_ExceptionBPPos,
 
-    // Shell64
+    // PJ64Plus
     UserInterface_ShellViewMode,
     UserInterface_ShellRegionFilter,
     UserInterface_ShellCoverStyle,
-    UserInterface_ShellSection
+    UserInterface_ShellGridZoom,
+    UserInterface_ShellSection,
+    UserInterface_ShellFavoriteCount,
+    UserInterface_ShellFavoriteIndex
 };
 
 float DPIScale(void);

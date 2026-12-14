@@ -1,7 +1,6 @@
 #include "stdafx.h"
 
 #include "Debugger.h"
-#include "Project64\UserInterface\DiscordRPC.h"
 #include "ScriptAPI/ScriptAPI.h"
 #include "ScriptInstance.h"
 #include "ScriptSystem.h"

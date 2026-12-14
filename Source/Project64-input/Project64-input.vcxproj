@@ -87,8 +87,8 @@
     <ResourceCompile Include="Project64-input.rc" />
   </ItemGroup>
   <ItemGroup>
-    <Image Include="Controller.bmp" />
     <Image Include="Mouse.bmp" />
+    <Image Include="controller.png" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\external\sdl.vcxproj">

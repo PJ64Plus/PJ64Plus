@@ -75,9 +75,9 @@
 
 //Help Menu
 #180#  "&Hjälp"
-#182#  "&Om Project64"
+#182#  "&Om PJ64+"
 #184#  "&Webbsida"
-#186#  "&Discord"
+#186#  "&GitHub"
 
 //Current Save Slot menu
 #190#  "Standard"
@@ -253,7 +253,6 @@
 #473#  "Aktivera förbättringar"
 #474#  "Visa statusrad"
 #475#  "Avsluta helskärm när fokus flyttas"
-#476#  "Aktivera Discord Rich Presence"
 
 
 //ROM Browser Tab
@@ -551,7 +550,6 @@
 #3018#  "Revision"
 #3019#  "Project64 för Android\u2122 är en portering av Windows-versionen av Project64. Android\u2122-versionen kan spela de flesta N64-spel."
 #3020#  "Upphovspersoner för Project64."
-#3021#  "Discord"
 
 // In-game menu
 #3100#  "Inställningar"

@@ -289,6 +289,7 @@ public:
 
     BOOL OnEraseBkgnd(CDCHandle dcErase)
     {
+        (void)dcErase;
         return TRUE;
     }
 

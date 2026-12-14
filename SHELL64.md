@@ -66,12 +66,14 @@ plaats.
 
 ## Iconen
 
-De shell gebruikt Lucide-iconen (`search`, `list`, `layout-grid`, `library`,
-`history` en `x`) als 32-bpp ICO-resources, in een teal en een gedempte variant.
-Ze worden met `DrawIconEx` getekend in het zoekveld, de `Tabel`/`Grid`-knoppen
-en de sidebar. De menubalk gebruikt daarnaast eenvoudige, Lucide-achtige iconen
-voor `File`, `System`, `Options`, `Debugger` en `Help`. De menubalk is 40 px
-hoog (software-schaalbaar via DPI) en de iconen zijn 24 px. Er zijn geen game-,
+De shell gebruikt Lucide-iconen (`search`, `list`, `library`, `history`, `x`,
+`star` en `file`) als 32-bpp ICO-resources, in een teal en een gedempte variant.
+Ze worden met `DrawIconEx` getekend in het zoekveld, de `Tabel`/`Grid`-knop, de
+sidebar, de favorieten en de playtime-/bestandskolom. De cover-style-knoppen
+hebben eigen `title`/`box`-iconen en de compatibiliteitsstatus gebruikt eigen
+badges. De menubalk gebruikt daarnaast eenvoudige, Lucide-achtige iconen voor
+`File`, `System`, `Options`, `Debugger` en `Help`. De menubalk is 40 px hoog
+(software-schaalbaar via DPI) en de iconen zijn 20 px. Er zijn geen game-,
 platform- of merkgebonden iconen.
 
 Lucide is ISC-licentie; `search` en `x` zijn daarnaast afgeleid van Feather
@@ -88,16 +90,14 @@ Config\Covers\title_covers\   titel-logo's / titelcovers
 Config\Covers\box_covers\     doosjes / box-art
 ```
 
-`build.bat` kopieert de hele boom tijdens elke build naar:
-
-```text
-Bin\Win32\Release\Config\Covers\title_covers\...
-Bin\Win32\Release\Config\Covers\box_covers\...
-Bin\x64\Release\Config\Covers\...
-```
+De ontwikkelbuild leest de covers rechtstreeks uit `Config\Covers` in de
+repository; `Bin\<platform>\Release\Config\Project64.cfg` verwijst daarvoor
+terug naar de repo-`Config`. Een release-ZIP bevat alleen
+`Config\Covers\README.txt`, geen cover-art: gebruikers zetten hun eigen
+`title_covers`/`box_covers` in de draagbare map.
 
 In de werkbalk kies je met **TITLE** of **BOX** welke set de tegels gebruiken;
-de keuze wordt onthouden in `Shell64.ini`. Ontbreekt een cover in de gekozen
+de keuze wordt onthouden in `Project64.cfg`. Ontbreekt een cover in de gekozen
 set, dan toont de tegel een voorloopletter; er wordt niet teruggevallen op de
 andere set, zodat titelart en box-art nooit door elkaar staan. Voorbeeld:
 `NSME.png` of `Super_Mario_64.png`. Covers worden aspect-ratio-behoudend en
@@ -121,11 +121,11 @@ een versienummer, het aantal opgeslagen previews en het aantal plus de laatste
 schrijftijd van `*.png` in beide sets, en wordt bij een wijziging automatisch
 opnieuw opgebouwd. Een nieuwe of gewijzigde PNG wordt dus bij de volgende start
 opgemerkt; tijdens een draaiende sessie kan daarvoor een herstart nodig zijn.
-Gebruik `rebuild-cover-cache.bat` om beide caches handmatig te wissen. Dat
-script verwijdert alleen de caches en hun `.tmp`-bestanden, nooit de PNG's, en
-sluit geen draaiend Project64-venster. Een PNG die alleen van naam verandert,
-valt niet altijd op omdat het aantal en de schrijftijd gelijk blijven; wis de
-cache dan met dat script. Doordat de preview al op de uiteindelijke
+Beide caches zijn te wissen met `clean.bat`, of door
+`Config\Covers.title.cache`, `Config\Covers.box.cache` en hun `.tmp`-bestanden
+handmatig te verwijderen; dat raakt de PNG's nooit. Een PNG die alleen van
+naam verandert, valt niet altijd op omdat het aantal en de schrijftijd gelijk
+blijven; wis de cache dan handmatig. Doordat de preview al op de uiteindelijke
 weergavegrootte is voorbereid, is het resultaat scherper dan de eerdere
 halftone-schaal van de volledige afbeelding.
 
@@ -136,58 +136,42 @@ Een gewone clone is genoeg; er zijn geen submodules:
 ```bat
 git clone https://github.com/<owner>/<repo>.git P64Plus
 cd P64Plus
-build-win32.bat
+build_source.bat
 ```
 
-Met de helper hoef je de clone-opdracht niet zelf te typen:
+`build_source.bat` bouwt Release met alle plugins en maakt daarna per platform
+een draagbare ZIP in `Package\`. Zonder argument doet het zowel Win32 als x64;
+met `Win32` of `x64` bouw je één platform. `-nopackage` slaat de ZIP over en
+`-installer` bouwt de Inno Setup-installer mee (alleen Win32; staat standaard
+uit tot de antivirussoftware hem goedkeurt). `-help` toont alle opties.
 
 ```bat
-clone-beta.bat
+build_source.bat Win32
+build_source.bat x64
+build_source.bat Win32 -nopackage
 ```
 
-De bat gebruikt de map waarin hij zelf staat als bron en maakt
-`P64Plus_beta_tester` naast die map aan. Er staan geen vaste schijf- of
-mappaden in; de standaardbranch is `beta/p64plus`. Hij stopt na de clone en
-laat de build aan jou. Alles is te overschrijven met argumenten:
+Vereisten: Visual Studio of de Build Tools met de workload
+`Desktop development with C++` en de Windows 10/11 SDK. Het script zoekt
+MSBuild via `vswhere`. Git is niet nodig om te bouwen: de broncode van GLideN64
+en SDL zit in de repository, dus een gedownloade zip (zonder `.git`) bouwt ook.
+Zonder Git-worktree gebruikt de build een fallback-versie in de venstertitel.
 
-```bat
-clone-beta.bat https://github.com/<owner>/<repo>.git MijnP64Plus beta/p64plus
-```
-
-Let op: de gekozen branch moet in de opgegeven repository bestaan.
-
-`build.bat` controleert of de GLideN64- en SDL-broncode aanwezig is. Die zit
-gewoon in de repository, dus er wordt niets gedownload en `git submodule` is
-niet meer nodig. Ontbreekt de map toch, dan stopt de build met een duidelijke
-melding; clone de repository dan opnieuw.
-
-Vereisten: Visual Studio met de workload `Desktop development with C++` (plus
-de Windows 10 SDK). Git is niet nodig om te bouwen: de broncode van GLideN64 en
-SDL zit in de repository, dus ook een gedownloade zip (zonder `.git`) bouwt.
-Git heb je alleen nodig om te klonen of bij te werken. De bats draaien een
-volledige `rebuild -allplugins`; de uitvoer staat in
-`Bin\<platform>\Release\Project64.exe`.
-
-Zonder platformargument bouwt `build.bat` zowel Win32 als x64 (Release, alle
-plugins); met `Win32` of `x64` bouw je één platform. Standaard gebeurt dat
-serieel (`/m:1`), zodat een release reproduceerbaar blijft en fouten
-makkelijk te herleiden zijn. Met `-fast` gebruikt de build alle logische cores,
-zowel over projecten als binnen een project (`/MP`):
-
-```bat
-build.bat -fast
-build.bat Release Win32 -allplugins -fast
-```
+De build is standaard serieel (`/m:1`, met parallelle compilatie binnen een
+project). De uitvoer staat in `Bin\Win32\Release\PJ64Plus.exe` en
+`Bin\x64\Release\Project64.exe`.
 
 Is een build afgebroken of blijven er oude objectbestanden staan, gebruik dan
-`clean.bat`. Dat verwijdert de MSBuild-tussenmap, pakket-staging en de
-gegenereerde EXE/DLL-symbolen in `Bin\<platform>\<config>`. Je configuratie,
-covers, saves, logs en de runtime-plugins in `Plugin\` blijven staan. Sluit
+`clean.bat`. Dat verwijdert de MSBuild-tussenmappen (`build`, `.vs`, `ipch`),
+de pakket-staging in `Package`, de gegenereerde EXE's, DLL's en symbolen in
+`Bin\<platform>\<config>`, de opnieuw gebouwde plugins en de runtime-caches.
+Je configuratie, covers, saves, logs, screenshots, textures en scripts blijven
+staan, net als de meegeleverde vooraf gebouwde Jabo-plugins. Sluit PJ64Plus of
 Project64 wel eerst af; het script weigert te draaien zolang dat proces open is.
 
 ```bat
 clean.bat
-build.bat
+build_source.bat
 ```
 
 ## Draagbare map en ZIP
@@ -198,25 +182,18 @@ staan ontwikkelcaches en instellingen tijdens het programmeren nog in de
 source-map. Dat is bewust: je hoeft dan niet bij elke build je eigen
 instellingen en covers te kopiëren.
 
-Voor distributeurs is er `package.bat`. Dat maakt een losstaande map
-`Package\Shell64-<platform>` met daarin de EXE, `Config`, `Plugin`, `Lang`,
-`Scripts` en lege `Save`/`Logs`/`Screenshots`/`Textures`-mappen. De map krijgt
-geen `Project64.cfg` mee; bij de eerste start maakt Shell64 die zelf aan. Alle
-instellingen, covers en caches komen daardoor in `Config` van die draagbare map
-terecht, niet in de repository. De PNG-covers worden meegeleverd;
-`Covers.title.cache` en `Covers.box.cache` niet, want die worden bij de eerste
-start opnieuw opgebouwd.
+Voor distributeurs maakt `build_source.bat` een losstaande map
+`Package\PJ64Plus-<platform>` met de EXE, `Config`, `Plugin`, `Lang`,
+`licenses`, `Scripts` en lege `Save`/`Logs`/`Screenshots`/`Textures`-mappen.
+De map krijgt geen `Project64.cfg`, `Project64.rdn`, caches of notities mee;
+bij de eerste start maakt Shell64 de configuratie zelf aan. Alle instellingen,
+covers en caches komen daardoor in `Config` van die draagbare map terecht, niet
+in de repository. Cover-art wordt niet meegeleverd, alleen
+`Config\Covers\README.txt`; de PNG-sets zet de gebruiker er zelf in.
 
-```bat
-package.bat x64
-package.bat Win32
-package.bat
-```
-
-Zonder argument worden beide platformen verpakt. Het resultaat staat in
-`Package\Shell64-<platform>.zip` en kan direct naar iemand anders worden
-gestuurd. Zip je handmatig, pak dan de inhoud van de losstaande map in, niet de
-`Bin`-map.
+De ZIP heet `Package\PJ64Plus-<platform>_v<versie>.zip` en kan direct naar
+iemand anders worden gestuurd. Zip je handmatig, pak dan de inhoud van de
+losstaande map in, niet de `Bin`-map.
 
 ## Licenties
 
@@ -225,8 +202,8 @@ GLideN64-plugin is ook GPLv2 en wordt door dit project aangepast; de vendored
 revisie en de lokale wijzigingen staan in `Source\GLideN64\VENDORED.md`. SDL
 valt onder de zlib-licentie.
 
-`package.bat` neemt de licentiebestanden mee naar `licenses\` in de draagbare
-map en de ZIP, samen met een korte bronverwijzing. Deel je een ZIP met iemand
+`build_source.bat` neemt de licentiebestanden mee naar `licenses\` in de
+draagbare map en de ZIP, samen met een korte bronverwijzing. Deel je een ZIP met iemand
 anders, zorg dan dat de bijbehorende broncode van de meegeleverde binaries
 beschikbaar is; de GPLv2 vraagt dat bij verspreiding.
 

@@ -132,9 +132,16 @@ enum MainMenuID
     ID_PROFILE_GENERATELOG,
 
     // Help menu
-    ID_HELP_DISCORD,
     ID_HELP_WEBSITE,
     ID_HELP_ABOUT,
+
+    // Appended at the end on purpose: CShortCuts stores these numeric ids in
+    // the shortcut file, so inserting anywhere above would remap every existing
+    // user's shortcuts.
+    ID_HELP_GITHUB,
+
+    // Shown in the Options menu.
+    ID_OPTIONS_REBUILDCOVERS,
 };
 
 class CMainGui;
