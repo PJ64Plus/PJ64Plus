@@ -547,9 +547,6 @@ void CRecompiler::ResetMemoryStackPos()
 
 void CRecompiler::DumpFunctionTimes()
 {
-#if defined(__aarch64__) || defined(__amd64__) || defined(_M_X64)
-    g_Notify->BreakPoint(__FILE__, __LINE__);
-#else
     CPath LogFileName(g_Settings->LoadStringVal(Directory_Log).c_str(), "FunctionTimes.csv");
 
     CLog Log;
@@ -559,7 +556,6 @@ void CRecompiler::DumpFunctionTimes()
     {
         Log.LogF("%X,0x%X,%d\r\n", (uint32_t)itr->first, itr->second.Address, (uint32_t)itr->second.TimeTaken);
     }
-#endif
 }
 
 void CRecompiler::ResetFunctionTimes()

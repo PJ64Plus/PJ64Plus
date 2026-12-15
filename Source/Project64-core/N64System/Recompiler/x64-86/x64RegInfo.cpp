@@ -695,7 +695,20 @@ asmjit::x86::Gp CX64RegInfo::Map_MemoryStack(const asmjit::x86::Gp & Reg, bool b
         }
         return MemoryStackReg;
     }
-    g_Notify->BreakPoint(__FILE__, __LINE__);
+
+    // A specific register was requested: free whatever currently lives in it and
+    // allocate it as the memory stack, mirroring the FreeX64Reg branch above.
+    if (!UnMap_X64reg(Reg))
+    {
+        g_Notify->BreakPoint(__FILE__, __LINE__);
+        return asmjit::x86::Gp();
+    }
+    SetX64Mapped(Reg.id(), Stack_Mapped);
+    m_CodeBlock.Log("    regcache: allocate %s as Memory Stack", X64GpName(Reg));
+    if (LoadValue)
+    {
+        m_Assembler.MoveVariable64ToX64reg(Reg, &g_Recompiler->MemoryStackPos(), "MemoryStack");
+    }
     return Reg;
 }
 
