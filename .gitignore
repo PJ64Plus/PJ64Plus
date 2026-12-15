@@ -40,6 +40,8 @@ Thumbs.db
 /build
 /Config/Cheats-User
 /Config/Covers/_tmp_*.png
+/Config/Covers/title_covers/*.png
+/Config/Covers/box_covers/*.png
 /Config/Covers.cache
 /Config/Covers.cache.tmp
 /Config/Covers.*.cache
