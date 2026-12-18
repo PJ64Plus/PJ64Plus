@@ -4,8 +4,7 @@ setlocal EnableExtensions EnableDelayedExpansion
 rem PJ64Plus full release build for the Windows desktop source.
 rem Builds Release for Win32 and/or x64 with all plugins and creates a portable
 rem ZIP package per platform. Cover art is not part of the build.
-rem The installer is optional (-installer) and stays disabled until it has been
-rem cleared by AV.
+rem The installer is optional (-installer) and can be built per platform.
 
 cd /d "%~dp0"
 set "ROOT=%CD%"
@@ -20,6 +19,7 @@ echo   Root:      %ROOT%
 echo   Config:    %CONFIG%
 echo   Platforms: %TARGETS%
 echo   Steps:     build + plugins, portable ZIP
+echo   Optional:  installer (-installer)
 echo.
 
 :parse_args
@@ -37,7 +37,7 @@ goto usage
 
 :args_done
 
-for %%E in (PJ64Plus.exe Project64.exe) do (
+for %%E in (PJ64Plus.exe) do (
     tasklist /FI "IMAGENAME eq %%E" 2>nul | find /I "%%E" >nul
     if not errorlevel 1 (
         echo [ERROR] %%E is running. Close it before building.
@@ -184,7 +184,7 @@ if "%MAKE_PACKAGE%"=="1" (
 echo [8/8] Checking release files...
 set "MISSING=0"
 for %%P in (%TARGETS%) do (
-    if /I "%%P"=="Win32" (set "EXENAME=PJ64Plus.exe") else (set "EXENAME=Project64.exe")
+    set "EXENAME=PJ64Plus.exe"
     call :CheckFile "%ROOT%\Bin\%%P\%CONFIG%\!EXENAME!"
 )
 if "!MISSING!"=="1" goto fail
@@ -192,7 +192,7 @@ if "!MISSING!"=="1" goto fail
 echo.
 echo RELEASE OK.
 for %%P in (%TARGETS%) do (
-    if /I "%%P"=="Win32" (set "EXENAME=PJ64Plus.exe") else (set "EXENAME=Project64.exe")
+    set "EXENAME=PJ64Plus.exe"
     echo   %%~P EXE: "%ROOT%\Bin\%%P\%CONFIG%\!EXENAME!"
     if "%MAKE_PACKAGE%"=="1" echo   %%~P ZIP: "%ROOT%\Package\PJ64Plus-%%P_!VERSION_TAG!.zip"
 )
@@ -242,18 +242,11 @@ for %%T in (
 )
 
 if "%BUILD_INSTALLER%"=="1" (
-    if /I "%PJPLATFORM%"=="x64" (
-        echo [WARNING] The installer project has no x64 configuration; skipping it.
-    ) else (
-        echo     - Installer
-        "%MSBUILD%" "Source\Installer\Installer.vcxproj" %MSBOPTS% /t:Build
-        if errorlevel 1 (
-            echo [ERROR] The installer project failed to build.
-            echo         Installer.iss is currently out of date ^(it still expects
-            echo         Project64.exe instead of PJ64Plus.exe^) and stays disabled
-            echo         until it has been cleared by AV.
-            exit /B 1
-        )
+    echo     - Installer
+    "%MSBUILD%" "Source\Installer\Installer.vcxproj" %MSBOPTS% /t:Build
+    if errorlevel 1 (
+        echo [ERROR] The installer project failed to build.
+        exit /B 1
     )
 )
 
@@ -275,7 +268,7 @@ exit /B 0
 
 :PackagePlatform
 set "PJPLATFORM=%~1"
-if /I "%PJPLATFORM%"=="Win32" (set "EXENAME=PJ64Plus.exe") else (set "EXENAME=Project64.exe")
+set "EXENAME=PJ64Plus.exe"
 set "OUT=%ROOT%\Package\PJ64Plus-%PJPLATFORM%"
 set "EXE=%ROOT%\Bin\%PJPLATFORM%\%CONFIG%\%EXENAME%"
 
@@ -401,7 +394,7 @@ exit /B 0
 :DetectVersion
 rem Use the numeric file version of the built executable so the portable ZIP
 rem carries the same short version (for example v3.5.1).
-if /I "%PJPLATFORM%"=="Win32" (set "EXENAME=PJ64Plus.exe") else (set "EXENAME=Project64.exe")
+set "EXENAME=PJ64Plus.exe"
 set "VERSION_TAG="
 for /f "usebackq delims=" %%V in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "try { (Get-Item '%ROOT%\Bin\%PJPLATFORM%\%CONFIG%\%EXENAME%').VersionInfo.FileVersionRaw.ToString(3) } catch { '' }"`) do set "VERSION_TAG=v%%V"
 if not defined VERSION_TAG (
@@ -476,7 +469,7 @@ echo.
 echo   Default        Build Release for Win32 and x64 with all plugins,
 echo                  then create Package\PJ64Plus-^<platform^>.zip.
 echo   Win32 / x64    Build one platform only.
-echo   -installer     Also build the Inno Setup installer ^(Win32 only;
+echo   -installer     Also build the Inno Setup installer per selected platform(s)
 echo                  currently disabled until AV clears it^).
 echo   -nopackage     Skip the portable ZIP packages.
 echo   -help          Show this help.
@@ -486,3 +479,6 @@ endlocal & exit /B 1
 echo.
 echo RELEASE FAILED.
 endlocal & exit /B 1
+
+
+

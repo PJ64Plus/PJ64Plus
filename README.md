@@ -123,14 +123,15 @@ Screenshots are censored for copyright reasons.
 
 Builds are published on the project's GitHub page: <https://github.com/PJ64Plus/PJ64Plus>
 
-- **Installer (Win32)** - `Setup_PJ64Plus_v<version>.exe` installs the 32-bit build to `C:\Program Files (x86)\PJ64Plus`
+- **Installer (Win32)** - `Setup_PJ64Plus_Win32_v<version>.exe` installs the 32-bit build to `C:\Program Files (x86)\PJ64Plus`
   with the emulator, plugins, language files, cheats, enhancements and licenses. It does
   not include covers; the first start creates a clean configuration.
 - **Portable ZIP (Win32)** - `PJ64Plus-Win32_<version>.zip` contains the 32-bit build and does not include
   cover art either. Unpack it anywhere and run `PJ64Plus.exe`. Settings, saves and logs
   stay inside that folder.
 - **Portable ZIP (x64)** - `PJ64Plus-x64_<version>.zip` contains the 64-bit build (experimental x64 recompiler).
-  Unpack it anywhere and run `Project64.exe`. Settings, saves and logs stay inside that folder.
+  Unpack it anywhere and run `PJ64Plus.exe`. Settings, saves and logs stay inside that folder.
+- **Installer (x64)** - `Setup_PJ64Plus_x64_v<version>.exe` installs the 64-bit build (experimental).
 
 > Cover art is not distributed with the releases. Put your own PNG sets in
 > `Config\Covers\title_covers` and `Config\Covers\box_covers`; see [Covers](#covers).
@@ -276,3 +277,4 @@ compatibility database over the years.
 
 **Honorable mentions:** Jabo, Smiff, Gent, Jahra!n, Witten, RadeonUser, Azimer, Shygoo, Frank,
 LuigiBlood, theboy181, Gonetz, BlueToonYoshi, Kimbjo, Melchior, retroben, AIO and krom.
+

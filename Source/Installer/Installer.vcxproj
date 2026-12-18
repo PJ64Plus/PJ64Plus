@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32">
@@ -9,11 +9,19 @@
       <Configuration>Release</Configuration>
       <Platform>Win32</Platform>
     </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
-    <ProjectName>Project64Setup</ProjectName>
+    <ProjectName>PJ64PlusSetup</ProjectName>
     <ProjectGuid>{360A34F3-3172-4B09-8BC9-B3FBEE677863}</ProjectGuid>
-    <RootNamespace>Project64Setup</RootNamespace>
+    <RootNamespace>PJ64PlusSetup</RootNamespace>
   </PropertyGroup>
   <PropertyGroup Label="Configuration">
     <ConfigurationType>StaticLibrary</ConfigurationType>
@@ -29,12 +37,14 @@
       <PrecompiledHeader />
     </ClCompile>
   </ItemDefinitionGroup>
+  <PropertyGroup>
+    <ExeName>PJ64Plus.exe</ExeName>
+  </PropertyGroup>
   <ItemGroup>
     <CustomBuild Include="Installer.iss">
-      <Command>"$(Root)bin\Inno Setup\ISCC.exe" /dConfiguration="$(Configuration)" "%(Filename).iss"</Command>
-      <AdditionalInputs>$(OutDir)Project64.exe;%(AdditionalInputs)</AdditionalInputs>
-      <Outputs>$(OutDir)Setup Project64 2.2.exe;%(Outputs)</Outputs>
-      <Command Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">"$(Root)bin\Inno Setup\ISCC.exe" /dConfiguration="$(Configuration)" /dPlatform="$(Platform)" "%(Filename).iss"</Command>
+      <Command>"$(Root)bin\Inno Setup\ISCC.exe" /dConfiguration="$(Configuration)" /dPlatform="$(Platform)" "%(Filename).iss"</Command>
+      <AdditionalInputs>$(Root)Bin\$(Platform)\$(Configuration)\$(ExeName);installer_sidebar.bmp;PJ64Plus.bmp;..\Project64\UserInterface\Icons\pj64plus.ico;%(AdditionalInputs)</AdditionalInputs>
+      <Outputs>$(Root)Bin\$(Platform)\$(Configuration)\Setup_PJ64Plus_$(Platform)_v*.exe;%(Outputs)</Outputs>
     </CustomBuild>
   </ItemGroup>
   <ItemGroup>
