@@ -5,7 +5,7 @@
 #define VERSION_MINOR               5
 #define VERSION_REVISION            1
 #define VERSION_BUILD               9999
-#define VERSION_PREFIX              "Dev-"
+#define VERSION_PREFIX              ""
 #define VERSION_BUILD_YEAR          2022
 
 #define GIT_REVISION                ""
@@ -15,17 +15,13 @@
 
 #define VER_FILE_DESCRIPTION_STR    "Project64-video"
 #define VER_FILE_VERSION            VERSION_MAJOR, VERSION_MINOR, VERSION_REVISION, VERSION_BUILD
-#define VER_FILE_VERSION_STR        VERSION_PREFIX STRINGIZE(VERSION_MAJOR)        \
-                                    "." STRINGIZE(VERSION_MINOR)    \
-                                    "." STRINGIZE(VERSION_REVISION) \
-                                    "." STRINGIZE(VERSION_BUILD)    \
-                                    "-" GIT_VERSION
+#define VER_FILE_VERSION_STR        ""
 
 #define VER_PRODUCTNAME_STR         "Project64-video"
 #define VER_PRODUCT_VERSION         VER_FILE_VERSION
 #define VER_PRODUCT_VERSION_STR     VER_FILE_VERSION_STR
 #define VER_ORIGINAL_FILENAME_STR   VER_PRODUCTNAME_STR ".dll"
-#define VER_INTERNAL_NAME_STR       VER_PRODUCTNAME_STR
+#define VER_INTERNAL_NAME_STR       "PJ64Plus"
 #define VER_COPYRIGHT_STR           "Copyright (C) " STRINGIZE(VERSION_BUILD_YEAR)
 
 #ifdef _DEBUG

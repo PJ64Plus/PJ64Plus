@@ -155,46 +155,22 @@ int main()
     strvector VersionData = stdstr(std::string((char *)InputData.get(), FileLen)).Tokenize("\n");
 
     uint32_t VersionMajor = 0, VersionMinor = 0, VersionRevison = 0;
-    std::string VersionPrefix;
     for (size_t i = 0, n = VersionData.size(); i < n; i++)
     {
-        stdstr line = VersionData[i];
-        line.Trim();
-
-        if (_strnicmp(line.c_str(), "VersionMajor = ", 13) == 0)
+        const char * line = VersionData[i].c_str();
+        if (_strnicmp(line, "#define VERSION_MAJOR", 21) == 0)
         {
-            VersionMajor = atoi(&(line.c_str()[14]));
+            VersionMajor = atoi(line + 21);
         }
-        else if (_strnicmp(line.c_str(), "VersionMinor = ", 13) == 0)
+        else if (_strnicmp(line, "#define VERSION_MINOR", 21) == 0)
         {
-            VersionMinor = atoi(&(line.c_str()[14]));
+            VersionMinor = atoi(line + 21);
         }
-        else if (_strnicmp(line.c_str(), "VersionRevison = ", 17) == 0)
+        else if (_strnicmp(line, "#define VERSION_REVISION", 24) == 0)
         {
-            VersionRevison = atoi(&(line.c_str()[17]));
+            VersionRevison = atoi(line + 24);
         }
-        else if (_strnicmp(line.c_str(), "VersionPrefix = ", 15) == 0)
-        {
-            size_t StartPrefix = line.find("\"", 15);
-            size_t EndPrefix = std::string::npos;
-            if (StartPrefix != std::string::npos)
-            {
-                EndPrefix = line.find("\"", StartPrefix + 1);
-            }
-            if (EndPrefix != std::string::npos)
-            {
-                VersionPrefix = line.substr(StartPrefix + 1, EndPrefix - (StartPrefix + 1));
-            }
-        }
-        else
-        {
-            continue;
-        }
-        VersionData.erase(VersionData.begin() + i);
-        i -= 1;
-        n -= 1;
     }
-    
     std::string OutData;
     for (size_t i = 0, n = VersionData.size(); i < n; i++)
     {
@@ -226,6 +202,23 @@ int main()
         else if (_strnicmp(line.c_str(), "#define GIT_DIRTY ", 11) == 0)
         {
             line.Format("#define GIT_DIRTY                   \"%s\"\n", BuildDirty ? "Dirty" : "");
+        }
+        else if (_strnicmp(line.c_str(), "#define VER_PRODUCT_VERSION_STR", 31) == 0)
+        {
+            line.Format("#define VER_PRODUCT_VERSION_STR     \"%u.%u.%u.%u\"\n", VersionMajor, VersionMinor, VersionRevison, VersionBuild);
+        }
+        else if (_strnicmp(line.c_str(), "#define VER_FILE_VERSION_STR", 28) == 0)
+        {
+            stdstr FileVersion = stdstr_f("%u.%u.%u.%u", VersionMajor, VersionMinor, VersionRevison, VersionBuild);
+            if (!RevisionShort.empty())
+            {
+                FileVersion += "-" + RevisionShort;
+                if (BuildDirty)
+                {
+                    FileVersion += "-Dirty";
+                }
+            }
+            line.Format("#define VER_FILE_VERSION_STR       \"%s\"\n", FileVersion.c_str());
         }
         else if (_strnicmp(line.c_str(), "        versionCode = ", 22) == 0)
         {
