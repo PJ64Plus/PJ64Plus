@@ -50,6 +50,7 @@ for %%P in (Win32 x64) do (
             call :RemoveGlob "!OUT!\*.ilk"
             call :RemoveGlob "!OUT!\*.idb"
             call :RemoveGlob "!OUT!\Setup*PJ64Plus*.exe"
+            call :RemoveFile "!OUT!\PJ64PlusSetup.stamp"
         )
     )
 )

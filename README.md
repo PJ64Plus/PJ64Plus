@@ -228,7 +228,7 @@ full rebuild.
 
 ## Building from source
 
-PJ64+ is built from source with `build_source.bat` (Windows). It can build **Win32**, **x64**, or both, and creates portable ZIP packages per platform. Cover art is not
+PJ64+ is built from source with `build_source.bat` (Windows). It can build **Win32**, **x64**, or both, and creates platform-specific installers and portable ZIP packages by default. Cover art is not
 part of the build.
 
 Requirements, the build stages, outputs and troubleshooting are documented in

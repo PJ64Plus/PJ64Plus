@@ -11,18 +11,25 @@
   #define AppIdSuffix "x64"
   #define ArchAllowed "x64"
   #define ArchInstall "x64"
-  #define DefaultDir "{autopf64}\PJ64Plus"
+  #define DefaultDir "{pf}\PJ64Plus"
   #define PlatformName "x64"
 #else
   #define AppName "PJ64+ (32-bit)"
   #define AppIdSuffix "Win32"
   #define ArchAllowed "x86 x64"
   #define ArchInstall ""
-  #define DefaultDir "{autopf32}\PJ64Plus"
+  #define DefaultDir "{pf}\PJ64Plus"
   #define PlatformName "Win32"
 #endif
-#define AppVersion GetFileVersion(BaseDir + "\Bin\" + Platform + "\" + Configuration + "\" + ExeName)
-#define ShortVersion Copy(AppVersion, 1, RPos(".", AppVersion) - 1)
+#define ExePath BaseDir + "\Bin\" + Platform + "\" + Configuration + "\" + ExeName
+#define FullVersion GetFileVersion(ExePath)
+#define Major 0
+#define Minor 0
+#define Revision 0
+#define Build 0
+#define Unused ParseVersion(ExePath, Major, Minor, Revision, Build)
+#define AppVersion Str(Major) + "." + Str(Minor) + "." + Str(Revision)
+#define ShortVersion AppVersion
 #define VersionTag "v" + ShortVersion
 
 [Setup]
@@ -30,13 +37,13 @@ AppId={{C1ABEC35-2D15-45F0-999C-12D47CDA8A9D}-{#AppIdSuffix}}
 AppName={#AppName}
 AppVersion={#AppVersion}
 DefaultDirName={#DefaultDir}
-VersionInfoVersion={#AppVersion}
+VersionInfoVersion={#AppVersion}.0
 VersionInfoDescription=Installation Setup of {#AppName} {#ShortVersion}
 AppPublisher=PJ64+
 AppPublisherURL=https://pj64plus.github.io
 AppSupportURL=https://pj64plus.github.io
 AppUpdatesURL=https://github.com/PJ64Plus/PJ64Plus
-OutputDir={#BaseDir}\Bin\{#Platform}\{#Configuration}
+OutputDir={#BaseDir}\Package
 OutputBaseFilename=Setup_PJ64Plus_{#PlatformName}_{#VersionTag}
 Compression=lzma2/ultra64
 WizardImageFile=installer_sidebar.bmp

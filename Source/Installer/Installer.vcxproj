@@ -42,9 +42,9 @@
   </PropertyGroup>
   <ItemGroup>
     <CustomBuild Include="Installer.iss">
-      <Command>"$(Root)bin\Inno Setup\ISCC.exe" /dConfiguration="$(Configuration)" /dPlatform="$(Platform)" "%(Filename).iss"</Command>
+      <Command>if not exist "$(Root)Package" (mkdir "$(Root)Package") &amp; "$(Root)bin\Inno Setup\ISCC.exe" /dConfiguration="$(Configuration)" /dPlatform="$(Platform)" "%(FullPath)" &amp;&amp; echo done&gt;"$(Root)Bin\$(Platform)\$(Configuration)\PJ64PlusSetup.stamp"</Command>
       <AdditionalInputs>$(Root)Bin\$(Platform)\$(Configuration)\$(ExeName);installer_sidebar.bmp;PJ64Plus.bmp;..\Project64\UserInterface\Icons\pj64plus.ico;%(AdditionalInputs)</AdditionalInputs>
-      <Outputs>$(Root)Bin\$(Platform)\$(Configuration)\Setup_PJ64Plus_$(Platform)_v*.exe;%(Outputs)</Outputs>
+      <Outputs>$(Root)Bin\$(Platform)\$(Configuration)\PJ64PlusSetup.stamp;%(Outputs)</Outputs>
     </CustomBuild>
   </ItemGroup>
   <ItemGroup>

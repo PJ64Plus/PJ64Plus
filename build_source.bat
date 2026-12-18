@@ -2,15 +2,15 @@
 setlocal EnableExtensions EnableDelayedExpansion
 
 rem PJ64Plus full release build for the Windows desktop source.
-rem Builds Release for Win32 and/or x64 with all plugins and creates a portable
-rem ZIP package per platform. Cover art is not part of the build.
-rem The installer is optional (-installer) and can be built per platform.
+rem Builds Release for Win32 and/or x64 with all plugins, the Inno Setup
+rem installer and a portable ZIP package per platform. Cover art is not part
+rem of the build. Use -noinstaller to skip the installer.
 
 cd /d "%~dp0"
 set "ROOT=%CD%"
 set "CONFIG=Release"
 set "TARGETS=Win32 x64"
-set "BUILD_INSTALLER=0"
+set "BUILD_INSTALLER=1"
 set "MAKE_PACKAGE=1"
 set "VERSION_TAG="
 
@@ -18,8 +18,8 @@ echo PJ64Plus full release
 echo   Root:      %ROOT%
 echo   Config:    %CONFIG%
 echo   Platforms: %TARGETS%
-echo   Steps:     build + plugins, portable ZIP
-echo   Optional:  installer (-installer)
+echo   Steps:     build + plugins, installer, portable ZIP
+echo   Optional:  -noinstaller to skip the installer
 echo.
 
 :parse_args
@@ -28,8 +28,9 @@ set "ARG=%~1"
 if /I "%ARG%"=="win32"      (set "TARGETS=Win32"            & shift & goto parse_args)
 if /I "%ARG%"=="x64"        (set "TARGETS=x64"              & shift & goto parse_args)
 if /I "%ARG%"=="all"        (set "TARGETS=Win32 x64"        & shift & goto parse_args)
-if /I "%ARG%"=="-installer" (set "BUILD_INSTALLER=1"        & shift & goto parse_args)
-if /I "%ARG%"=="-nopackage" (set "MAKE_PACKAGE=0"           & shift & goto parse_args)
+if /I "%ARG%"=="-installer"  (set "BUILD_INSTALLER=1"        & shift & goto parse_args)
+if /I "%ARG%"=="-noinstaller" (set "BUILD_INSTALLER=0"        & shift & goto parse_args)
+if /I "%ARG%"=="-nopackage"  (set "MAKE_PACKAGE=0"           & shift & goto parse_args)
 if /I "%ARG%"=="-help"      goto usage
 if /I "%ARG%"=="/?"         goto usage
 echo [ERROR] Unknown argument: "%ARG%"
@@ -41,6 +42,8 @@ for %%E in (PJ64Plus.exe) do (
     tasklist /FI "IMAGENAME eq %%E" 2>nul | find /I "%%E" >nul
     if not errorlevel 1 (
         echo [ERROR] %%E is running. Close it before building.
+        echo.
+        pause
         endlocal & exit /B 1
     )
 )
@@ -165,6 +168,8 @@ if defined SEVENZIP (
 set "THREADS=%NUMBER_OF_PROCESSORS%"
 if not defined THREADS set "THREADS=4"
 
+if not exist "%ROOT%\Package" mkdir "%ROOT%\Package"
+
 echo [6/8] Building...
 for %%P in (%TARGETS%) do (
     call :BuildPlatform %%P
@@ -186,6 +191,11 @@ set "MISSING=0"
 for %%P in (%TARGETS%) do (
     set "EXENAME=PJ64Plus.exe"
     call :CheckFile "%ROOT%\Bin\%%P\%CONFIG%\!EXENAME!"
+    if "%BUILD_INSTALLER%"=="1" (
+        call :DetectVersion %%P
+        if errorlevel 1 goto fail
+        call :CheckFile "%ROOT%\Package\Setup_PJ64Plus_%%P_!VERSION_TAG!.exe"
+    )
 )
 if "!MISSING!"=="1" goto fail
 
@@ -194,8 +204,14 @@ echo RELEASE OK.
 for %%P in (%TARGETS%) do (
     set "EXENAME=PJ64Plus.exe"
     echo   %%~P EXE: "%ROOT%\Bin\%%P\%CONFIG%\!EXENAME!"
+    if "%BUILD_INSTALLER%"=="1" (
+        call :DetectVersion %%P
+        echo   %%~P SETUP: "%ROOT%\Package\Setup_PJ64Plus_%%P_!VERSION_TAG!.exe"
+    )
     if "%MAKE_PACKAGE%"=="1" echo   %%~P ZIP: "%ROOT%\Package\PJ64Plus-%%P_!VERSION_TAG!.zip"
 )
+echo.
+pause
 endlocal & exit /B 0
 
 :BuildPlatform
@@ -243,9 +259,10 @@ for %%T in (
 
 if "%BUILD_INSTALLER%"=="1" (
     echo     - Installer
-    "%MSBUILD%" "Source\Installer\Installer.vcxproj" %MSBOPTS% /t:Build
+    if not exist "%ROOT%\Package" mkdir "%ROOT%\Package"
+    "%ROOT%\Bin\Inno Setup\ISCC.exe" /dConfiguration=%CONFIG% /dPlatform=%PJPLATFORM% "%ROOT%\Source\Installer\Installer.iss"
     if errorlevel 1 (
-        echo [ERROR] The installer project failed to build.
+        echo [ERROR] The installer failed to build.
         exit /B 1
     )
 )
@@ -277,7 +294,7 @@ if not exist "%EXE%" (
     exit /B 1
 )
 
-call :DetectVersion
+call :DetectVersion %PJPLATFORM%
 if errorlevel 1 exit /B 1
 set "ZIP=%ROOT%\Package\PJ64Plus-%PJPLATFORM%_%VERSION_TAG%.zip"
 
@@ -392,16 +409,18 @@ if exist "%ZIP%" for %%Z in ("%ZIP%") do echo   ZIP:    %%~fZ ^(%%~zZ bytes^)
 exit /B 0
 
 :DetectVersion
-rem Use the numeric file version of the built executable so the portable ZIP
-rem carries the same short version (for example v4.5.1).
+rem Use the release version of the built executable so the installer and the
+rem portable ZIP carry the same short version (for example v4.5.1).
+set "PJPLATFORM=%~1"
+if not defined PJPLATFORM set "PJPLATFORM=Win32"
 set "EXENAME=PJ64Plus.exe"
 set "VERSION_TAG="
-for /f "usebackq delims=" %%V in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "try { (Get-Item '%ROOT%\Bin\%PJPLATFORM%\%CONFIG%\%EXENAME%').VersionInfo.FileVersionRaw.ToString(3) } catch { '' }"`) do set "VERSION_TAG=v%%V"
+for /f "usebackq delims=" %%V in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $v = (Get-Item '!ROOT!\Bin\!PJPLATFORM!\!CONFIG!\!EXENAME!').VersionInfo.FileVersionRaw; '{0}.{1}.{2}' -f $v.Major, $v.Minor, $v.Build } catch { '' }"`) do set "VERSION_TAG=v%%V"
 if not defined VERSION_TAG (
     echo [ERROR] Could not determine the program version from "%EXENAME%".
     exit /B 1
 )
-echo   Version:   %VERSION_TAG%
+echo   Version:   !VERSION_TAG! ^(!PJPLATFORM!^)
 exit /B 0
 
 :CopyRequired
@@ -467,17 +486,21 @@ exit /B 0
 echo Usage: build_source.bat [Win32^|x64^|all] [options]
 echo.
 echo   Default        Build Release for Win32 and x64 with all plugins,
-echo                  then create Package\PJ64Plus-^<platform^>.zip.
+echo                  the Inno Setup installer and Package\PJ64Plus-^<platform^>.zip.
 echo   Win32 / x64    Build one platform only.
-echo   -installer     Also build the Inno Setup installer per selected platform(s)
-echo                  currently disabled until AV clears it^).
+echo   -installer     Build the installer (default).
+echo   -noinstaller   Skip the Inno Setup installer.
 echo   -nopackage     Skip the portable ZIP packages.
 echo   -help          Show this help.
+echo.
+pause
 endlocal & exit /B 1
 
 :fail
 echo.
 echo RELEASE FAILED.
+echo.
+pause
 endlocal & exit /B 1
 
 

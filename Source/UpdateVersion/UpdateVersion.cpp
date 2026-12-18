@@ -227,7 +227,8 @@ int main()
         else if (_strnicmp(line.c_str(), "        versionName = ", 22) == 0)
         {
             line.Format("        versionName = \"%d.%d.%d.%d\"\n", VersionMajor, VersionMinor, VersionRevison, VersionBuild);
-        }        OutData += line.c_str();
+        }
+        OutData += line.c_str();
     }
 
     MD5Digest OutHash;

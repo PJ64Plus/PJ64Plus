@@ -6,7 +6,7 @@ PJ64+ is built from the repository root on Windows with one script:
 build_source.bat
 ```
 
-It builds the Release configuration and produces portable ZIP packages and (optionally) platform-specific installers (Win32/x64). Cover art is deliberately not part of the build. The
+It builds the Release configuration and produces platform-specific installers (Win32/x64) and portable ZIP packages by default. Cover art is deliberately not part of the build. The
 script is self-contained; no other build scripts are needed.
 
 Supported platforms: **Win32** and **x64** (both can be built from this branch). The vendored GLideN64 and SDL sources are part
@@ -15,11 +15,11 @@ of the tree, so no submodules or extra downloads are needed.
 ## Usage
 
 ```bat
-build_source.bat [win32^|x64^|all] [-installer] [-nopackage]
+build_source.bat [win32^|x64^|all] [-noinstaller] [-nopackage]
 ```
 
 - `win32` / `x64` / `all` — select platform(s) (default: `all`, builds Win32 + x64)
-- `-installer` — also build the Inno Setup installer for the selected platform(s)
+- `-noinstaller` — skip the Inno Setup installer (it is built by default)
 - `-nopackage` — build only, do not create portable ZIP packages
 
 ## Requirements
@@ -29,7 +29,7 @@ build_source.bat [win32^|x64^|all] [-installer] [-nopackage]
 | Windows 10 or 11 (64-bit) | Required to build; the produced binaries can be Win32 or x64 depending on the selected platform. |
 | Visual Studio 2022 or Build Tools 2022 | Install the **Desktop development with C++** workload. The build uses the MSVC v143 toolset and the Windows 10/11 SDK that come with it. |
 | Git for Windows, on `PATH` | Used to stamp the build number, commit hash and dirty flag into the binaries. Without Git metadata the version falls back to build 9999. |
-| Inno Setup 5 | Only needed when using `-installer`. The compiler is bundled in `Bin\Inno Setup`; nothing needs to be installed. |
+| Inno Setup 5 | Used for the installer, which is built by default. The compiler is bundled in `Bin\Inno Setup`; nothing needs to be installed. Use `-noinstaller` to skip it. |
 | 7-Zip | Optional. Used to create the ZIP files when `7z.exe` is on `PATH` or in `C:\Program Files\7-Zip`; otherwise PowerShell's `Compress-Archive` is used. |
 | Free disk space | A few GB for `build\`, `Bin\` and `Package\`. |
 
@@ -37,14 +37,14 @@ build_source.bat [win32^|x64^|all] [-installer] [-nopackage]
 
 1. **Checks the environment.** Locates Visual Studio, MSBuild and `vcvarsall.bat`, checks
    the project files and the vendored GLideN64/SDL sources (and the bundled Inno
-   Setup compiler when `-installer` is used).
+   Setup compiler when the installer is enabled).
 2. **Stamps the version.** Builds `UpdateVersion.exe` and runs it from the pre-build steps
    to generate each `Version.h` from its `Version.h.in` using Git: commit count, full and
    short hash, and the dirty flag.
 3. **Builds the emulator and plugins (per platform).** For each selected platform (`Win32` and/or `x64`) it compiles
    `Project64.vcxproj` plus Project64-Audio, Project64-Video, Project64-RSP, Project64-Input, NRage, GLideN64 and the GLideN64 translations.
-4. **Builds the installer (optional).** When `-installer` is passed, compiles `Source\Installer\Installer.iss` with the bundled
-   Inno Setup compiler per selected platform; the installer version is read from the freshly built executable.
+4. **Builds the installer.** By default, compiles `Source\Installer\Installer.iss` with the bundled
+   Inno Setup compiler per selected platform; the installer version is read from the freshly built executable. Use `-noinstaller` to skip it.
 5. **Packages.** Builds the portable folder and ZIP per platform. 7-Zip is used when available;
    otherwise the ZIP is created with PowerShell. Only `Config\Covers\README.txt` is copied
    into the package; cover images are never distributed.
@@ -56,19 +56,19 @@ it is still in use. Compilation inside a project still uses multiple cores.
 
 ## Output
 
-Per platform (example version tag `v4.5.1-54-g3e229bc`):
+Per platform (example version tag `v4.5.1`):
 
 ```text
 Bin\Win32\Release\PJ64Plus.exe                              32-bit emulator
 Bin\x64\Release\PJ64Plus.exe                                64-bit emulator (x64 recompiler build)
 Package\PJ64Plus-Win32_<version>.zip                        portable ZIP (Win32)
 Package\PJ64Plus-x64_<version>.zip                          portable ZIP (x64)
-Bin\Win32\Release\Setup_PJ64Plus_Win32_v<version>.exe       installer (Win32, when built with -installer)
-Bin\x64\Release\Setup_PJ64Plus_x64_v<version>.exe           installer (x64, when built with -installer)
+Package\Setup_PJ64Plus_Win32_v<version>.exe                installer (Win32)
+Package\Setup_PJ64Plus_x64_v<version>.exe                  installer (x64)
 ```
 
-The version tag in package names is read from the built executable (`git describe`-style), so
-file names follow the program version automatically.
+The version tag in package and installer names is read from the built executable, so file
+names follow the release version (for example `v4.5.1`) automatically.
 
 Each portable ZIP contains the executable, `Config`, `Plugin`, `Lang`, `Scripts` and empty
 `Save`, `Screenshots`, `Logs` and `Textures` folders. Caches, shader caches and
