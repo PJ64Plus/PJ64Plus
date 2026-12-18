@@ -226,14 +226,8 @@ int main()
         }
         else if (_strnicmp(line.c_str(), "        versionName = ", 22) == 0)
         {
-            line.Format("        versionName = \"%d.%d.%d.%d", VersionMajor, VersionMinor, VersionRevison, VersionBuild);
-            if (VersionPrefix.length() > 0)
-            {
-                line += stdstr_f(" (%s)", VersionPrefix.c_str());
-            }
-            line += "\"\n";
-        }
-        OutData += line.c_str();
+            line.Format("        versionName = \"%d.%d.%d.%d\"\n", VersionMajor, VersionMinor, VersionRevison, VersionBuild);
+        }        OutData += line.c_str();
     }
 
     MD5Digest OutHash;
