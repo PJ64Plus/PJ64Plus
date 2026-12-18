@@ -7,7 +7,7 @@
 PJ64+ is a free and open-source **Nintendo 64 and 64DD emulator for Windows**. It is an
 independent fork of Project64 that keeps the proven emulation core and plugin
 system, and replaces the classic ROM list with a shell built around cover art and fast
-browsing. This `pj64plus-64bit` branch is the **experimental 64-bit / x64 recompiler** line.
+browsing. This `pj64plus-64bit` branch is the **experimental 64-bit / x64 recompiler** line and can be built for both **32-bit (Win32)** and **64-bit (x64)** Windows.
 
 It is made for a simple everyday situation: you have a folder full of Nintendo 64 ROMs
 and you want to pick one and play. Instead of scrolling through filenames, PJ64+ shows
@@ -31,7 +31,7 @@ recently played list, in one consistent dark interface.
 - **A drop-in for existing setups.** The plugin system and the Project64 configuration,
   save and data formats are unchanged. File names keep the Project64 prefix on purpose,
   so nothing needs to be migrated.
-- **Experimental x64 build.** This branch targets a 64-bit build with an x64 recompiler (work in progress).
+- **32-bit and 64-bit builds.** This branch includes the experimental x64 recompiler and can produce both Win32 and x64 builds (x64 is work in progress).
 
 ## What it is not
 
@@ -104,7 +104,7 @@ Screenshots are censored for copyright reasons.
   alternatives.
 - The **debugger** is included but disabled by default; it can be turned on in the
   advanced settings.
-- **64-bit / x64 recompiler** (experimental, this branch).
+- **32-bit and 64-bit / x64 recompiler** builds (x64 is experimental, this branch).
 
 ### Shell
 
@@ -123,17 +123,19 @@ Screenshots are censored for copyright reasons.
 
 Builds are published on the project's GitHub page: <https://github.com/PJ64Plus/PJ64Plus>
 
-- **Installer** — `Setup_PJ64Plus_v<version>.exe` installs to `C:\Program Files (x86)\PJ64Plus`
+- **Installer (Win32)** - `Setup_PJ64Plus_v<version>.exe` installs the 32-bit build to `C:\Program Files (x86)\PJ64Plus`
   with the emulator, plugins, language files, cheats, enhancements and licenses. It does
   not include covers; the first start creates a clean configuration.
-- **Portable ZIP** — `PJ64Plus-Win32_v<version>.zip` contains the same files and does not include
+- **Portable ZIP (Win32)** - `PJ64Plus-Win32_<version>.zip` contains the 32-bit build and does not include
   cover art either. Unpack it anywhere and run `PJ64Plus.exe`. Settings, saves and logs
   stay inside that folder.
+- **Portable ZIP (x64)** - `PJ64Plus-x64_<version>.zip` contains the 64-bit build (experimental x64 recompiler).
+  Unpack it anywhere and run `Project64.exe`. Settings, saves and logs stay inside that folder.
 
 > Cover art is not distributed with the releases. Put your own PNG sets in
 > `Config\Covers\title_covers` and `Config\Covers\box_covers`; see [Covers](#covers).
 
-PJ64+ uses its own installer identity and folder, so it can be installed next to an
+PJ64+ uses its own installer identity and folder, so the 32-bit install can sit next to an
 existing Project64 installation without touching it.
 
 ### First run
@@ -225,7 +227,7 @@ full rebuild.
 
 ## Building from source
 
-PJ64+ ships as a Windows release built with `build_source.bat`. Cover art is not
+PJ64+ is built from source with `build_source.bat` (Windows). It can build **Win32**, **x64**, or both, and creates portable ZIP packages per platform. Cover art is not
 part of the build.
 
 Requirements, the build stages, outputs and troubleshooting are documented in

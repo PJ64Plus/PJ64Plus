@@ -6,42 +6,49 @@ PJ64+ is built from the repository root on Windows with one script:
 build_source.bat
 ```
 
-It produces the complete release in a single run: the executable, all plugins, the
-installer and the portable ZIP. Cover art is deliberately not part of the build. The
-script is self-contained; no other build scripts are needed. It takes no arguments, stops
-at the first error and returns a non-zero exit code.
+It builds the Release configuration and produces portable ZIP packages (and can optionally build the Win32 installer). Cover art is deliberately not part of the build. The
+script is self-contained; no other build scripts are needed.
 
-Only the Release build is supported (Win32 or x64, depending on this branch). The vendored GLideN64 and SDL sources are part
+Supported platforms: **Win32** and **x64** (both can be built from this branch). The vendored GLideN64 and SDL sources are part
 of the tree, so no submodules or extra downloads are needed.
+
+## Usage
+
+```bat
+build_source.bat [win32^|x64^|all] [-installer] [-nopackage]
+```
+
+- `win32` / `x64` / `all` — select platform(s) (default: `all`, builds Win32 + x64)
+- `-installer` — also build the Win32 Inno Setup installer (skipped for x64; currently disabled/out of date)
+- `-nopackage` — build only, do not create portable ZIP packages
 
 ## Requirements
 
 | Requirement | Notes |
 |-------------|-------|
-| Windows 10 or 11 (64-bit) | The result is a 32-bit application. |
+| Windows 10 or 11 (64-bit) | Required to build; the produced binaries can be Win32 or x64 depending on the selected platform. |
 | Visual Studio 2022 or Build Tools 2022 | Install the **Desktop development with C++** workload. The build uses the MSVC v143 toolset and the Windows 10/11 SDK that come with it. |
 | Git for Windows, on `PATH` | Used to stamp the build number, commit hash and dirty flag into the binaries. Without Git metadata the version falls back to build 9999. |
-| Inno Setup 5 | The compiler is bundled in `Bin\Inno Setup`; nothing needs to be installed. |
+| Inno Setup 5 | Only needed when using `-installer` (Win32). The compiler is bundled in `Bin\Inno Setup`; nothing needs to be installed. |
 | 7-Zip | Optional. Used to create the ZIP files when `7z.exe` is on `PATH` or in `C:\Program Files\7-Zip`; otherwise PowerShell's `Compress-Archive` is used. |
-| Free disk space | A few GB for `build\`, `bin\Release\` and `Package\`. |
+| Free disk space | A few GB for `build\`, `Bin\` and `Package\`. |
 
 ## What the build does
 
 1. **Checks the environment.** Locates Visual Studio, MSBuild and `vcvarsall.bat`, checks
-   the project files and the vendored GLideN64/SDL sources, and verifies the bundled Inno
-   Setup compiler.
+   the project files and the vendored GLideN64/SDL sources (and the bundled Inno
+   Setup compiler when `-installer` is used).
 2. **Stamps the version.** Builds `UpdateVersion.exe` and runs it from the pre-build steps
    to generate each `Version.h` from its `Version.h.in` using Git: commit count, full and
    short hash, and the dirty flag.
-3. **Builds the emulator and plugins.** Compiles `Project64.vcxproj` for `Release|Win32`,
-   which pulls in the core, Common, 7-Zip, duktape, png, zlib, NRage, audio, video and RSP
-   projects. Then builds Project64-Input, GLideN64 and the GLideN64 translations.
-4. **Builds the installer.** Compiles `Source\Installer\Installer.iss` with the bundled
-   Inno Setup compiler; the installer version is read from the freshly built executable.
-5. **Packages.** Builds the portable folder and ZIP. 7-Zip is used when available;
+3. **Builds the emulator and plugins (per platform).** For each selected platform (`Win32` and/or `x64`) it compiles
+   `Project64.vcxproj` plus Project64-Audio, Project64-Video, Project64-RSP, Project64-Input, NRage, GLideN64 and the GLideN64 translations.
+4. **Builds the installer (optional, Win32 only).** When `-installer` is passed, compiles `Source\Installer\Installer.iss` with the bundled
+   Inno Setup compiler; the installer version is read from the freshly built executable. (The x64 installer is not configured.)
+5. **Packages.** Builds the portable folder and ZIP per platform. 7-Zip is used when available;
    otherwise the ZIP is created with PowerShell. Only `Config\Covers\README.txt` is copied
    into the package; cover images are never distributed.
-6. **Verifies.** Confirms that the required plugins and all release artefacts exist.
+6. **Verifies.** Confirms that the required plugins and expected build outputs exist.
 
 Projects are built one after another on purpose: several pre-build steps run
 `UpdateVersion.exe`, and a parallel project build can try to replace that executable while
@@ -49,19 +56,22 @@ it is still in use. Compilation inside a project still uses multiple cores.
 
 ## Output
 
+Per platform (example version tag `v3.5.1-54-g3e229bc`):
+
 ```text
-bin\Release\PJ64Plus.exe               emulator (Release, Win32)
-bin\Release\Setup_PJ64Plus_v3.5.1.exe  installer
-Package\PJ64Plus-Win32\                portable folder
-Package\PJ64Plus-Win32_v3.5.1.zip      portable ZIP
+Bin\Win32\Release\PJ64Plus.exe                  32-bit emulator
+Bin\x64\Release\Project64.exe                   64-bit emulator (x64 recompiler build)
+Package\PJ64Plus-Win32_<version>.zip            portable ZIP (Win32)
+Package\PJ64Plus-x64_<version>.zip              portable ZIP (x64)
+Bin\Release\Setup_PJ64Plus_v<version>.exe       installer (Win32 only, when built with -installer)
 ```
 
-The short version in the installer and ZIP names is read from the built executable, so
-the file names follow the program version automatically.
+The version tag in package names is read from the built executable (`git describe`-style), so
+file names follow the program version automatically.
 
-The portable ZIP contains the executable, `Config`, `Plugin`, `Lang`, `Scripts` and empty
+Each portable ZIP contains the executable, `Config`, `Plugin`, `Lang`, `Scripts` and empty
 `Save`, `Screenshots`, `Logs` and `Textures` folders. Caches, shader caches and
-machine-specific plugin settings are deliberately left out. The installer installs the
+machine-specific plugin settings are deliberately left out. The (Win32) installer installs the
 same runtime files and creates empty `Config\Covers` folders. Neither contains cover art:
 copyrighted box and title art is not distributed with the repository or the releases.
 
