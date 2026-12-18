@@ -393,7 +393,7 @@ exit /B 0
 
 :DetectVersion
 rem Use the numeric file version of the built executable so the portable ZIP
-rem carries the same short version (for example v3.5.1).
+rem carries the same short version (for example v4.5.1).
 set "EXENAME=PJ64Plus.exe"
 set "VERSION_TAG="
 for /f "usebackq delims=" %%V in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "try { (Get-Item '%ROOT%\Bin\%PJPLATFORM%\%CONFIG%\%EXENAME%').VersionInfo.FileVersionRaw.ToString(3) } catch { '' }"`) do set "VERSION_TAG=v%%V"

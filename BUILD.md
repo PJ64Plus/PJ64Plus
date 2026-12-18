@@ -56,7 +56,7 @@ it is still in use. Compilation inside a project still uses multiple cores.
 
 ## Output
 
-Per platform (example version tag `v3.5.1-54-g3e229bc`):
+Per platform (example version tag `v4.5.1-54-g3e229bc`):
 
 ```text
 Bin\Win32\Release\PJ64Plus.exe                              32-bit emulator
