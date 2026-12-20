@@ -45,12 +45,12 @@ static void SPNOOP(CHle * UNUSED(hle), uint32_t UNUSED(w1), uint32_t UNUSED(w2))
 static void CLEARBUFF(CHle * hle, uint32_t w1, uint32_t w2)
 {
     uint16_t dmem = (w1 + DMEM_BASE) & 0xFFFF;
-    uint16_t count = w2;
+    uint16_t count = (uint16_t)w2;
 
     if (count == 0)
         return;
 
-    alist_clear(hle, dmem, align(count, 16));
+    alist_clear(hle, dmem, (uint16_t)align(count, 16));
 }
 
 static void ENVMIXER(CHle * hle, uint32_t w1, uint32_t w2)
@@ -74,7 +74,7 @@ static void ENVMIXER(CHle * hle, uint32_t w1, uint32_t w2)
 
 static void ENVMIXER_GE(CHle * hle, uint32_t w1, uint32_t w2)
 {
-    uint8_t flags = (w1 >> 16);
+    uint8_t flags = (uint8_t)(w1 >> 16);
     uint32_t address = get_address(hle, w2);
 
     alist_envmix_ge(
@@ -103,7 +103,7 @@ static void RESAMPLE(CHle * hle, uint32_t w1, uint32_t w2)
         flags & 0x2,
         hle->alist_audio().out,
         hle->alist_audio().in,
-        align(hle->alist_audio().count, 16),
+        (uint16_t)align(hle->alist_audio().count, 16),
         pitch << 1,
         address);
 }
@@ -150,7 +150,7 @@ static void ADPCM(CHle * hle, uint32_t w1, uint32_t w2)
         false, // Unsupported in this microcode
         hle->alist_audio().out,
         hle->alist_audio().in,
-        align(hle->alist_audio().count, 32),
+        (uint16_t)align(hle->alist_audio().count, 32),
         hle->alist_audio().table,
         hle->alist_audio().loop,
         address);
@@ -206,7 +206,7 @@ static void DMEMMOVE(CHle * hle, uint32_t w1, uint32_t w2)
     if (count == 0)
         return;
 
-    alist_move(hle, dmemo, dmemi, align(count, 16));
+    alist_move(hle, dmemo, dmemi, (uint16_t)align(count, 16));
 }
 
 static void LOADADPCM(CHle * hle, uint32_t w1, uint32_t w2)
@@ -225,7 +225,7 @@ static void INTERLEAVE(CHle * hle, uint32_t UNUSED(w1), uint32_t w2)
     if (hle->alist_audio().count == 0)
         return;
 
-    alist_interleave(hle, hle->alist_audio().out, left, right, align(hle->alist_audio().count, 16));
+    alist_interleave(hle, hle->alist_audio().out, left, right, (uint16_t)align(hle->alist_audio().count, 16));
 }
 
 static void MIXER(CHle * hle, uint32_t w1, uint32_t w2)
@@ -237,7 +237,7 @@ static void MIXER(CHle * hle, uint32_t w1, uint32_t w2)
     if (hle->alist_audio().count == 0)
         return;
 
-    alist_mix(hle, dmemo, dmemi, align(hle->alist_audio().count, 32), gain);
+    alist_mix(hle, dmemo, dmemi, (uint16_t)align(hle->alist_audio().count, 32), gain);
 }
 
 static void SEGMENT(CHle * hle, uint32_t UNUSED(w1), uint32_t w2)
@@ -247,8 +247,8 @@ static void SEGMENT(CHle * hle, uint32_t UNUSED(w1), uint32_t w2)
 
 static void POLEF(CHle * hle, uint32_t w1, uint32_t w2)
 {
-    uint8_t flags = (w1 >> 16);
-    uint16_t gain = w1;
+    uint8_t flags = (uint8_t)(w1 >> 16);
+    uint16_t gain = (uint16_t)w1;
     uint32_t address = get_address(hle, w2);
 
     if (hle->alist_audio().count == 0)
@@ -259,7 +259,7 @@ static void POLEF(CHle * hle, uint32_t w1, uint32_t w2)
         flags & A_INIT,
         hle->alist_audio().out,
         hle->alist_audio().in,
-        align(hle->alist_audio().count, 16),
+        (uint16_t)align(hle->alist_audio().count, 16),
         gain,
         hle->alist_audio().table,
         address);

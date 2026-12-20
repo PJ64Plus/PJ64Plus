@@ -1,5 +1,8 @@
 #pragma once
 
+#include <malloc.h>
+#include <new>
+
 #include <Common/Random.h>
 #include <Common/SyncEvent.h>
 #include <Common/Thread.h>
@@ -41,6 +44,21 @@ public:
 
     CN64System(CPlugins * Plugins, uint32_t randomizer_seed, bool SavesReadOnly, bool SyncSystem);
     virtual ~CN64System(void);
+
+    static void * operator new(size_t size)
+    {
+        void * ptr = _aligned_malloc(size, 16);
+        if (ptr == nullptr)
+        {
+            throw std::bad_alloc();
+        }
+        return ptr;
+    }
+
+    static void operator delete(void * ptr)
+    {
+        _aligned_free(ptr);
+    }
 
     SAVE_CHIP_TYPE m_SaveUsing;
 

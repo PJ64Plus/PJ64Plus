@@ -284,7 +284,7 @@ void CHle::VerboseMessage(const char * /*message*/, ...)
 #endif
 }
 
-void CHle::WarnMessage(const char * message, ...)
+void CHle::WarnMessage(const char * /*message*/, ...)
 {
 #if defined(_WIN32) && defined(_DEBUG)
     MessageBoxA(NULL, message, "HLE warning message", MB_OK);

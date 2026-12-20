@@ -592,11 +592,11 @@ extern const char *CIStatus[];
 #ifndef FALSE
 #define FALSE 0
 #endif
-#ifndef HIWORD
-#define HIWORD(a) ((unsigned int)(a) >> 16)
+#ifndef RDP_HIWORD
+#define RDP_HIWORD(a) ((unsigned int)(a) >> 16)
 #endif
-#ifndef LOWORD
-#define LOWORD(a) ((a) & 0xFFFF)
+#ifndef RDP_LOWORD
+#define RDP_LOWORD(a) ((a) & 0xFFFF)
 #endif
 
 // Convert from u0/v0/u1/v1 to the real coordinates without regard to tmu

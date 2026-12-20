@@ -149,7 +149,7 @@ bool CMipsMemoryVM::Initialize(void)
     {
         return true;
     }
-    m_RDRAM = (uint8_t *)AllocateAddressSpace(0x02000000, (void *)g_Settings->LoadDword(Setting_FixedRdramAddress));
+    m_RDRAM = (uint8_t *)AllocateAddressSpace(0x02000000, (void *)(uintptr_t)g_Settings->LoadDword(Setting_FixedRdramAddress));
     if (m_RDRAM == nullptr)
     {
         WriteTrace(TraceN64System, TraceError, "Failed to reserve RDRAM (Size: 0x%X)", 0x02000000);
@@ -1421,14 +1421,14 @@ void CMipsMemoryVM::TLB_Mapped(uint32_t VAddr, uint32_t Len, uint32_t PAddr, boo
         {
             m_MemoryReadMap[Index] = (size_t)((m_RDRAM + (Address - VAddr + PAddr)) - Address);
         }
-        m_TLB_ReadMap[Index] = (size_t)((Address - VAddr + PAddr) - Address);
+        m_TLB_ReadMap[Index] = (uint32_t)((Address - VAddr + PAddr) - Address);
         if (!bReadOnly)
         {
             if ((Address - VAddr + PAddr) < m_AllocatedRdramSize)
             {
                 m_MemoryWriteMap[Index] = (size_t)((m_RDRAM + (Address - VAddr + PAddr)) - Address);
             }
-            m_TLB_WriteMap[Index] = (size_t)((Address - VAddr + PAddr) - Address);
+            m_TLB_WriteMap[Index] = (uint32_t)((Address - VAddr + PAddr) - Address);
         }
     }
 }

@@ -504,7 +504,7 @@ bool CIniFileBase::DeleteSection(const char * lpSectionName)
 		return false;
 	}
 	m_File.Seek(m_CurrentSectionFilePos, CFileBase::begin);
-	long DeleteSectionStart = m_CurrentSectionFilePos - (strlen(lpSectionName) + strlen(m_LineFeed) + 2);
+	long DeleteSectionStart = (long)(m_CurrentSectionFilePos - (strlen(lpSectionName) + strlen(m_LineFeed) + 2));
 	long NextSectionStart = -1;
 
 	{

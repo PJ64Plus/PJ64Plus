@@ -1214,9 +1214,9 @@ fxt1_decode_1HI(const byte *code, int t, byte *rgba)
             rgba[RCOMP] = UP5(CC_SEL(cc, 25));
         }
         else {
-            rgba[BCOMP] = LERP(6, t, UP5(CC_SEL(cc, 0)), UP5(CC_SEL(cc, 15)));
-            rgba[GCOMP] = LERP(6, t, UP5(CC_SEL(cc, 5)), UP5(CC_SEL(cc, 20)));
-            rgba[RCOMP] = LERP(6, t, UP5(CC_SEL(cc, 10)), UP5(CC_SEL(cc, 25)));
+            rgba[BCOMP] = (byte)LERP(6, t, UP5(CC_SEL(cc, 0)), UP5(CC_SEL(cc, 15)));
+            rgba[GCOMP] = (byte)LERP(6, t, UP5(CC_SEL(cc, 5)), UP5(CC_SEL(cc, 20)));
+            rgba[RCOMP] = (byte)LERP(6, t, UP5(CC_SEL(cc, 10)), UP5(CC_SEL(cc, 25)));
         }
         rgba[ACOMP] = 255;
     }
@@ -1319,10 +1319,10 @@ fxt1_decode_1MIXED(const byte *code, int t, byte *rgba)
             rgba[RCOMP] = UP5(col[1][RCOMP]);
         }
         else {
-            rgba[BCOMP] = LERP(3, t, UP5(col[0][BCOMP]), UP5(col[1][BCOMP]));
-            rgba[GCOMP] = LERP(3, t, UP6(col[0][GCOMP], glsb ^ selb),
+            rgba[BCOMP] = (byte)LERP(3, t, UP5(col[0][BCOMP]), UP5(col[1][BCOMP]));
+            rgba[GCOMP] = (byte)LERP(3, t, UP6(col[0][GCOMP], glsb ^ selb),
                 UP6(col[1][GCOMP], glsb));
-            rgba[RCOMP] = LERP(3, t, UP5(col[0][RCOMP]), UP5(col[1][RCOMP]));
+            rgba[RCOMP] = (byte)LERP(3, t, UP5(col[0][RCOMP]), UP5(col[1][RCOMP]));
         }
         rgba[ACOMP] = 255;
     }
@@ -1369,10 +1369,10 @@ fxt1_decode_1ALPHA(const byte *code, int t, byte *rgba)
             rgba[ACOMP] = UP5(CC_SEL(cc, 114));
         }
         else {
-            rgba[BCOMP] = LERP(3, t, UP5(col0[BCOMP]), UP5(CC_SEL(cc, 79)));
-            rgba[GCOMP] = LERP(3, t, UP5(col0[GCOMP]), UP5(CC_SEL(cc, 84)));
-            rgba[RCOMP] = LERP(3, t, UP5(col0[RCOMP]), UP5(CC_SEL(cc, 89)));
-            rgba[ACOMP] = LERP(3, t, UP5(col0[ACOMP]), UP5(CC_SEL(cc, 114)));
+            rgba[BCOMP] = (byte)LERP(3, t, UP5(col0[BCOMP]), UP5(CC_SEL(cc, 79)));
+            rgba[GCOMP] = (byte)LERP(3, t, UP5(col0[GCOMP]), UP5(CC_SEL(cc, 84)));
+            rgba[RCOMP] = (byte)LERP(3, t, UP5(col0[RCOMP]), UP5(CC_SEL(cc, 89)));
+            rgba[ACOMP] = (byte)LERP(3, t, UP5(col0[ACOMP]), UP5(CC_SEL(cc, 114)));
         }
     }
     else {

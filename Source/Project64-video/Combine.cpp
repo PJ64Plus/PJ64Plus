@@ -12,6 +12,12 @@
 #include "trace.h"
 #include <Project64-video/trace.h>
 
+// The combiner code is generated from a large table of macros. Constant
+// conditionals and colour locals that shadow the globals above are expected
+// there, so keep those two warning classes out of this file.
+#pragma warning(disable : 4127) // conditional expression is constant
+#pragma warning(disable : 4459) // declaration hides global declaration
+
 #define FASTSEARCH  // Enable fast combine mode searching algorithm
 
 float percent_org, percent, r, g, b;

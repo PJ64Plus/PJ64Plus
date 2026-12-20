@@ -356,7 +356,7 @@ static void InnerLoop(CHle * hle, uint32_t outPtr, uint32_t inPtr, uint32_t t6, 
     v[6] = v[22] + v[23];
     v[5] = ((v[20] - v[21]) * 0x16A09) >> 0x10;
     // ** Store v[4] -> (T3 + 0xFF80)
-    *(int16_t *)(hle->mp3_buffer() + ((t3 + (short)0xFF80))) = (short)v[4];
+    *(int16_t *)(hle->mp3_buffer() + ((t3 + (int16_t)((uint16_t)0xFF80)))) = (short)v[4];
     v[7] = ((v[22] - v[23]) * 0x2D413) >> 0x10;
     v[5] = v[5] - v[4];
     v[7] = v[7] - v[5];
@@ -364,11 +364,11 @@ static void InnerLoop(CHle * hle, uint32_t outPtr, uint32_t inPtr, uint32_t t6, 
     v[5] = v[5] - v[6];
     v[4] = -v[4] - v[6];
     // *** Store v[7] -> (T1 + 0xFF80)
-    *(int16_t *)(hle->mp3_buffer() + ((t1 + (short)0xFF80))) = (short)v[7];
+    *(int16_t *)(hle->mp3_buffer() + ((t1 + (int16_t)((uint16_t)0xFF80)))) = (short)v[7];
     // *** Store v[4] -> (T2 + 0xFF80)
-    *(int16_t *)(hle->mp3_buffer() + ((t2 + (short)0xFF80))) = (short)v[4];
+    *(int16_t *)(hle->mp3_buffer() + ((t2 + (int16_t)((uint16_t)0xFF80)))) = (short)v[4];
     // *** Store v[5] -> (T0 + 0xFF80)
-    *(int16_t *)(hle->mp3_buffer() + ((t0 + (short)0xFF80))) = (short)v[5];
+    *(int16_t *)(hle->mp3_buffer() + ((t0 + (int16_t)((uint16_t)0xFF80)))) = (short)v[5];
     v[8] = v[24] + v[25];
 
     v[9] = ((v[24] - v[25]) * 0x16A09) >> 0x10;
@@ -392,22 +392,22 @@ static void InnerLoop(CHle * hle, uint32_t outPtr, uint32_t inPtr, uint32_t t6, 
     *(int16_t *)(hle->mp3_buffer() + ((t6 + (short)0x40))) = (short)v[9];
     v[11] = v[11] - v[13];
     // ** Store v[17] -> (T0 + 0xFFC0)
-    *(int16_t *)(hle->mp3_buffer() + ((t0 + (short)0xFFC0))) = (short)v[17];
+    *(int16_t *)(hle->mp3_buffer() + ((t0 + (int16_t)((uint16_t)0xFFC0)))) = (short)v[17];
     v[12] = v[8] - v[12];
     // ** Store v[11] -> (T0 + 0x40)
     *(int16_t *)(hle->mp3_buffer() + ((t0 + (short)0x40))) = (short)v[11];
     v[8] = -v[8];
     // ** Store v[15] -> (T1 + 0xFFC0)
-    *(int16_t *)(hle->mp3_buffer() + ((t1 + (short)0xFFC0))) = (short)v[15];
+    *(int16_t *)(hle->mp3_buffer() + ((t1 + (int16_t)((uint16_t)0xFFC0)))) = (short)v[15];
     v[10] = -v[10] - v[12];
     // ** Store v[12] -> (T2 + 0x40)
     *(int16_t *)(hle->mp3_buffer() + ((t2 + (short)0x40))) = (short)v[12];
     // ** Store v[8] -> (T3 + 0xFFC0)
-    *(int16_t *)(hle->mp3_buffer() + ((t3 + (short)0xFFC0))) = (short)v[8];
+    *(int16_t *)(hle->mp3_buffer() + ((t3 + (int16_t)((uint16_t)0xFFC0)))) = (short)v[8];
     // ** Store v[14] -> (T5 + 0x40)
     *(int16_t *)(hle->mp3_buffer() + ((t5 + (short)0x40))) = (short)v[14];
     // ** Store v[10] -> (T2 + 0xFFC0)
-    *(int16_t *)(hle->mp3_buffer() + ((t2 + (short)0xFFC0))) = (short)v[10];
+    *(int16_t *)(hle->mp3_buffer() + ((t2 + (int16_t)((uint16_t)0xFFC0)))) = (short)v[10];
     // 0x14FC - Verified...
 
     // Part 6 - 100% accurate
@@ -485,7 +485,7 @@ static void InnerLoop(CHle * hle, uint32_t outPtr, uint32_t inPtr, uint32_t t6, 
     // Part 7: - 100% accurate + SSV - unoptimized (TODO: optimize?)
 
     v[0] = (v[17] + v[16]) >> 1;
-    v[1] = ((v[17] * (int)((short)0xA57E * 2)) + (v[16] * 0xB504)) >> 0x10;
+    v[1] = ((v[17] * (int)((int16_t)((uint16_t)0xA57E) * 2)) + (v[16] * 0xB504)) >> 0x10;
     v[2] = -v[18] - v[19];
     v[3] = ((v[18] - v[19]) * 0x16A09) >> 0x10;
     v[4] = v[20] + v[21] + v[0];
@@ -494,7 +494,7 @@ static void InnerLoop(CHle * hle, uint32_t outPtr, uint32_t inPtr, uint32_t t6, 
     v[7] = (((v[22] - v[23]) * 0x2D413) >> 0x10) + v[0] + v[1] + v[3];
     // 0x16A8
     // Save v[0] -> (T3 + 0xFFE0)
-    *(int16_t *)(hle->mp3_buffer() + ((t3 + (short)0xFFE0))) = (short)-v[0];
+    *(int16_t *)(hle->mp3_buffer() + ((t3 + (int16_t)((uint16_t)0xFFE0)))) = (short)-v[0];
     v[8] = v[24] + v[25];
     v[9] = ((v[24] - v[25]) * 0x16A09) >> 0x10;
     v[10] = ((v[26] + v[27]) << 1) + v[8];
@@ -514,7 +514,7 @@ static void InnerLoop(CHle * hle, uint32_t outPtr, uint32_t inPtr, uint32_t t6, 
     // Store v[14] -> (T6 + 0x20)
     *(int16_t *)(hle->mp3_buffer() + ((t6 + (short)0x20))) = (short)v[14];
     // Store v[15] -> (T1 + 0xFFE0)
-    *(int16_t *)(hle->mp3_buffer() + ((t1 + (short)0xFFE0))) = (short)v[15];
+    *(int16_t *)(hle->mp3_buffer() + ((t1 + (int16_t)((uint16_t)0xFFE0)))) = (short)v[15];
     v[9] = v[9] + v[10];
     v[1] = v[1] + v[6];
     v[6] = v[10] - v[6];
@@ -524,20 +524,20 @@ static void InnerLoop(CHle * hle, uint32_t outPtr, uint32_t inPtr, uint32_t t6, 
     v[10] = v[10] + v[2];
     v[10] = v[4] - v[10];
     // Store v[10] -> (T2 + 0xFFA0)
-    *(int16_t *)(hle->mp3_buffer() + ((t2 + (short)0xFFA0))) = (short)v[10];
+    *(int16_t *)(hle->mp3_buffer() + ((t2 + (int16_t)((uint16_t)0xFFA0)))) = (short)v[10];
     v[12] = v[2] - v[12];
     // Store v[12] -> (T2 + 0xFFE0)
-    *(int16_t *)(hle->mp3_buffer() + ((t2 + (short)0xFFE0))) = (short)v[12];
+    *(int16_t *)(hle->mp3_buffer() + ((t2 + (int16_t)((uint16_t)0xFFE0)))) = (short)v[12];
     v[5] = v[4] + v[5];
     v[4] = v[8] - v[4];
     // Store v[4] -> (T2 + 0x60)
     *(int16_t *)(hle->mp3_buffer() + ((t2 + (short)0x60))) = (short)v[4];
     v[0] = v[0] - v[8];
     // Store v[0] -> (T3 + 0xFFA0)
-    *(int16_t *)(hle->mp3_buffer() + ((t3 + (short)0xFFA0))) = (short)v[0];
+    *(int16_t *)(hle->mp3_buffer() + ((t3 + (int16_t)((uint16_t)0xFFA0)))) = (short)v[0];
     v[7] = v[7] - v[11];
     // Store v[7] -> (T1 + 0xFFA0)
-    *(int16_t *)(hle->mp3_buffer() + ((t1 + (short)0xFFA0))) = (short)v[7];
+    *(int16_t *)(hle->mp3_buffer() + ((t1 + (int16_t)((uint16_t)0xFFA0)))) = (short)v[7];
     v[11] = v[11] - v[3];
     // Store v[1] -> (T6 + 0x60)
     *(int16_t *)(hle->mp3_buffer() + ((t6 + (short)0x60))) = (short)v[1];
@@ -549,10 +549,10 @@ static void InnerLoop(CHle * hle, uint32_t outPtr, uint32_t inPtr, uint32_t t6, 
     *(int16_t *)(hle->mp3_buffer() + ((t0 + (short)0x20))) = (short)v[3];
     v[13] = v[13] + v[2];
     // Store v[13] -> (T0 + 0xFFE0)
-    *(int16_t *)(hle->mp3_buffer() + ((t0 + (short)0xFFE0))) = (short)v[13];
+    *(int16_t *)(hle->mp3_buffer() + ((t0 + (int16_t)((uint16_t)0xFFE0)))) = (short)v[13];
     v[2] = (v[5] - v[2]) - v[9];
     // Store v[2] -> (T0 + 0xFFA0)
-    *(int16_t *)(hle->mp3_buffer() + ((t0 + (short)0xFFA0))) = (short)v[2];
+    *(int16_t *)(hle->mp3_buffer() + ((t0 + (int16_t)((uint16_t)0xFFA0)))) = (short)v[2];
     // 0x7A8 - Verified...
 
     // Step 8 - Dewindowing
@@ -580,8 +580,8 @@ static void InnerLoop(CHle * hle, uint32_t outPtr, uint32_t inPtr, uint32_t t6, 
         // Clamp(v0);
         // Clamp(v18);
         // Clamp?
-        *(int16_t *)(hle->mp3_buffer() + (outPtr ^ S16)) = v0;
-        *(int16_t *)(hle->mp3_buffer() + ((outPtr + 2) ^ S16)) = v18;
+        *(int16_t *)(hle->mp3_buffer() + (outPtr ^ S16)) = (int16_t)v0;
+        *(int16_t *)(hle->mp3_buffer() + ((outPtr + 2) ^ S16)) = (int16_t)v18;
         outPtr += 4;
         addptr += 0x30;
         offset += 0x38;
@@ -605,12 +605,12 @@ static void InnerLoop(CHle * hle, uint32_t outPtr, uint32_t inPtr, uint32_t t6, 
     if (t4 & 0x2)
     {
         v2 = (v2 * *(uint32_t *)(hle->mp3_buffer() + 0xCE8)) >> 0x10;
-        *(int16_t *)(hle->mp3_buffer() + (outPtr ^ S16)) = v2;
+        *(int16_t *)(hle->mp3_buffer() + (outPtr ^ S16)) = (int16_t)v2;
     }
     else
     {
         v4 = (v4 * *(uint32_t *)(hle->mp3_buffer() + 0xCE8)) >> 0x10;
-        *(int16_t *)(hle->mp3_buffer() + (outPtr ^ S16)) = v4;
+        *(int16_t *)(hle->mp3_buffer() + (outPtr ^ S16)) = (int16_t)v4;
         mult4 = *(uint32_t *)(hle->mp3_buffer() + 0xCE8);
     }
     addptr -= 0x50;
@@ -641,8 +641,8 @@ static void InnerLoop(CHle * hle, uint32_t outPtr, uint32_t inPtr, uint32_t t6, 
         // Clamp(v0);
         // Clamp(v18);
         // Clamp?
-        *(int16_t *)(hle->mp3_buffer() + ((outPtr + 2) ^ S16)) = v0;
-        *(int16_t *)(hle->mp3_buffer() + ((outPtr + 4) ^ S16)) = v18;
+        *(int16_t *)(hle->mp3_buffer() + ((outPtr + 2) ^ S16)) = (int16_t)v0;
+        *(int16_t *)(hle->mp3_buffer() + ((outPtr + 4) ^ S16)) = (int16_t)v18;
         outPtr += 4;
         addptr -= 0x50;
     }

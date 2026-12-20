@@ -7091,7 +7091,7 @@ bool CX64RecompilerOps::InheritParentInfo()
         {
             g_Notify->BreakPoint(__FILE__, __LINE__);
         }
-        FirstParent = i;
+        FirstParent = (int)i;
     }
     if (FirstParent == -1)
     {
@@ -7203,7 +7203,7 @@ bool CX64RecompilerOps::InheritParentInfo()
         m_Assembler.JmpLabel(Label.c_str(), JumpInfo->LinkLocation);
         JumpInfo->LinkLocation2 = asmjit::Label();
 
-        CurrentParent = i;
+        CurrentParent = (int)i;
         Parent = ParentList[CurrentParent].Parent;
         JumpInfo = ParentList[CurrentParent].JumpInfo;
         m_CodeBlock.Log("   Section_%d (from %d):", m_Section->m_SectionID, Parent->m_SectionID);

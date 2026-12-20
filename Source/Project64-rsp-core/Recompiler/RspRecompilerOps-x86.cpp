@@ -6806,7 +6806,7 @@ void CRSPRecompilerOps::Vector_VXOR(void)
                 for (count = 0; count < 8; count++)
                 {
                     sprintf(Reg, "m_ACCUM.Low(%i)", count);
-                    MoveX86regHalfToVariable(x86_EAX, &m_ACCUM.Low(count), Reg);
+                    MoveX86regHalfToVariable(x86_EAX, &m_ACCUM.Low((uint8_t)count), Reg);
                 }
             }
             return;
@@ -6902,7 +6902,7 @@ void CRSPRecompilerOps::Vector_VNXOR(void)
                 for (count = 0; count < 8; count++)
                 {
                     sprintf(Reg, "m_ACCUM.Low(%i)", count);
-                    MoveX86regHalfToVariable(x86_EAX, &m_ACCUM.Low(count), Reg);
+                    MoveX86regHalfToVariable(x86_EAX, &m_ACCUM.Low((uint8_t)count), Reg);
                 }
             }
             return;

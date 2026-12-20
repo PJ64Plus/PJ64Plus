@@ -166,7 +166,7 @@ void GetXInputControllerKeys( const int indexController, LPDWORD Keys )
     DWORD result;
     XINPUT_STATE state;
 
-    ULONGLONG time = GetTickCount() / 1000;
+    DWORD time = GetTickCount() / 1000;
     if (pcController->XcheckTime != NULL && (time - pcController->XcheckTime) < 3)
         return;
 
@@ -192,10 +192,10 @@ void GetXInputControllerKeys( const int indexController, LPDWORD Keys )
         processStickInput(pcController, state.Gamepad.sThumbLX, state.Gamepad.sThumbLY, LX , LY);
         LX *= N64Range / (float)XC_ANALOG_MAX;
         LY *= N64Range / (float)XC_ANALOG_MAX;
-        RY = state.Gamepad.sThumbRY * N64_ANALOG_MAX / XC_ANALOG_MAX;
-        RX = state.Gamepad.sThumbRX * N64_ANALOG_MAX / XC_ANALOG_MAX;
-        XAx = LX;
-        YAx = LY;
+        RY = (float)(state.Gamepad.sThumbRY * N64_ANALOG_MAX / (float)XC_ANALOG_MAX);
+        RX = (float)(state.Gamepad.sThumbRX * N64_ANALOG_MAX / (float)XC_ANALOG_MAX);
+        XAx = (short)LX;
+        YAx = (short)LY;
         if (pcController->xiController.stAnalogs.iInvertRX)
             RX = -RX;
         if (pcController->xiController.stAnalogs.iInvertRY)
@@ -204,10 +204,10 @@ void GetXInputControllerKeys( const int indexController, LPDWORD Keys )
         processStickInput(pcController, state.Gamepad.sThumbRX, state.Gamepad.sThumbRY, RX, RY);
         RX *= N64Range / (float)XC_ANALOG_MAX;
         RY *= N64Range / (float)XC_ANALOG_MAX;
-        LY = state.Gamepad.sThumbLY * N64_ANALOG_MAX / XC_ANALOG_MAX;
-        LX = state.Gamepad.sThumbLX * N64_ANALOG_MAX / XC_ANALOG_MAX;
-        XAx = RX;
-        YAx = RY;
+        LY = (float)(state.Gamepad.sThumbLY * N64_ANALOG_MAX / (float)XC_ANALOG_MAX);
+        LX = (float)(state.Gamepad.sThumbLX * N64_ANALOG_MAX / (float)XC_ANALOG_MAX);
+        XAx = (short)RX;
+        YAx = (short)RY;
         if (pcController->xiController.stAnalogs.iInvertLX)
             LX = -LX;
         if (pcController->xiController.stAnalogs.iInvertLY)
@@ -673,7 +673,7 @@ void StoreXInputControllerKeys( HWND hDlg, LPXCONTROLLER gController )
         }
         else if ( value == -2 )
         {
-            StoreAnalogConfig( gController, i, index);
+            StoreAnalogConfig( gController, (int)i, (int)index);
             continue;
         }
 

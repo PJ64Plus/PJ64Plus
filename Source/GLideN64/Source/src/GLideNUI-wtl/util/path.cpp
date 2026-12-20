@@ -301,7 +301,7 @@ void CPath::GetComponents(std::string* pDrive, std::string* pDirectory, std::str
     const char * DriveDir = strrchr(BasePath, DRIVE_DELIMITER);
     if (DriveDir != NULL)
     {
-        int len = sizeof(buff_dir) < (DriveDir - BasePath) ? sizeof(buff_drive) : DriveDir - BasePath;
+        int len = (int)(sizeof(buff_dir) < (DriveDir - BasePath) ? sizeof(buff_drive) : DriveDir - BasePath);
         strncpy(buff_drive, BasePath, len);
         BasePath += len + 1;
     }
@@ -309,7 +309,7 @@ void CPath::GetComponents(std::string* pDrive, std::string* pDirectory, std::str
     const char * last = strrchr(BasePath, DIRECTORY_DELIMITER);
     if (last != NULL)
     {
-        int len = sizeof(buff_dir) < (last - BasePath) ? sizeof(buff_dir) : last - BasePath;
+        int len = (int)(sizeof(buff_dir) < (last - BasePath) ? sizeof(buff_dir) : last - BasePath);
         if (len > 0)
         {
             strncpy(buff_dir, BasePath, len);
@@ -365,7 +365,7 @@ void CPath::GetComponents(std::string* pDirectory, std::string* pName, std::stri
     const char * last = strrchr(BasePath,DIRECTORY_DELIMITER);
     if (last != NULL)
     {
-        int len = sizeof(buff_dir) < (last - BasePath) ? sizeof(buff_dir) : last - BasePath;
+        int len = (int)(sizeof(buff_dir) < (last - BasePath) ? sizeof(buff_dir) : last - BasePath);
         if (len > 0)
         {
             strncpy(buff_dir,BasePath,len);

@@ -105,7 +105,7 @@ private:
 		auto idTool = ::GetWindowLong(hTool, GWL_ID);
 		if (idTool != IDC_STATIC)
 		{
-			CToolInfo ToolInfo(pT->m_uToolFlags, hTool, 0, 0, (LPTSTR)idTool);
+			CToolInfo ToolInfo(pT->m_uToolFlags, hTool, 0, 0, (LPTSTR)MAKEINTRESOURCE(idTool));
 			pT->m_TT.AddTool(&ToolInfo);
 		}
 		return TRUE;

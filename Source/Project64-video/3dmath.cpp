@@ -208,6 +208,9 @@ NORMALIZEVECTOR NormalizeVector = NormalizeVectorC;
 
 void MulMatricesSSE(float m1[4][4], float m2[4][4], float r[4][4])
 {
+    (void)m1;
+    (void)m2;
+    (void)r;
 #if defined(__GNUC__) && !defined(NO_ASM) && !defined(NOSSE)
     /* [row][col]*/
     typedef float v4sf __attribute__((vector_size(16)));

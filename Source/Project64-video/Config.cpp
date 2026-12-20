@@ -174,7 +174,7 @@ private:
         int idTool = ::GetWindowLong(hTool, GWL_ID);
         if (idTool != IDC_STATIC)
         {
-            CToolInfo ToolInfo(pT->m_uToolFlags, hTool, 0, 0, (LPTSTR)idTool);
+            CToolInfo ToolInfo(pT->m_uToolFlags, hTool, 0, 0, (LPTSTR)MAKEINTRESOURCE(idTool));
             pT->m_TT.AddTool(&ToolInfo);
         }
         return TRUE;
@@ -275,7 +275,7 @@ public:
             {
                 m_cmbFSResolution.AddString(stdstr(aRes[r]).ToUTF16().c_str());
             }
-            m_cmbFSResolution.SetCurSel(g_settings->FullScreenRes() < size ? g_settings->FullScreenRes() : 0);
+            m_cmbFSResolution.SetCurSel((int)g_settings->FullScreenRes() < size ? (int)g_settings->FullScreenRes() : 0);
         }
         TTSetTxt(IDC_CMB_FS_RESOLUTION, L"Full screen resolution:\n\nThis sets the full screen resolution.\nAll the resolutions that your video card / monitor support should be displayed.\n\n[Recommended:native(max) resolution of your monitor - unless performance becomes an issue]");
 
@@ -622,7 +622,7 @@ public:
         };
         for (size_t i = 0, n = sizeof(TraceCMB) / sizeof(TraceCMB[0]); i < n; i++)
         {
-            SetSetting(TraceCMB[i].SettingId, TraceCMB[i].cmb.GetItemData(TraceCMB[i].cmb.GetCurSel()));
+            SetSetting(TraceCMB[i].SettingId, (unsigned int)TraceCMB[i].cmb.GetItemData(TraceCMB[i].cmb.GetCurSel()));
         }
         return PSNRET_NOERROR;
     }

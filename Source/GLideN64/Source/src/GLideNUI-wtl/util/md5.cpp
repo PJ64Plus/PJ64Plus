@@ -106,15 +106,15 @@ void MD5::update(const uint1 *input, uint4 input_length)
 
 void MD5::update(FILE *file)
 {
-    unsigned char buffer[1024];
+    unsigned char fileBuffer[1024];
     int len;
 
     do
     {
-        len = (int)fread(buffer, 1, 1024, file);
+        len = (int)fread(fileBuffer, 1, 1024, file);
         if (len)
         {
-            update(buffer, len);
+            update(fileBuffer, len);
         }
     } while (len);
 
@@ -192,7 +192,7 @@ MD5::MD5(const unsigned char *input, unsigned int input_length)
 MD5::MD5(const stdstr & string)
 {
     init();  // must called by all constructors
-    update((const unsigned char *)string.c_str(), string.length());
+    update((const unsigned char *)string.c_str(), (unsigned int)string.length());
     finalize();
 }
 

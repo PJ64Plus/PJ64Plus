@@ -256,7 +256,7 @@ void CHleTask::ExecuteTask_1a13a51a(const TASK_INFO & TaskInfo)
     ((FuncPtr)m_TaskLeave)();
 }
 
-void CHleTask::ExecuteTask_c2193700(const TASK_INFO & TaskInfo)
+void CHleTask::ExecuteTask_c2193700(const TASK_INFO & /*TaskInfo*/)
 {
     if (SyncCPU)
     {

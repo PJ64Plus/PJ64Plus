@@ -35,7 +35,7 @@ bool CEditNumber32::IsHexConvertableText(LPTSTR _text)
     }
     // Check
     unsigned int i = 0;
-    unsigned int len = wcslen(_text);
+    unsigned int len = (unsigned int)wcslen(_text);
     if (len == 0)
     {
         return false;
@@ -140,7 +140,7 @@ void CEditNumber32::FormatClipboard()
     if (hglb != nullptr)
     {
         lptstr = (LPTSTR)GlobalLock(hglb);
-        unsigned int len = wcslen(lptstr);
+        unsigned int len = (unsigned int)wcslen(lptstr);
         unsigned int fullCopySize = 1; // Null terminator
         for (unsigned int i = 0; i < len; i++)
         {

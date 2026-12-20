@@ -156,7 +156,7 @@ void alist_save(CHle * hle, uint16_t dmem, uint32_t address, uint16_t count)
     // Enforce DMA alignment constraints
     dmem &= ~3;
     address &= ~7;
-    count = align(count, 8);
+    count = (uint16_t)align(count, 8);
     memcpy(hle->dram() + address, hle->alist_buffer() + dmem, count);
 }
 
@@ -164,7 +164,7 @@ void alist_move(CHle * hle, uint16_t dmemo, uint16_t dmemi, uint16_t count)
 {
     while (count != 0)
     {
-        *alist_u8(hle, dmemo++) = *alist_u8(hle, dmemi++);
+        *alist_u8(hle, (uint16_t)dmemo++) = *alist_u8(hle, (uint16_t)dmemi++);
         --count;
     }
 }
@@ -378,7 +378,7 @@ void alist_envmix_ge(CHle * hle, bool init, bool aux, uint16_t dmem_dl, uint16_t
         ramps[1].value = *(int32_t *)(save_buffer + 18);    // 14-15
     }
 
-    count >>= 1;
+    count = (uint16_t)(count >> 1);
     for (k = 0; k < count; ++k)
     {
         int16_t gains[4];
@@ -446,7 +446,7 @@ void alist_envmix_lin(CHle * hle, bool init, uint16_t dmem_dl, uint16_t dmem_dr,
         ramps[1].value = *(int32_t *)(save_buffer + 18);       // 16-17
     }
 
-    count >>= 1;
+    count = (uint16_t)(count >> 1);
     for (k = 0; k < count; ++k)
     {
         int16_t gains[4];
@@ -483,7 +483,7 @@ void alist_mix(CHle * hle, uint16_t dmemo, uint16_t dmemi, uint16_t count, int16
     int16_t * dst = (int16_t *)(hle->alist_buffer() + dmemo);
     const int16_t * src = (int16_t *)(hle->alist_buffer() + dmemi);
 
-    count >>= 1;
+    count = (uint16_t)(count >> 1);
 
     while (count != 0)
     {
@@ -545,7 +545,7 @@ void alist_add(CHle * hle, uint16_t dmemo, uint16_t dmemi, uint16_t count)
     int16_t * dst = (int16_t *)(hle->alist_buffer() + dmemo);
     const int16_t * src = (int16_t *)(hle->alist_buffer() + dmemi);
 
-    count >>= 1;
+    count = (uint16_t)(count >> 1);
 
     while (count != 0)
     {
@@ -561,7 +561,7 @@ void alist_multQ44(CHle * hle, uint16_t dmem, uint16_t count, int8_t gain)
 {
     int16_t * dst = (int16_t *)(hle->alist_buffer() + dmem);
 
-    count >>= 1;
+    count = (uint16_t)(count >> 1);
 
     while (count != 0)
     {
@@ -600,7 +600,7 @@ static void alist_resample_save(CHle * hle, uint32_t address, uint16_t pos, uint
     *dram_u16(hle, address + 4) = *sample(hle, pos + 2);
     *dram_u16(hle, address + 6) = *sample(hle, pos + 3);
 
-    *dram_u16(hle, address + 8) = pitch_accu;
+    *dram_u16(hle, address + 8) = (uint16_t)pitch_accu;
 }
 
 void alist_resample(CHle * hle, bool init, bool flag2, uint16_t dmemo, uint16_t dmemi, uint16_t count, uint32_t pitch /* Q16.16 */, uint32_t address)
@@ -609,7 +609,7 @@ void alist_resample(CHle * hle, bool init, bool flag2, uint16_t dmemo, uint16_t 
 
     uint16_t ipos = dmemi >> 1;
     uint16_t opos = dmemo >> 1;
-    count >>= 1;
+    count = (uint16_t)(count >> 1);
     ipos -= 4;
 
     if (flag2)
@@ -650,7 +650,7 @@ void alist_resample_zoh(CHle * hle, uint16_t dmemo, uint16_t dmemi, uint16_t cou
 {
     uint16_t ipos = dmemi >> 1;
     uint16_t opos = dmemo >> 1;
-    count >>= 1;
+    count = (uint16_t)(count >> 1);
 
     while (count != 0)
     {
@@ -730,7 +730,7 @@ void alist_adpcm(CHle * hle, bool init, bool loop, bool two_bit_per_sample, uint
         unsigned char scale = (code & 0xf0) >> 4;
         const int16_t * const cb_entry = codebook + ((code & 0xf) << 4);
 
-        dmemi += predict_frame(hle, frame, dmemi, scale);
+        dmemi = (uint16_t)(dmemi + predict_frame(hle, frame, dmemi, scale));
 
         adpcm_compute_residuals(last_frame, frame, cb_entry, last_frame + 14, 8);
         adpcm_compute_residuals(last_frame + 8, frame + 8, cb_entry, last_frame + 6, 8);
@@ -739,7 +739,7 @@ void alist_adpcm(CHle * hle, bool init, bool loop, bool two_bit_per_sample, uint
         {
             *alist_s16(hle, dmemo) = last_frame[i];
         }
-        count -= 32;
+        count = (uint16_t)(count - 32);
     }
 
     dram_store_u16(hle, (uint16_t *)last_frame, last_frame_address, 16);
@@ -760,7 +760,7 @@ void alist_filter(CHle * hle, uint16_t dmem, uint16_t count, uint32_t address, c
     for (x = 0; x < 8; ++x)
     {
         int32_t v = (lutt5[x] + lutt6[x]) >> 1;
-        lutt5[x] = lutt6[x] = v;
+        lutt5[x] = lutt6[x] = (int16_t)v;
     }
 
     for (x = 0; x < count; x += 16)
@@ -839,14 +839,14 @@ void alist_filter(CHle * hle, uint16_t dmem, uint16_t count, uint32_t address, c
         v[6] += in2[7] * lutt6[0];
         v[6] += in2[6] * lutt6[1];
 
-        outp[1] = ((v[1] + 0x4000) >> 15);
-        outp[0] = ((v[0] + 0x4000) >> 15);
-        outp[3] = ((v[3] + 0x4000) >> 15);
-        outp[2] = ((v[2] + 0x4000) >> 15);
-        outp[5] = ((v[5] + 0x4000) >> 15);
-        outp[4] = ((v[4] + 0x4000) >> 15);
-        outp[7] = ((v[7] + 0x4000) >> 15);
-        outp[6] = ((v[6] + 0x4000) >> 15);
+        outp[1] = (int16_t)((v[1] + 0x4000) >> 15);
+        outp[0] = (int16_t)((v[0] + 0x4000) >> 15);
+        outp[3] = (int16_t)((v[3] + 0x4000) >> 15);
+        outp[2] = (int16_t)((v[2] + 0x4000) >> 15);
+        outp[5] = (int16_t)((v[5] + 0x4000) >> 15);
+        outp[4] = (int16_t)((v[4] + 0x4000) >> 15);
+        outp[7] = (int16_t)((v[7] + 0x4000) >> 15);
+        outp[6] = (int16_t)((v[6] + 0x4000) >> 15);
         in1 = in2;
         in2 += 8;
         outp += 8;
@@ -867,7 +867,7 @@ void alist_polef(CHle * hle, bool init, uint16_t dmemo, uint16_t dmemi, uint16_t
     int16_t l1, l2;
     int16_t h2_before[8];
 
-    count = align(count, 16);
+    count = (uint16_t)align(count, 16);
 
     if (init)
     {
@@ -876,8 +876,8 @@ void alist_polef(CHle * hle, bool init, uint16_t dmemo, uint16_t dmemi, uint16_t
     }
     else
     {
-        l1 = *dram_u16(hle, address + 4);
-        l2 = *dram_u16(hle, address + 6);
+        l1 = (int16_t)*dram_u16(hle, address + 4);
+        l2 = (int16_t)*dram_u16(hle, address + 6);
     }
 
     for (i = 0; i < 8; ++i)
@@ -920,7 +920,7 @@ void alist_iirf(CHle * hle, bool init, uint16_t dmemo, uint16_t dmemi, uint16_t 
     int16_t ibuf[4];
     uint16_t index = 7;
 
-    count = align(count, 16);
+    count = (uint16_t)align(count, 16);
 
     if (init)
     {
@@ -950,13 +950,13 @@ void alist_iirf(CHle * hle, bool init, uint16_t dmemo, uint16_t dmemi, uint16_t 
             accu = prev + vmulf(table[0], ibuf[index & 3]) + vmulf(table[1], ibuf[(index - 1) & 3]) + vmulf(table[0], ibuf[(index - 2) & 3]);
             accu += vmulf(table[8], frame[index]) * 2;
             prev = vmulf(table[9], frame[index]) * 2;
-            dst[i ^ S] = frame[i] = accu;
+            dst[i ^ S] = frame[i] = (int16_t)accu;
 
             index = (index + 1) & 7;
             dmemi += 2;
         }
         dst += 8;
-        count -= 0x10;
+        count = (uint16_t)(count - 0x10);
     } while (count > 0);
 
     dram_store_u16(hle, (uint16_t *)&frame[6], address + 4, 4);

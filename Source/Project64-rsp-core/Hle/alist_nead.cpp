@@ -26,8 +26,8 @@ static void SPNOOP(CHle * UNUSED(hle), uint32_t UNUSED(w1), uint32_t UNUSED(w2))
 
 static void LOADADPCM(CHle * hle, uint32_t w1, uint32_t w2)
 {
-    uint16_t count = w1;
-    uint32_t address = (w2 & 0xffffff);
+    uint16_t count = (uint16_t)w1;
+    uint32_t address = (uint32_t)(w2 & 0xffffff);
 
     dram_load_u16(hle, (uint16_t *)hle->alist_nead().table, address, count >> 1);
 }
@@ -39,15 +39,15 @@ static void SETLOOP(CHle * hle, uint32_t UNUSED(w1), uint32_t w2)
 
 static void SETBUFF(CHle * hle, uint32_t w1, uint32_t w2)
 {
-    hle->alist_nead().in = w1;
-    hle->alist_nead().out = (w2 >> 16);
-    hle->alist_nead().count = w2;
+    hle->alist_nead().in = (uint16_t)w1;
+    hle->alist_nead().out = (uint16_t)(w2 >> 16);
+    hle->alist_nead().count = (uint16_t)w2;
 }
 
 static void ADPCM(CHle * hle, uint32_t w1, uint32_t w2)
 {
-    uint8_t flags = (w1 >> 16);
-    uint32_t address = (w2 & 0xffffff);
+    uint8_t flags = (uint8_t)(w1 >> 16);
+    uint32_t address = (uint32_t)(w2 & 0xffffff);
 
     alist_adpcm(
         hle,
@@ -64,8 +64,8 @@ static void ADPCM(CHle * hle, uint32_t w1, uint32_t w2)
 
 static void CLEARBUFF(CHle * hle, uint32_t w1, uint32_t w2)
 {
-    uint16_t dmem = w1;
-    uint16_t count = w2;
+    uint16_t dmem = (uint16_t)w1;
+    uint16_t count = (uint16_t)w2;
 
     if (count == 0)
         return;
@@ -77,7 +77,7 @@ static void LOADBUFF(CHle * hle, uint32_t w1, uint32_t w2)
 {
     uint16_t count = (w1 >> 12) & 0xfff;
     uint16_t dmem = (w1 & 0xfff);
-    uint32_t address = (w2 & 0xffffff);
+    uint32_t address = (uint32_t)(w2 & 0xffffff);
 
     alist_load(hle, dmem, address, count);
 }
@@ -93,18 +93,18 @@ static void SAVEBUFF(CHle * hle, uint32_t w1, uint32_t w2)
 
 static void MIXER(CHle * hle, uint32_t w1, uint32_t w2)
 {
-    uint16_t count = (w1 >> 12) & 0xff0;
-    int16_t gain = w1;
-    uint16_t dmemi = (w2 >> 16);
-    uint16_t dmemo = w2;
+    uint16_t count = (uint16_t)((w1 >> 12) & 0xff0);
+    int16_t gain = (int16_t)w1;
+    uint16_t dmemi = (uint16_t)(w2 >> 16);
+    uint16_t dmemo = (uint16_t)w2;
 
     alist_mix(hle, dmemo, dmemi, count, gain);
 }
 
 static void RESAMPLE(CHle * hle, uint32_t w1, uint32_t w2)
 {
-    uint8_t flags = (w1 >> 16);
-    uint16_t pitch = w1;
+    uint8_t flags = (uint8_t)(w1 >> 16);
+    uint16_t pitch = (uint16_t)w1;
     uint32_t address = (w2 & 0xffffff);
 
     alist_resample(
@@ -120,8 +120,8 @@ static void RESAMPLE(CHle * hle, uint32_t w1, uint32_t w2)
 
 static void RESAMPLE_ZOH(CHle * hle, uint32_t w1, uint32_t w2)
 {
-    uint16_t pitch = w1;
-    uint16_t pitch_accu = w2;
+    uint16_t pitch = (uint16_t)w1;
+    uint16_t pitch_accu = (uint16_t)w2;
 
     alist_resample_zoh(
         hle,
@@ -134,9 +134,9 @@ static void RESAMPLE_ZOH(CHle * hle, uint32_t w1, uint32_t w2)
 
 static void DMEMMOVE(CHle * hle, uint32_t w1, uint32_t w2)
 {
-    uint16_t dmemi = w1;
+    uint16_t dmemi = (uint16_t)w1;
     uint16_t dmemo = (w2 >> 16);
-    uint16_t count = w2;
+    uint16_t count = (uint16_t)w2;
 
     if (count == 0)
         return;
@@ -146,24 +146,24 @@ static void DMEMMOVE(CHle * hle, uint32_t w1, uint32_t w2)
 
 static void ENVSETUP1_MK(CHle * hle, uint32_t w1, uint32_t w2)
 {
-    hle->alist_nead().env_values[2] = (w1 >> 8) & 0xff00;
+    hle->alist_nead().env_values[2] = (uint16_t)((w1 >> 8) & 0xff00);
     hle->alist_nead().env_steps[2] = 0;
-    hle->alist_nead().env_steps[0] = (w2 >> 16);
-    hle->alist_nead().env_steps[1] = w2;
+    hle->alist_nead().env_steps[0] = (uint16_t)(w2 >> 16);
+    hle->alist_nead().env_steps[1] = (uint16_t)w2;
 }
 
 static void ENVSETUP1(CHle * hle, uint32_t w1, uint32_t w2)
 {
-    hle->alist_nead().env_values[2] = (w1 >> 8) & 0xff00;
-    hle->alist_nead().env_steps[2] = w1;
-    hle->alist_nead().env_steps[0] = (w2 >> 16);
-    hle->alist_nead().env_steps[1] = w2;
+    hle->alist_nead().env_values[2] = (uint16_t)((w1 >> 8) & 0xff00);
+    hle->alist_nead().env_steps[2] = (uint16_t)w1;
+    hle->alist_nead().env_steps[0] = (uint16_t)(w2 >> 16);
+    hle->alist_nead().env_steps[1] = (uint16_t)w2;
 }
 
 static void ENVSETUP2(CHle * hle, uint32_t UNUSED(w1), uint32_t w2)
 {
-    hle->alist_nead().env_values[0] = (w2 >> 16);
-    hle->alist_nead().env_values[1] = w2;
+    hle->alist_nead().env_values[0] = (uint16_t)(w2 >> 16);
+    hle->alist_nead().env_values[1] = (uint16_t)w2;
 }
 
 static void ENVMIXER_MK(CHle * hle, uint32_t w1, uint32_t w2)
@@ -223,8 +223,8 @@ static void ENVMIXER(CHle * hle, uint32_t w1, uint32_t w2)
 
 static void DUPLICATE(CHle * hle, uint32_t w1, uint32_t w2)
 {
-    uint8_t count = (w1 >> 16);
-    uint16_t dmemi = w1;
+    uint8_t count = (uint8_t)(w1 >> 16);
+    uint16_t dmemi = (uint16_t)w1;
     uint16_t dmemo = (w2 >> 16);
 
     alist_repeat64(hle, dmemo, dmemi, count);
@@ -232,9 +232,9 @@ static void DUPLICATE(CHle * hle, uint32_t w1, uint32_t w2)
 
 static void INTERL(CHle * hle, uint32_t w1, uint32_t w2)
 {
-    uint16_t count = w1;
-    uint16_t dmemi = (w2 >> 16);
-    uint16_t dmemo = w2;
+    uint16_t count = (uint16_t)w1;
+    uint16_t dmemi = (uint16_t)(w2 >> 16);
+    uint16_t dmemo = (uint16_t)w2;
 
     alist_copy_every_other_sample(hle, dmemo, dmemi, count);
 }
@@ -242,7 +242,7 @@ static void INTERL(CHle * hle, uint32_t w1, uint32_t w2)
 static void INTERLEAVE_MK(CHle * hle, uint32_t UNUSED(w1), uint32_t w2)
 {
     uint16_t left = (w2 >> 16);
-    uint16_t right = w2;
+    uint16_t right = (uint16_t)w2;
 
     if (hle->alist_nead().count == 0)
         return;
@@ -253,26 +253,26 @@ static void INTERLEAVE_MK(CHle * hle, uint32_t UNUSED(w1), uint32_t w2)
 static void INTERLEAVE(CHle * hle, uint32_t w1, uint32_t w2)
 {
     uint16_t count = ((w1 >> 12) & 0xff0);
-    uint16_t dmemo = w1;
+    uint16_t dmemo = (uint16_t)w1;
     uint16_t left = (w2 >> 16);
-    uint16_t right = w2;
+    uint16_t right = (uint16_t)w2;
 
     alist_interleave(hle, dmemo, left, right, count);
 }
 
 static void ADDMIXER(CHle * hle, uint32_t w1, uint32_t w2)
 {
-    uint16_t count = (w1 >> 12) & 0xff0;
+    uint16_t count = (uint16_t)((w1 >> 12) & 0xff0);
     uint16_t dmemi = (w2 >> 16);
-    uint16_t dmemo = w2;
+    uint16_t dmemo = (uint16_t)w2;
 
     alist_add(hle, dmemo, dmemi, count);
 }
 
 static void HILOGAIN(CHle * hle, uint32_t w1, uint32_t w2)
 {
-    int8_t gain = (w1 >> 16); // Q4.4 signed
-    uint16_t count = w1;
+    int8_t gain = (int8_t)(w1 >> 16); // Q4.4 signed
+    uint16_t count = (uint16_t)w1;
     uint16_t dmem = (w2 >> 16);
 
     alist_multQ44(hle, dmem, count, gain);
@@ -280,17 +280,17 @@ static void HILOGAIN(CHle * hle, uint32_t w1, uint32_t w2)
 
 static void FILTER(CHle * hle, uint32_t w1, uint32_t w2)
 {
-    uint8_t flags = (w1 >> 16);
+    uint8_t flags = (uint8_t)(w1 >> 16);
     uint32_t address = (w2 & 0xffffff);
 
     if (flags > 1)
     {
-        hle->alist_nead().filter_count = w1;
+        hle->alist_nead().filter_count = (uint16_t)w1;
         hle->alist_nead().filter_lut_address[0] = address; // T6
     }
     else
     {
-        uint16_t dmem = w1;
+        uint16_t dmem = (uint16_t)w1;
 
         hle->alist_nead().filter_lut_address[1] = address + 0x10; // T5
         alist_filter(hle, dmem, hle->alist_nead().filter_count, address, hle->alist_nead().filter_lut_address);
@@ -303,18 +303,18 @@ static void SEGMENT(CHle * UNUSED(hle), uint32_t UNUSED(w1), uint32_t UNUSED(w2)
 
 static void NEAD_16(CHle * hle, uint32_t w1, uint32_t w2)
 {
-    uint8_t count = (w1 >> 16);
-    uint16_t dmemi = w1;
+    uint8_t count = (uint8_t)(w1 >> 16);
+    uint16_t dmemi = (uint16_t)w1;
     uint16_t dmemo = (w2 >> 16);
-    uint16_t block_size = w2;
+    uint16_t block_size = (uint16_t)w2;
 
     alist_copy_blocks(hle, dmemo, dmemi, block_size, count);
 }
 
 static void POLEF(CHle * hle, uint32_t w1, uint32_t w2)
 {
-    uint8_t flags = (w1 >> 16);
-    uint16_t gain = w1;
+    uint8_t flags = (uint8_t)(w1 >> 16);
+    uint16_t gain = (uint16_t)w1;
     uint32_t address = (w2 & 0xffffff);
 
     if (hle->alist_nead().count == 0)

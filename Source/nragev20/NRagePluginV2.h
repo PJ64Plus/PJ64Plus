@@ -397,7 +397,7 @@ void CheckShortcuts();
 bool ErrorMessage(UINT uID, DWORD dwError, bool fUserChoose);
 
 // Analog Input Management
-constexpr float PI = 3.14159265358979323846;
+constexpr float PI = 3.14159265358979323846f;
 constexpr float EPSILON = 1e-6f;
 constexpr float OCTAGON_ANGLE = PI / 4.0;
 

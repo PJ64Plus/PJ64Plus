@@ -77,7 +77,7 @@ BOOL CALLBACK MainDlgProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam )
 {
     static HWND hTabControl;
     HWND hDlgItem;
-    long i,j;
+    LRESULT i,j;
 
     switch(uMsg)
     {
@@ -89,7 +89,7 @@ BOOL CALLBACK MainDlgProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam )
 
             CopyMemory( &g_ivConfig->Shortcuts, &g_scShortcuts ,sizeof(SHORTCUTS) );
             for( i = 0; i < 4; ++i )
-                DeleteControllerSettings( i );
+                DeleteControllerSettings( (int)i );
 
             EnterCriticalSection( &g_critical );    // Block because the InitiateControllers code may still be running
             if( !g_strEmuInfo.fInitialisedPlugin )
@@ -311,7 +311,7 @@ BOOL CALLBACK MainDlgProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam )
             TCHAR szBuffer[MAX_PATH];
             TCHAR * pSlash;
             WIN32_FIND_DATA fData;
-            long lLangFound = 0; // The index matching our current language
+            LRESULT lLangFound = 0; // The index matching our current language
 
             VerLanguageName(0x0009, szBuffer, DEFAULT_BUFFER); // English (default resource)
             j = SendMessage( hDlgItem, CB_ADDSTRING, 0, (LPARAM)szBuffer );
@@ -367,7 +367,7 @@ BOOL CALLBACK ControllerTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lPa
 
     CONTROLLER *pcController = &g_ivConfig->Controllers[g_ivConfig->ChosenTab];;
     HWND hDlgItem;
-    long i,j;
+    LRESULT i,j;
 
     switch(uMsg)
     {
@@ -618,8 +618,9 @@ BOOL CALLBACK ControlsTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lPara
     static HWND hBlocker = NULL;
 
     TCHAR szBuffer[40], szTemp[40];
+    (void)szTemp;
     HWND hDlgItem;
-    long i;
+    LRESULT i;
 
     switch(uMsg)
     {
@@ -786,7 +787,7 @@ BOOL CALLBACK ControlsTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lPara
         for( ;i < 18; ++i )
         {
             DWORD dwIDs[3];
-            dwIDs[2] = i;
+            dwIDs[2] = (DWORD)i;
             if( !GetButtonID( dwIDs, 2, BSET_CONTROLS ))
                 continue;
 
@@ -875,7 +876,7 @@ BOOL CALLBACK DevicesTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam
     CONTROLLER *pcController = &g_ivConfig->Controllers[g_ivConfig->ChosenTab];
     TCHAR szBuffer[DEFAULT_BUFFER], szTemp[DEFAULT_BUFFER];
     HWND hDlgItem;
-    long i;
+    LRESULT i;
 
     switch(uMsg)
     {
@@ -945,10 +946,10 @@ BOOL CALLBACK DevicesTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam
             AnalogW.Y = rcLast.bottom + 5;
             AnalogW.SIZE_W = height - rcLast.bottom - 10;
             AnalogW.SIZE_H = height - rcLast.bottom - 10;
-            AnalogW.X = (width * 0.75) - (AnalogW.SIZE_W) / 2;
+            AnalogW.X = (int)((width * 0.75) - (AnalogW.SIZE_W) / 2);
         }
-        AnalogW.CENTER_X = AnalogW.SIZE_W / 2.0f;
-        AnalogW.CENTER_Y = AnalogW.SIZE_H / 2.0f;
+        AnalogW.CENTER_X = (int)(AnalogW.SIZE_W / 2.0f);
+        AnalogW.CENTER_Y = (int)(AnalogW.SIZE_H / 2.0f);
         AnalogW.RADIUS = AnalogW.SIZE_W * 0.49f;
         AnalogW.TRIANGLE_HEIGHT = 3.0f;
 
@@ -990,8 +991,8 @@ BOOL CALLBACK DevicesTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam
                         if (SUCCEEDED(hr)) {
                             hr = lpDevice->didHandle->GetDeviceState(sizeof(DIJOYSTATE), &lpDevice->stateAs.joyState);
                             if (hr == DI_OK) {
-                                inputX = lpDevice->stateAs.joyState.lX;
-                                inputY = -lpDevice->stateAs.joyState.lY;
+                                inputX = (int)lpDevice->stateAs.joyState.lX;
+                                inputY = (int)-lpDevice->stateAs.joyState.lY;
                             }
                         }
                     }
@@ -1002,7 +1003,7 @@ BOOL CALLBACK DevicesTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam
             InvalidateRect(hDlg, &rectToInvalidate, TRUE);
 
             }
-        break;
+        return FALSE;
 
     case WM_PAINT:
     {
@@ -1028,7 +1029,10 @@ BOOL CALLBACK DevicesTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam
         HBRUSH outhBrush = (HBRUSH)GetStockObject(NULL_BRUSH);
         hOldPen = (HPEN)SelectObject(hdcMem, outhPen);
         hOldBrush = (HBRUSH)SelectObject(hdcMem, outhBrush);
-        RoundRect(hdcMem, AnalogW.CENTER_X - AnalogW.RADIUS, AnalogW.CENTER_Y - AnalogW.RADIUS, AnalogW.CENTER_X + AnalogW.RADIUS, AnalogW.CENTER_Y + AnalogW.RADIUS, AnalogW.RADIUS, AnalogW.RADIUS);
+        RoundRect(hdcMem,
+            (int)(AnalogW.CENTER_X - AnalogW.RADIUS), (int)(AnalogW.CENTER_Y - AnalogW.RADIUS),
+            (int)(AnalogW.CENTER_X + AnalogW.RADIUS), (int)(AnalogW.CENTER_Y + AnalogW.RADIUS),
+            (int)AnalogW.RADIUS, (int)AnalogW.RADIUS);
         SelectObject(hdcMem, hOldPen);
         SelectObject(hdcMem, hOldBrush);
         DeleteObject(outhPen);
@@ -1044,8 +1048,8 @@ BOOL CALLBACK DevicesTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam
                 double angle = i * OCTAGON_ANGLE;
                 double cosA = cos(angle);
                 double sinA = sin(angle);
-                octagon[i].x = AnalogW.CENTER_X + OCTAGON_RADIUS * cosA;
-                octagon[i].y = AnalogW.CENTER_Y - OCTAGON_RADIUS * sinA;
+                octagon[i].x = (LONG)(AnalogW.CENTER_X + OCTAGON_RADIUS * cosA);
+                octagon[i].y = (LONG)(AnalogW.CENTER_Y - OCTAGON_RADIUS * sinA);
             }
 
             Polygon(hdcMem, octagon, 8);
@@ -1065,9 +1069,9 @@ BOOL CALLBACK DevicesTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam
                 double sinP = sin(angle + ANGLE_THRESHOLD);
 
                 POINT triangle[3] = {
-                    {AnalogW.CENTER_X + OCTAGON_RADIUS * cosA, AnalogW.CENTER_Y - OCTAGON_RADIUS * sinA},
-                    {AnalogW.CENTER_X + (OCTAGON_RADIUS - AnalogW.TRIANGLE_HEIGHT) * cosM, AnalogW.CENTER_Y - (OCTAGON_RADIUS - AnalogW.TRIANGLE_HEIGHT) * sinM},
-                    {AnalogW.CENTER_X + (OCTAGON_RADIUS - AnalogW.TRIANGLE_HEIGHT) * cosP, AnalogW.CENTER_Y - (OCTAGON_RADIUS - AnalogW.TRIANGLE_HEIGHT) * sinP}
+                    {(LONG)(AnalogW.CENTER_X + OCTAGON_RADIUS * cosA), (LONG)(AnalogW.CENTER_Y - OCTAGON_RADIUS * sinA)},
+                    {(LONG)(AnalogW.CENTER_X + (OCTAGON_RADIUS - AnalogW.TRIANGLE_HEIGHT) * cosM), (LONG)(AnalogW.CENTER_Y - (OCTAGON_RADIUS - AnalogW.TRIANGLE_HEIGHT) * sinM)},
+                    {(LONG)(AnalogW.CENTER_X + (OCTAGON_RADIUS - AnalogW.TRIANGLE_HEIGHT) * cosP), (LONG)(AnalogW.CENTER_Y - (OCTAGON_RADIUS - AnalogW.TRIANGLE_HEIGHT) * sinP)}
                 };
                 Polygon(hdcMem, triangle, 3);
             }
@@ -1081,7 +1085,7 @@ BOOL CALLBACK DevicesTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam
         hOldBrush = (HBRUSH)SelectObject(hdcMem, hBrushHatched);
         HPEN deadZonePen = CreatePen(PS_SOLID, 1, RGB(255, 0, 0));
         hOldPen = (HPEN)SelectObject(hdcMem, deadZonePen);
-        Ellipse(hdcMem, AnalogW.CENTER_X - DEADZONE_RADIUS, AnalogW.CENTER_Y - DEADZONE_RADIUS, AnalogW.CENTER_X + DEADZONE_RADIUS, AnalogW.CENTER_Y + DEADZONE_RADIUS);
+        Ellipse(hdcMem, (int)(AnalogW.CENTER_X - DEADZONE_RADIUS), (int)(AnalogW.CENTER_Y - DEADZONE_RADIUS), (int)(AnalogW.CENTER_X + DEADZONE_RADIUS), (int)(AnalogW.CENTER_Y + DEADZONE_RADIUS));
 
         SelectObject(hdcMem, hOldBrush);
         SelectObject(hdcMem, hOldPen);
@@ -1093,29 +1097,29 @@ BOOL CALLBACK DevicesTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam
         processStickInput(pcController, inputX, inputY, outputX, outputY);
         POINT position = {AnalogW.CENTER_X, AnalogW.CENTER_Y};
         POINT real_pos = {AnalogW.CENTER_X, AnalogW.CENTER_Y};
-        position.x = AnalogW.CENTER_X + (outputX / (float)XC_ANALOG_MAX) * OCTAGON_RADIUS;
-        position.y = AnalogW.CENTER_Y - (outputY / (float)XC_ANALOG_MAX) * OCTAGON_RADIUS;
+        position.x = (LONG)(AnalogW.CENTER_X + (outputX / (float)XC_ANALOG_MAX) * OCTAGON_RADIUS);
+        position.y = (LONG)(AnalogW.CENTER_Y - (outputY / (float)XC_ANALOG_MAX) * OCTAGON_RADIUS);
 
         if (!pcController->xiController.stAnalogs.iInvertLX)
-            real_pos.x = AnalogW.CENTER_X + (inputX / (float)XC_ANALOG_MAX) * AnalogW.RADIUS;
+            real_pos.x = (LONG)(AnalogW.CENTER_X + (inputX / (float)XC_ANALOG_MAX) * AnalogW.RADIUS);
         else
-            real_pos.x = AnalogW.CENTER_X + (-inputX / (float)XC_ANALOG_MAX) * AnalogW.RADIUS;
+            real_pos.x = (LONG)(AnalogW.CENTER_X + (-inputX / (float)XC_ANALOG_MAX) * AnalogW.RADIUS);
 
         if (!pcController->xiController.stAnalogs.iInvertLY)
-            real_pos.y = AnalogW.CENTER_Y - (inputY / (float)XC_ANALOG_MAX) * AnalogW.RADIUS;
+            real_pos.y = (LONG)(AnalogW.CENTER_Y - (inputY / (float)XC_ANALOG_MAX) * AnalogW.RADIUS);
         else
-            real_pos.y = AnalogW.CENTER_Y - (-inputY / (float)XC_ANALOG_MAX) * AnalogW.RADIUS;
+            real_pos.y = (LONG)(AnalogW.CENTER_Y - (-inputY / (float)XC_ANALOG_MAX) * AnalogW.RADIUS);
 
         // Points
         HBRUSH pointBrush = CreateSolidBrush(RGB(0, 255, 0));
         hOldBrush = (HBRUSH)SelectObject(hdcMem, pointBrush);
-        Ellipse(hdcMem, position.x - 3, position.y - 3, position.x + 3, position.y + 3);
+        Ellipse(hdcMem, (int)(position.x - 3), (int)(position.y - 3), (int)(position.x + 3), (int)(position.y + 3));
         SelectObject(hdcMem, hOldBrush);
         DeleteObject(pointBrush);
 
         HBRUSH pointBrush2 = CreateSolidBrush(RGB(0, 0, 0));
         hOldBrush = (HBRUSH)SelectObject(hdcMem, pointBrush2);
-        Ellipse(hdcMem, real_pos.x - 3, real_pos.y - 3, real_pos.x + 3, real_pos.y + 3);
+        Ellipse(hdcMem, (int)(real_pos.x - 3), (int)(real_pos.y - 3), (int)(real_pos.x + 3), (int)(real_pos.y + 3));
         SelectObject(hdcMem, hOldBrush);
         DeleteObject(pointBrush2);
 
@@ -1158,7 +1162,7 @@ BOOL CALLBACK DevicesTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam
             if( LOWORD(wParam) == IDC_ABSOLUTEMOUSEX )
                 i = MM_ABS;
             if(( HIWORD(wParam) == BN_CLICKED ) &&  ( IsDlgButtonChecked( hDlg, LOWORD(wParam) ) == BST_CHECKED ))
-                pcController->bMouseMoveX = i;
+                pcController->bMouseMoveX = (BYTE)i;
             return TRUE;
 
         case IDC_DEADPANMOUSEY:
@@ -1171,7 +1175,7 @@ BOOL CALLBACK DevicesTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam
             if( LOWORD(wParam) == IDC_ABSOLUTEMOUSEY )
                 i = MM_ABS;
             if(( HIWORD(wParam) == BN_CLICKED ) &&  ( IsDlgButtonChecked( hDlg, LOWORD(wParam) ) == BST_CHECKED ))
-                pcController->bMouseMoveY = i;
+                pcController->bMouseMoveY = (BYTE)i;
             return TRUE;
 
         case IDC_ACCELERATEX:
@@ -1328,7 +1332,7 @@ BOOL CALLBACK DevicesTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam
 BOOL CALLBACK MoveModifierDialog( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam )
 {
     HWND hDlgItem;
-    long i,j;
+    LRESULT i,j;
     DWORD dwValue;
     TCHAR szBuffer[DEFAULT_BUFFER], szTemp[DEFAULT_BUFFER];
 
@@ -1431,7 +1435,7 @@ BOOL CALLBACK MoveModifierDialog( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lP
 
 BOOL CALLBACK MacroModifierDialog( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam )
 {
-    long i;
+    LRESULT i;
     DWORD dwValue;
 
     const DWORD aButtons[] ={   IDC_DRIGHT  , IDC_DLEFT , IDC_DDOWN     , IDC_DUP,
@@ -1714,7 +1718,7 @@ BOOL CALLBACK ModifierTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lPara
 
     TCHAR szBuffer[40];
     HWND hDlgItem;
-    long i;
+    LRESULT i;
     BYTE bByte;
 
     switch(uMsg)
@@ -1966,10 +1970,10 @@ BOOL CALLBACK ModifierTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lPara
             ListView_SetItemCount( hDlgItem, pcController->nModifiers );
             for( lvItem.lParam = 0; lvItem.lParam < pcController->nModifiers; ++lvItem.lParam )
             {
-                lvItem.iItem = lvItem.lParam;
+                lvItem.iItem = (int)lvItem.lParam;
                 i = ListView_InsertItem( hDlgItem, &lvItem );
 
-                ModDescription( hDlgItem, i, &pcController->pModifiers[lvItem.lParam] );
+                ModDescription( hDlgItem, (int)i, &pcController->pModifiers[lvItem.lParam] );
             }
             if( iSelectedMod >= 0 && iSelectedMod < ListView_GetItemCount( hDlgItem ))
 
@@ -1988,7 +1992,7 @@ BOOL CALLBACK ModifierTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lPara
                 {
                     if( ListView_GetItemState( hDlgItem, i, LVIS_SELECTED ))
                     {
-                        iSelectedMod = i;
+                        iSelectedMod = (int)i;
                         i = -1;
                     }
                 }
@@ -2107,7 +2111,7 @@ BOOL CALLBACK ControllerPakTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM 
     static bool bAdaptoidInList;
     static BYTE bCurrentPak;
     HWND hDlgItem;
-    long i,j;
+    LRESULT i,j;
     BYTE bByte;
     TCHAR tszMsg[DEFAULT_BUFFER];
 
@@ -2157,7 +2161,7 @@ BOOL CALLBACK ControllerPakTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM 
             if( HIWORD (wParam) == CBN_SELCHANGE )
             {
                 i = SendMessage( hDlgItem, CB_GETCURSEL, 0, 0 );
-                g_ivConfig->Controllers[g_ivConfig->ChosenTab].PakType = SendMessage( hDlgItem, CB_GETITEMDATA, i, 0 );
+                g_ivConfig->Controllers[g_ivConfig->ChosenTab].PakType = (unsigned)SendMessage( hDlgItem, CB_GETITEMDATA, (WPARAM)i, 0 );
                 ControllerPakTabProc( hDlg, WM_USER_UPDATE, 0, 0 );
             }
             return TRUE;
@@ -2337,7 +2341,7 @@ BOOL CALLBACK MemPakProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam )
     TCHAR szBuffer[MAX_PATH+1], szTemp[MAX_PATH+1];
 
     HWND hDlgItem;
-    long i,j;
+    LRESULT i,j;
 
     switch(uMsg)
     {
@@ -2520,7 +2524,7 @@ BOOL CALLBACK MemPakProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam )
             case LVN_ITEMCHANGED:
                 if( ((LPNMLISTVIEW)lParam)->uNewState & LVIS_SELECTED )
                 {
-                    iSelectedNote = ((LPNMLISTVIEW)lParam)->lParam;
+                    iSelectedNote = (int)((LPNMLISTVIEW)lParam)->lParam;
                     if( HIBYTE(wMemPakState) & MPAK_READABLE )
                         EnableWindow( GetDlgItem( hDlg, IDC_SAVENOTE ), TRUE );
                     if( HIBYTE(wMemPakState) & MPAK_WRITEABLE )
@@ -2719,7 +2723,7 @@ BOOL CALLBACK RumblePakProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam 
     CONTROLLER *pcController = &g_ivConfig->Controllers[g_ivConfig->ChosenTab];
     TCHAR szBuffer[DEFAULT_BUFFER], szTemp[DEFAULT_BUFFER];
     HWND hDlgItem;
-    long i = 0,j;
+    LRESULT i = 0,j = 0;
 
     switch(uMsg)
     {
@@ -2742,7 +2746,7 @@ BOOL CALLBACK RumblePakProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam 
             if( HIWORD(wParam) == CBN_SELCHANGE )
             {
                 i = SendMessage( hDlgItem, CB_GETCURSEL, 0, 0 );
-                j = SendMessage( hDlgItem, CB_GETITEMDATA, i, 0 );
+                j = SendMessage( hDlgItem, CB_GETITEMDATA, (WPARAM)i, 0 );
 
                 EnterCriticalSection(&g_critical);
                 if( j == -1 )
@@ -2852,7 +2856,7 @@ BOOL CALLBACK RumblePakProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam 
         SendMessage (hDlgItem, CB_RESETCONTENT, 0, 0); // Hack: Yeah this isn't the best way to do this, but it works.
         LoadString( g_hResourceDLL, IDS_P_R_NODEVICE, szBuffer, DEFAULT_BUFFER );
         j = SendMessage( hDlgItem, CB_ADDSTRING, 0, (LPARAM)szBuffer );
-        SendMessage( hDlgItem, CB_SETITEMDATA, j, -1 );
+        SendMessage( hDlgItem, CB_SETITEMDATA, (WPARAM)j, -1 );
         for( i = 0;  i < g_nDevices; i++ )
         {
             bool bMatch = false;
@@ -2872,7 +2876,7 @@ BOOL CALLBACK RumblePakProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam 
                     wsprintf( szBuffer, _T("%s %i"), g_devList[i].szProductName, g_devList[i].bProductCounter );
 
                 j = SendMessage( hDlgItem, CB_ADDSTRING, 0, (LPARAM)szBuffer );
-                SendMessage( hDlgItem, CB_SETITEMDATA, j, i );
+                SendMessage( hDlgItem, CB_SETITEMDATA, (WPARAM)j, i );
             }
         }
         // Drop down list end
@@ -3071,7 +3075,7 @@ BOOL CALLBACK ShortcutsTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lPar
     static HWND hFocus = NULL;
     static int iPlayer = 5;     // Hack: Player "5" is obviously out of bounds, so indicates no control has been set
 
-    long i;
+    LRESULT i;
     static HWND hBlocker = NULL;
 
     TCHAR szBuffer[40];
@@ -3280,7 +3284,7 @@ BOOL CALLBACK ShortcutsTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lPar
             for( int j = 0; j < SC_TOTAL * 4; j++ ) // Shortcuts
             {
                 DWORD aIDs[3];
-                aIDs[2] = i * SC_TOTAL + j;
+                aIDs[2] = (DWORD)(i * SC_TOTAL + j);
                 if( !GetButtonID( aIDs, 2, BSET_SHORTCUTS ))
                     continue; // For not implemented buttons, otherwise the behavior is unsafe
 
@@ -3306,7 +3310,7 @@ BOOL CALLBACK ShortcutsTabProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lPar
 
 BOOL CALLBACK FoldersDialogProc( HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam )
 {
-    long i,j;
+    LRESULT i,j;
     TCHAR szBuffer[MAX_PATH+1];
     TCHAR szApplication[MAX_PATH+1],
           *pcSlash;
@@ -3955,12 +3959,12 @@ DWORD ScanGamePad ( LPDEVICE lpDevice, LPDWORD lpdwCounter, LPBUTTON pButton, in
                         { FIELD_OFFSET( DIJOYSTATE, lRx ) / sizeof(long)    , DT_JOYAXE },
                         { FIELD_OFFSET( DIJOYSTATE, lRy ) / sizeof(long)    , DT_JOYAXE },
                         { FIELD_OFFSET( DIJOYSTATE, lRz ) / sizeof(long)    , DT_JOYAXE },
-                        { FIELD_OFFSET( DIJOYSTATE, rglSlider[0] ) / sizeof(long)   , DT_JOYSLIDER },
-                        { FIELD_OFFSET( DIJOYSTATE, rglSlider[1] ) / sizeof(long)   , DT_JOYSLIDER },
-                        { FIELD_OFFSET( DIJOYSTATE, rgdwPOV[0] ) / sizeof(long) , DT_JOYPOV },
-                        { FIELD_OFFSET( DIJOYSTATE, rgdwPOV[1] ) / sizeof(long) , DT_JOYPOV },
-                        { FIELD_OFFSET( DIJOYSTATE, rgdwPOV[2] ) / sizeof(long) , DT_JOYPOV },
-                        { FIELD_OFFSET( DIJOYSTATE, rgdwPOV[3] ) / sizeof(long) , DT_JOYPOV }   };
+                        { (int)(FIELD_OFFSET( DIJOYSTATE, rglSlider[0] ) / sizeof(long))   , DT_JOYSLIDER },
+                        { (int)(FIELD_OFFSET( DIJOYSTATE, rglSlider[1] ) / sizeof(long))   , DT_JOYSLIDER },
+                        { (int)(FIELD_OFFSET( DIJOYSTATE, rgdwPOV[0] ) / sizeof(long)) , DT_JOYPOV },
+                        { (int)(FIELD_OFFSET( DIJOYSTATE, rgdwPOV[1] ) / sizeof(long)) , DT_JOYPOV },
+                        { (int)(FIELD_OFFSET( DIJOYSTATE, rgdwPOV[2] ) / sizeof(long)) , DT_JOYPOV },
+                        { (int)(FIELD_OFFSET( DIJOYSTATE, rgdwPOV[3] ) / sizeof(long)) , DT_JOYPOV }   };
 
     int i;
 

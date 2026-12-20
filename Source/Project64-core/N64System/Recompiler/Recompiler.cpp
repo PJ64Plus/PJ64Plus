@@ -554,7 +554,7 @@ void CRecompiler::DumpFunctionTimes()
 
     for (FUNCTION_PROFILE::iterator itr = m_BlockProfile.begin(); itr != m_BlockProfile.end(); itr++)
     {
-        Log.LogF("%X,0x%X,%d\r\n", (uint32_t)itr->first, itr->second.Address, (uint32_t)itr->second.TimeTaken);
+        Log.LogF("%X,0x%X,%d\r\n", (uint32_t)(uintptr_t)itr->first, (uint32_t)(uintptr_t)itr->second.Address, (uint32_t)itr->second.TimeTaken);
     }
 }
 

@@ -284,7 +284,7 @@ void CTextureEnhancementTab::SelectDir(wchar_t * Title, int EditCtrl)
 	bi.lpszTitle = Title;
 	bi.ulFlags = BIF_RETURNFSANCESTORS | BIF_RETURNONLYFSDIRS;
 	bi.lpfn = (BFFCALLBACK)SelectDirCallBack;
-	bi.lParam = (DWORD)EditText.c_str();
+	bi.lParam = (LPARAM)EditText.c_str();
 	if ((pidl = SHBrowseForFolderW(&bi)) != NULL && SHGetPathFromIDListW(pidl, Directory))
 		EditWnd.SetWindowText(Directory);
 }

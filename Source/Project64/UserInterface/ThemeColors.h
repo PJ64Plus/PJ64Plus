@@ -495,7 +495,7 @@ inline LRESULT CALLBACK TabProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPar
     }
     if (uMsg == WM_PAINT)
     {
-        const LONG Style = ::GetWindowLongPtr(hWnd, GWL_STYLE);
+        const LONG Style = (LONG)::GetWindowLongPtr(hWnd, GWL_STYLE);
         if ((Style & TCS_OWNERDRAWFIXED) != 0)
         {
             return ::DefSubclassProc(hWnd, uMsg, wParam, lParam);

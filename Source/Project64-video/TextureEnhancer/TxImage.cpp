@@ -161,7 +161,7 @@ TxImage::readPNG(FILE* fp, int* width, int* height, uint16* format)
     png_read_update_info(png_ptr, info_ptr);
 
     // We only get here if ARGB8888
-    row_bytes = png_get_rowbytes(png_ptr, info_ptr);
+    row_bytes = (int)png_get_rowbytes(png_ptr, info_ptr);
 
     // Allocate memory to read in image
     image = (uint8*)malloc(row_bytes * o_height);
@@ -232,14 +232,16 @@ TxImage::writePNG(uint8* src, FILE* fp, int width, int height, int rowStride, ui
     png_structp png_ptr;
     png_infop info_ptr;
     png_color_8 sig_bit;
-    png_colorp palette_ptr;
-    png_bytep trans_ptr;//, tex_ptr;
-    int bit_depth, color_type, row_bytes, num_palette;
+    png_colorp palette_ptr = nullptr;
+    png_bytep trans_ptr = nullptr;//, tex_ptr;
+    int bit_depth, color_type, row_bytes = 0, num_palette = 0;
     int i;
     //uint16 srcfmt, destfmt;
 
     if (!src || !fp)
         return 0;
+
+    (void)palette;
 
     png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
     if (png_ptr == nullptr)

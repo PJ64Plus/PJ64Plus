@@ -682,7 +682,7 @@ static void mix_voice_samples(CHle * hle, musyx_t * musyx, uint32_t voice_ptr, c
         pitch_accu += pitch_step;
 
         // Handle end/restart points
-        dist = sample - sample_end;
+        dist = (int)(sample - sample_end);
         if (dist >= 0)
         {
             sample = sample_restart + dist;

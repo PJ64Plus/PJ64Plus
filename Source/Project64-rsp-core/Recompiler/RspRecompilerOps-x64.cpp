@@ -1145,7 +1145,7 @@ void CRSPRecompilerOps::Special_AND(void)
     {
         m_RegState.SetGprUnknown(m_OpCode.rd);
         uint32_t constVal = m_RegState.IsGprConst(m_OpCode.rt) ? m_RegState.GetGprConstValue(m_OpCode.rt) : m_RegState.GetGprConstValue(m_OpCode.rs);
-        uint8_t varReg = m_RegState.IsGprConst(m_OpCode.rt) ? m_OpCode.rs : m_OpCode.rt;
+        uint8_t varReg = (uint8_t)(m_RegState.IsGprConst(m_OpCode.rt) ? m_OpCode.rs : m_OpCode.rt);
         if (constVal == 0)
         {
             m_Assembler->mov(asmjit::x86::dword_ptr(asmjit::x86::r14, GprOffset(m_OpCode.rd)), 0);
@@ -1320,7 +1320,7 @@ void CRSPRecompilerOps::Vector_VMULF(void)
     asmjit::x86::Xmm round = m_RegState.MapXmmTemp(false, 0, 0);
     asmjit::x86::Xmm sign1 = m_RegState.MapXmmTemp(false, 0, 0);
 
-    // Phase 1: Multiply and shift left by 1 (×2)
+    // Phase 1: Multiply and shift left by 1 (ï¿½2)
     m_Assembler->movdqa(lo, vs);
     m_Assembler->pmullw(lo, vte);
 
@@ -1639,7 +1639,7 @@ void CRSPRecompilerOps::Vector_VMACF(void)
     asmjit::x86::Xmm md = m_RegState.MapXmmTemp(false, 0, 0);
     asmjit::x86::Xmm carry = m_RegState.MapXmmTemp(false, 0, 0);
 
-    // Phase 1: Multiply signed × signed
+    // Phase 1: Multiply signed ï¿½ signed
     m_Assembler->movdqa(lo, vs);
     m_Assembler->pmullw(lo, vte);
     m_Assembler->movdqa(hi, vs);
@@ -1735,7 +1735,7 @@ void CRSPRecompilerOps::Vector_VMADM(void)
     asmjit::x86::Xmm hi = m_RegState.MapXmmTemp(false, 0, 0);
     asmjit::x86::Xmm temp = m_RegState.MapXmmTemp(false, 0, 0);
 
-    // Phase 1: Multiply signed vs × unsigned vte
+    // Phase 1: Multiply signed vs ï¿½ unsigned vte
     m_Assembler->movdqa(lo, vs);
     m_Assembler->pmullw(lo, vte); // lo = low 16 bits
 
@@ -1774,7 +1774,7 @@ void CRSPRecompilerOps::Vector_VMADM(void)
 
     if (writeToDest)
     {
-        // Phase 5: Saturate ACCM:ACCH — read from mapped registers
+        // Phase 5: Saturate ACCM:ACCH ï¿½ read from mapped registers
         m_RegState.UnprotectXmm(vte);
         m_RegState.UnprotectXmm(temp);
         asmjit::x86::Xmm vd = m_RegState.MapXmmReg(m_OpCode.vd, m_OpCode.vd, false);
@@ -1846,13 +1846,13 @@ void CRSPRecompilerOps::Vector_VMADN(void)
 
     if (writeToDest)
     {
-        // Phase 3: Saturation — read directly from mapped accum registers
+        // Phase 3: Saturation ï¿½ read directly from mapped accum registers
         m_RegState.UnprotectXmm(sign);
         m_RegState.UnprotectXmm(vsa);
         asmjit::x86::Xmm vd = m_RegState.MapXmmReg(m_OpCode.vd, m_OpCode.vd, false);
         asmjit::x86::Xmm nhi = vte;
         asmjit::x86::Xmm nmd = vs;
-        asmjit::x86::Xmm cmask = lo; // xmm0 — implicit pblendvb mask
+        asmjit::x86::Xmm cmask = lo; // xmm0 ï¿½ implicit pblendvb mask
 
         m_Assembler->movdqa(nhi, accHi);
         m_Assembler->psraw(nhi, 15);
@@ -1889,7 +1889,7 @@ void CRSPRecompilerOps::Vector_VMADH(void)
     asmjit::x86::Xmm lo = m_RegState.MapXmmTemp(false, 0, 0);
     asmjit::x86::Xmm hi = m_RegState.MapXmmTemp(false, 0, 0);
 
-    // Phase 1: Multiply signed × signed
+    // Phase 1: Multiply signed ï¿½ signed
     m_Assembler->movdqa(lo, vs);
     m_Assembler->pmullw(lo, vte);
     m_Assembler->movdqa(hi, vs);
@@ -1915,7 +1915,7 @@ void CRSPRecompilerOps::Vector_VMADH(void)
 
     if (writeToDest)
     {
-        // Phase 4: Saturate (pack ACCM:ACCH) — read from mapped registers
+        // Phase 4: Saturate (pack ACCM:ACCH) ï¿½ read from mapped registers
         m_RegState.UnprotectXmm(vte);
         m_RegState.UnprotectXmm(hi);
         asmjit::x86::Xmm vd = m_RegState.MapXmmReg(m_OpCode.vd, m_OpCode.vd, false);
@@ -2664,7 +2664,7 @@ void CRSPRecompilerOps::Opcode_LDV(void)
 
     if ((m_OpCode.del & 0x3) != 0 || Length != 8)
     {
-        // Odd del or partial — write back, byte copy, reload
+        // Odd del or partial ï¿½ write back, byte copy, reload
         m_Assembler->movdqa(asmjit::x86::ptr(asmjit::x86::r14, VectorOffset(m_OpCode.vt)), vt);
 
         m_Assembler->mov(asmjit::x86::eax, asmjit::x86::dword_ptr(asmjit::x86::r14, GprOffset(m_OpCode.base)));
@@ -3122,7 +3122,7 @@ void CRSPRecompilerOps::Opcode_SQV(void)
 
         if (m_OpCode.del == 0 && Length == 16)
         {
-            // Const aligned — single shuffled store
+            // Const aligned ï¿½ single shuffled store
             asmjit::x86::Xmm vt = m_RegState.MapXmmTemp(true, m_OpCode.vt, 0);
             m_Assembler->pshufd(vt, vt, 0x1B);
             m_Assembler->movdqu(asmjit::x86::ptr(asmjit::x86::r15, Address), vt);
@@ -3140,7 +3140,7 @@ void CRSPRecompilerOps::Opcode_SQV(void)
     }
     else if (m_OpCode.del == 0)
     {
-        // Runtime address, del==0 — check alignment at runtime
+        // Runtime address, del==0 ï¿½ check alignment at runtime
         asmjit::x86::Xmm vt = m_RegState.MapXmmTemp(true, m_OpCode.vt, 0);
 
         asmjit::x86::Gpd addr = asmjit::x86::eax;
@@ -3156,12 +3156,12 @@ void CRSPRecompilerOps::Opcode_SQV(void)
         m_Assembler->test(addr, 0xF);
         m_Assembler->jnz(unaligned);
 
-        // Aligned fast path — shuffle + store
+        // Aligned fast path ï¿½ shuffle + store
         m_Assembler->pshufd(vt, vt, 0x1B);
         m_Assembler->movdqu(asmjit::x86::ptr(asmjit::x86::r15, asmjit::x86::rax), vt);
         m_Assembler->pshufd(vt, vt, 0x1B); // Restore original order
 
-        // Unaligned fallback — write back and loop
+        // Unaligned fallback ï¿½ write back and loop
         m_Assembler->SetSecondarySection();
         m_Assembler->bind(unaligned);
         m_Assembler->movdqa(asmjit::x86::ptr(asmjit::x86::r14, VectorOffset(m_OpCode.vt)), vt);
@@ -3205,7 +3205,7 @@ void CRSPRecompilerOps::Opcode_SQV(void)
     }
     else
     {
-        // Non-zero del, non-const base — loop fallback
+        // Non-zero del, non-const base ï¿½ loop fallback
         asmjit::x86::Xmm vtReg = m_RegState.VRegMapping(m_OpCode.vt);
         if (vtReg.isValid())
         {

@@ -146,7 +146,7 @@ void jpeg_decode_OB(CHle * hle)
     {
         if (qscale > 0)
         {
-            ScaleSubBlock(qtable, DEFAULT_QTABLE, qscale);
+            ScaleSubBlock(qtable, DEFAULT_QTABLE, (int16_t)qscale);
         }
         else
         {
@@ -232,7 +232,7 @@ static void jpeg_decode_std(CHle * hle, const char * const version, const subblo
 
 static uint8_t clamp_u8(int16_t x)
 {
-    return (x & (0xff00)) ? ((-x) >> 15) & 0xff : x;
+    return (uint8_t)((x & (0xff00)) ? ((-x) >> 15) & 0xff : x);
 }
 
 static int16_t clamp_s12(int16_t x)

@@ -247,7 +247,7 @@ EXPORT void CALL DllConfig ( HWND hParent )
         }
         LeaveCriticalSection( &g_critical );
 
-        int iOK = DialogBox(g_hResourceDLL, MAKEINTRESOURCE(IDD_MAINCFGDIALOG), hParent, (DLGPROC)MainDlgProc);
+        int iOK = (int)DialogBox(g_hResourceDLL, MAKEINTRESOURCE(IDD_MAINCFGDIALOG), hParent, (DLGPROC)MainDlgProc);
 
         // If we go into the dialog box, and the user navigates to the rumble window, our FF device can get unacquired.
         // So let's reinitialize them now if we're running, just to be safe (comment by rabid)
@@ -1309,18 +1309,18 @@ DWORD WINAPI DelayedShortcut(LPVOID lpParam)
 void OctagonProj(float& outputX, float& outputY, float CARDINAL_MAX, float ANGLE_THRESHOLD)
 {
     constexpr float DIAG_RATIO = 2.448f; //CARDINAL_MAX * 0.71f / (CARDINAL_MAX - CARDINAL_MAX * 0.71f); max 71% diagonal
-    const float C = CARDINAL_MAX * DIAG_RATIO;
+    const float C = CARDINAL_MAX * (float)DIAG_RATIO;
 
-    float ax = fabs(outputX);
-    float ay = fabs(outputY);
-    float r = hypotf(ax, ay);
+    float ax = (float)fabs(outputX);
+    float ay = (float)fabs(outputY);
+    float r = (float)hypotf(ax, ay);
 
     if (r > EPSILON)
     {
-        float theta = atan2f(ay, ax);
+        float theta = (float)atan2f(ay, ax);
         float r_max = (theta <= OCTAGON_ANGLE)
-            ? (C / (sinf(theta) + DIAG_RATIO * cosf(theta)))
-            : (C / (cosf(theta) + DIAG_RATIO * sinf(theta)));
+            ? (C / ((float)sinf(theta) + (float)DIAG_RATIO * (float)cosf(theta)))
+            : (C / ((float)cosf(theta) + (float)DIAG_RATIO * (float)sinf(theta)));
 
         if (r >= r_max)
         {

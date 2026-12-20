@@ -509,13 +509,13 @@ bool GetNControllerInput ( const int indexController, LPDWORD pdwData )
     if( ( lAxisValueX || lAxisValueY ) )
     {
         float LX, LY;
-        float modX =  lAxisValueX * (d_ModifierX == 0 ? d_ModifierX = 1 : d_ModifierX);
-        float modY =  lAxisValueY * (d_ModifierY == 0 ? d_ModifierY = 1 : d_ModifierY);
-        lAxisValueX = (min<long>( max<long>( MINAXISVALUE, modX), MAXAXISVALUE));
-        lAxisValueY = (min<long>( max<long>( MINAXISVALUE, modY), MAXAXISVALUE));
-        processStickInput(pcController, lAxisValueX , lAxisValueY, LX, LY);
+        float modX = (float)(lAxisValueX * (d_ModifierX == 0 ? d_ModifierX = 1 : d_ModifierX));
+        float modY = (float)(lAxisValueY * (d_ModifierY == 0 ? d_ModifierY = 1 : d_ModifierY));
+        lAxisValueX = (min<long>( max<long>( (long)MINAXISVALUE, (long)modX), (long)MAXAXISVALUE));
+        lAxisValueY = (min<long>( max<long>( (long)MINAXISVALUE, (long)modY), (long)MAXAXISVALUE));
+        processStickInput(pcController, (short)lAxisValueX, (short)lAxisValueY, LX, LY);
 
-        *pdwData = MAKELONG(w_Buttons, MAKEWORD( LX  * pcController->bN64Range  / MAXAXISVALUE, LY  * pcController->bN64Range / MAXAXISVALUE) );
+        *pdwData = MAKELONG(w_Buttons, MAKEWORD( (BYTE)(long)(LX  * pcController->bN64Range  / MAXAXISVALUE), (BYTE)(long)(LY  * pcController->bN64Range / MAXAXISVALUE) ));
     }else{
         *pdwData = MAKELONG(w_Buttons, MAKEWORD(ZEROVALUE, ZEROVALUE));
     }

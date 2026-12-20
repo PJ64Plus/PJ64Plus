@@ -64,7 +64,7 @@ EXPORT int CALL osal_is_directory(const wchar_t* _name)
     /* we must remove any trailing backslash on the end of the pathname, or this will fail */
 	wcsncpy(DirName, _name, MAX_PATH);
     DirName[MAX_PATH] = 0;
-	namelen = wcslen(DirName);
+	namelen = (int)wcslen(DirName);
 	if (namelen > 0 && DirName[namelen - 1] == OSAL_DIR_SEPARATOR_CHAR)
 		DirName[namelen - 1] = L'\0';
     return (GetFileAttributesW(DirName) & FILE_ATTRIBUTE_DIRECTORY);

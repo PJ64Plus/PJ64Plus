@@ -686,13 +686,13 @@ void UpdateRSPRegistersScreen(void)
         case HiddenRegisters:
             for (count = 0; count < 8; count++)
             {
-                sprintf(RegisterValue, " 0x%04X - %04X - %04X", Reg.m_ACCUM.Low(count), Reg.m_ACCUM.Mid(count), Reg.m_ACCUM.High(count));
+                sprintf(RegisterValue, " 0x%04X - %04X - %04X", Reg.m_ACCUM.Low((uint8_t)count), Reg.m_ACCUM.Mid((uint8_t)count), Reg.m_ACCUM.High((uint8_t)count));
                 SetWindowTextA(hHIDDEN[count], RegisterValue);
             }
-            SetWindowTextA(hHIDDEN[8], stdstr_f(" 0x%02X%02X", Reg.m_VCOH.GetPacked(), Reg.m_VCOL.GetPacked()).c_str());
-            SetWindowTextA(hHIDDEN[9], stdstr_f(" 0x%02X%02X", Reg.m_VCCH.GetPacked(), Reg.m_VCCL.GetPacked()).c_str());
-            SetWindowTextA(hHIDDEN[10], stdstr_f(" 0x%04X", Reg.m_VCE.GetPacked()).c_str());
-            SetWindowTextA(hHIDDEN[11], stdstr_f(" 0x%04X", Reg.m_VCE.GetPacked()).c_str());
+            SetWindowTextA(hHIDDEN[8], stdstr_f(" 0x%02X%02X", (unsigned int)Reg.m_VCOH.GetPacked(), (unsigned int)Reg.m_VCOL.GetPacked()).c_str());
+            SetWindowTextA(hHIDDEN[9], stdstr_f(" 0x%02X%02X", (unsigned int)Reg.m_VCCH.GetPacked(), (unsigned int)Reg.m_VCCL.GetPacked()).c_str());
+            SetWindowTextA(hHIDDEN[10], stdstr_f(" 0x%04X", (unsigned int)Reg.m_VCE.GetPacked()).c_str());
+            SetWindowTextA(hHIDDEN[11], stdstr_f(" 0x%04X", (unsigned int)Reg.m_VCE.GetPacked()).c_str());
             break;
         case Vector1:
             for (count = 0; count < 16; count++)

@@ -193,7 +193,7 @@ public:
         };
         for (size_t i = 0, n = sizeof(TraceCMB) / sizeof(TraceCMB[0]); i < n; i++)
         {
-            SetSetting(TraceCMB[i].SettingId, TraceCMB[i].cmb.GetItemData(TraceCMB[i].cmb.GetCurSel()));
+            SetSetting(TraceCMB[i].SettingId, (unsigned int)TraceCMB[i].cmb.GetItemData(TraceCMB[i].cmb.GetCurSel()));
         }
         FlushSettings();
         return PSNRET_NOERROR;

@@ -666,7 +666,7 @@ void CDebugCommandsView::CopyCommands(uint32_t address, uint32_t count)
     std::string newline = "\r\n";
     std::string noteBuffer = "         "; // Used to distance the note from the args visually
     bool any = false;
-    for (int i = 0; i < count; i++)
+    for (uint32_t i = 0; i < count; i++)
     {
         uint32_t opAddr = address + i * 4;
 

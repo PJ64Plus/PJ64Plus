@@ -242,7 +242,7 @@ void uc8_moveword()
 
     case 0x10:  // moveword coord mod
     {
-        uint8_t n = offset >> 2;
+        uint8_t n = (uint8_t)(offset >> 2);
 
         WriteTrace(TraceRDP, TraceDebug, "coord mod:%d, %08lx", n, data);
         if (rdp.cmd0 & 8)

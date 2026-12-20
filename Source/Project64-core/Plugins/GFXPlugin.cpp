@@ -149,8 +149,6 @@ bool CGfxPlugin::Initiate(CN64System * System, RenderWindow * Window)
     {
         return Initiate_1_4(System, Window);
     }
-
-    WriteTrace(TraceVideoPlugin, TraceDebug, "Start");
 }
 
 bool CGfxPlugin::Initiate_1_4(CN64System * System, RenderWindow * Window)

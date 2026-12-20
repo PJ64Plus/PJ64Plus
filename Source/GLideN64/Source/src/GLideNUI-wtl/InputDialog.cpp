@@ -32,7 +32,7 @@ LRESULT CInputDialog::OnOk(WORD /*wNotifyCode*/, WORD wID, HWND /*hWndCtl*/, BOO
 {
 	CWindow InputWnd = GetDlgItem(IDC_INPUT);
 	m_Input.resize(InputWnd.GetWindowTextLength() + 1);
-	InputWnd.GetWindowText((wchar_t *)m_Input.data(), m_Input.size());
+	InputWnd.GetWindowText((wchar_t *)m_Input.data(), (int)m_Input.size());
 	
 	m_ok = true;
 	EndDialog(wID);

@@ -304,12 +304,12 @@ void GetTexInfo(int id, int tile)
         int y = (4096 - rdp.tiles(tile).t_mem) / (rdp.tiles(tile).line << 3);
 
         rdp.tiles(tile).clamp_t = 0;
-        rdp.tiles(tile).lr_t = rdp.tiles(tile).ul_t + y - 1;
+        rdp.tiles(tile).lr_t = (uint16_t)(rdp.tiles(tile).ul_t + y - 1);
 
         // calc mask
         int shift;
         for (shift = 0; (1 << shift) < y; shift++);
-        rdp.tiles(tile).mask_t = shift;
+        rdp.tiles(tile).mask_t = (uint8_t)shift;
 
         // restart the function
         WriteTrace(TraceRDP, TraceDebug, "restarting...");
@@ -956,7 +956,7 @@ void LoadTex(int id, gfxChipID_t tmu)
     cache->format = rdp.tiles(td).format;
     cache->size = rdp.tiles(td).size;
     cache->tmem_addr = voodoo.tmem_ptr[tmu];
-    cache->set_by = rdp.timg.set_by;
+    cache->set_by = (uint8_t)rdp.timg.set_by;
     cache->texrecting = rdp.texrecting;
     cache->last_used = frame_count;
     cache->uses = rdp.debug_n;
@@ -1274,7 +1274,7 @@ void LoadTex(int id, gfxChipID_t tmu)
             for (i = 0; i < splits; i++)
             {
                 int start_dst = i * cache->splitheight * 256;	// start lower
-                start_dst <<= HIWORD(result);	// 1st time, result is set to 0, but start_dst is 0 anyway so it doesn't matter
+                start_dst <<= RDP_HIWORD(result);	// 1st time, result is set to 0, but start_dst is 0 anyway so it doesn't matter
 
                 int start_src = i * 256;	// start 256 more to the right
                 start_src = start_src << (rdp.tiles(td).size) >> 1;
@@ -1285,7 +1285,7 @@ void LoadTex(int id, gfxChipID_t tmu)
                 (uintptr_t(texture) + start_dst, uintptr_t(rdp.tmem) + (rdp.tiles(td).t_mem << 3) + start_src,
                     texinfo[id].wid_64, texinfo[id].height, texinfo[id].line, real_x, td);
 
-                uint32_t size = HIWORD(result);
+                uint32_t size = RDP_HIWORD(result);
                 // clamp so that it looks somewhat ok when wrapping
                 if (size == 1)
                     Clamp16bT((texture)+start_dst, texinfo[id].height, real_x, cache->splitheight);
@@ -1302,7 +1302,7 @@ void LoadTex(int id, gfxChipID_t tmu)
             (uintptr_t(texture), uintptr_t(rdp.tmem) + (rdp.tiles(td).t_mem << 3),
                 texinfo[id].wid_64, texinfo[id].height, texinfo[id].line, real_x, td);
 
-            uint32_t size = HIWORD(result);
+            uint32_t size = RDP_HIWORD(result);
 
             int min_x, min_y;
             if (rdp.tiles(td).mask_s != 0)
@@ -1400,27 +1400,27 @@ void LoadTex(int id, gfxChipID_t tmu)
     if (mod && !modifyPalette && !ghqTexInfo.data)
     {
         // Convert the texture to ARGB 4444
-        if (LOWORD(result) == GFX_TEXFMT_ARGB_1555)
+        if (RDP_LOWORD(result) == GFX_TEXFMT_ARGB_1555)
         {
             TexConv_ARGB1555_ARGB4444((texture), (tex2), real_x, real_y);
             texture = tex2;
         }
-        else if (LOWORD(result) == GFX_TEXFMT_ALPHA_INTENSITY_88)
+        else if (RDP_LOWORD(result) == GFX_TEXFMT_ALPHA_INTENSITY_88)
         {
             TexConv_AI88_ARGB4444((texture), (tex2), real_x, real_y);
             texture = tex2;
         }
-        else if (LOWORD(result) == GFX_TEXFMT_ALPHA_INTENSITY_44)
+        else if (RDP_LOWORD(result) == GFX_TEXFMT_ALPHA_INTENSITY_44)
         {
             TexConv_AI44_ARGB4444((texture), (tex2), real_x, real_y);
             texture = tex2;
         }
-        else if (LOWORD(result) == GFX_TEXFMT_ALPHA_8)
+        else if (RDP_LOWORD(result) == GFX_TEXFMT_ALPHA_8)
         {
             TexConv_A8_ARGB4444((texture), (tex2), real_x, real_y);
             texture = tex2;
         }
-        /*else if (LOWORD(result) == GFX_TEXFMT_ARGB_4444)
+        /*else if (RDP_LOWORD(result) == GFX_TEXFMT_ARGB_4444)
         {
         memcpy (tex2, texture, (real_x*real_y) << 1);
         texture = tex2;
@@ -1509,7 +1509,7 @@ void LoadTex(int id, gfxChipID_t tmu)
         }
     }
 
-    cache->t_info.format = (gfxTextureFormat_t)LOWORD(result);
+    cache->t_info.format = (gfxTextureFormat_t)RDP_LOWORD(result);
 
     cache->realwidth = real_x;
     cache->realheight = real_y;
@@ -1522,7 +1522,7 @@ void LoadTex(int id, gfxChipID_t tmu)
         {
             if (!ghqTexInfo.data)
                 if (!g_settings->ghq_enht_nobg() || !rdp.texrecting || (texinfo[id].splits == 1 && texinfo[id].width <= 256))
-                    ext_ghq_txfilter((unsigned char*)texture, (int)real_x, (int)real_y, LOWORD(result), (uint64_t)g64_crc, &ghqTexInfo);
+                    ext_ghq_txfilter((unsigned char*)texture, (int)real_x, (int)real_y, RDP_LOWORD(result), (uint64_t)g64_crc, &ghqTexInfo);
 
             if (ghqTexInfo.data)
             {
@@ -1537,7 +1537,7 @@ void LoadTex(int id, gfxChipID_t tmu)
                 {
                     texture = (uint8_t *)ghqTexInfo.data;
                     lod = (gfxLOD_t)ghqTexInfo.largeLodLog2;
-                    int splits = cache->splits;
+                    int OldSplits = cache->splits;
                     if (ghqTexInfo.is_hires_tex)
                     {
                         if (ghqTexInfo.tiles)
@@ -1548,11 +1548,11 @@ void LoadTex(int id, gfxChipID_t tmu)
                             cache->splitheight = ghqTexInfo.untiled_height;
                             cache->scale_x = 1.0f;
                             cache->scale_y = float(ghqTexInfo.untiled_height*ghqTexInfo.tiles) / float(ghqTexInfo.width);//*sy;
-                            if (splits == 1)
+                            if (OldSplits == 1)
                             {
-                                int shift;
-                                for (shift = 9; (1 << shift) < ghqTexInfo.untiled_width; shift++);
-                                float mult = float(1 << shift >> 8);
+                                int Shift;
+                                for (Shift = 9; (1 << Shift) < ghqTexInfo.untiled_width; Shift++);
+                                float mult = float(1 << Shift >> 8);
                                 cache->c_scl_x *= mult;
                                 cache->c_scl_y *= mult;
                             }

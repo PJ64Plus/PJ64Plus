@@ -44,6 +44,7 @@ if not exist "$(SolutionDir)Plugin\$(Platform)\GFX\GLideN64\translations" mkdir 
     </PostBuildEvent>
     <ClCompile>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <RuntimeTypeInfo>true</RuntimeTypeInfo>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
