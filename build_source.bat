@@ -308,6 +308,7 @@ if exist "%OUT%" (
 
 for %%D in (
     "Config" "Config\Cheats" "Config\Enhancements" "Config\Covers"
+    "Config\Covers\title_covers" "Config\Covers\box_covers"
     "Config\Cheats-User" "Config\Enhancements-User" "Lang" "licenses"
     "Plugin" "Plugin\Audio" "Plugin\GFX" "Plugin\GFX\GLideN64"
     "Plugin\Input" "Plugin\RSP" "Save" "Screenshots" "Logs" "Textures" "Scripts"
